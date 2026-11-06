@@ -10,6 +10,7 @@ const PREVIEW = 10 * 1024;
 const RETRIES = 3;
 const ALREADY_EXISTS = 6; // gRPC status code
 const STATUSES = ['success', 'fail', 'warning'];
+const FORMATS = ['markdown', 'text'];
 const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 
 export function validate(raw) {
@@ -24,6 +25,7 @@ export function validate(raw) {
   if (typeof input.timestamp !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(input.timestamp) || isNaN(Date.parse(input.timestamp)))
     throw new Error('timestamp must be ISO-8601');
   if (typeof input.duration !== 'number' || !Number.isFinite(input.duration) || input.duration < 0) throw new Error('duration must be a non-negative number');
+  if (input.format !== undefined && !FORMATS.includes(input.format)) throw new Error(`format must be one of ${FORMATS.join('|')}`);
   return input;
 }
 
@@ -67,7 +69,7 @@ async function registryAfterPost(db, input, doc) {
 
 // Returns the path written, or the path of the existing doc for the same run.
 export async function post(input, { db, bucket, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), backoffMs = 1000 }) {
-  const doc = { title: input.title ?? input.job_name, category: input.job_name, timestamp: input.timestamp, status: input.status, output: input.output, duration: input.duration };
+  const doc = { title: input.title ?? input.job_name, category: input.job_name, timestamp: input.timestamp, status: input.status, output: input.output, duration: input.duration, format: input.format ?? 'markdown' };
   if (input.run_id) doc.runId = input.run_id;
   if (Buffer.byteLength(input.output) > MAX_INLINE) {
     const path = `logs/${input.job_name}/${input.timestamp}${input.run_id ? `_${input.run_id}` : ''}.log`;

@@ -23,7 +23,7 @@ exec 9>"$STATE.lock"; flock -n 9 || exit 0  # a previous sweep is still running
 # First run: mark all history as posted so we don't backfill every past run.
 SEED=0; [ -f "$STATE" ] || { SEED=1; : > "$STATE"; }
 
-# One TSV line per unposted finished run: id, job_name, title, status, timestamp, duration, output file.
+# One TSV line per unposted finished run: id, job_name, title, status, timestamp, duration, format, output file.
 python3 - "$CRON_DIR" "$STATE" "$TMP" "$SEED" > "$TMP/runs.tsv" <<'PY' || exit 1
 import json, os, re, sqlite3, sys
 from datetime import datetime, timezone
@@ -62,17 +62,18 @@ for eid, job, status, started, finished, error in rows:
     title = jobs[job]["name"]
     slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
     print("\t".join([eid, slug, title.replace("\t", " "), result,
-                     f.strftime("%Y-%m-%dT%H:%M:%SZ"), str(round((f - s).total_seconds())), path]))
+                     f.strftime("%Y-%m-%dT%H:%M:%SZ"), str(round((f - s).total_seconds())),
+                     "text" if script_job else "markdown", path]))
 PY
 
 # Consecutive failed posts per run, one "<id> <count>" line each.
 touch "$FAILS"
 rc=0
-while IFS=$'\t' read -r id job title status ts dur out; do
+while IFS=$'\t' read -r id job title status ts dur fmt out; do
   # --rawfile, not --arg: outputs >128KB overflow the per-argument limit.
   if jq -n --arg job_name "$job" --arg title "$title" --arg run_id "$id" --arg status "$status" \
-       --arg timestamp "$ts" --argjson duration "$dur" --rawfile output "$out" \
-       '{job_name:$job_name,title:$title,run_id:$run_id,status:$status,output:$output,timestamp:$timestamp,duration:$duration}' | $AGENT; then
+       --arg timestamp "$ts" --argjson duration "$dur" --arg format "$fmt" --rawfile output "$out" \
+       '{job_name:$job_name,title:$title,run_id:$run_id,status:$status,output:$output,timestamp:$timestamp,duration:$duration,format:$format}' | $AGENT; then
     echo "$id" >> "$STATE"
     grep -v "^$id " "$FAILS" > "$FAILS.tmp"; mv "$FAILS.tmp" "$FAILS"
   else
