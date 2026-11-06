@@ -3,24 +3,13 @@ import { useEffect, useState } from "react";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { collectionGroup, getDocs, getFirestore, orderBy, query } from "firebase/firestore";
-import { firebaseConfig, isOwner } from "../cms/config";
+import { firebaseConfig, isOwner, type Post, type Status } from "../firebase";
 import { maybeConnectEmulators } from "../cms/emulators";
 import { groupByCategory } from "../blog/group";
 
-type Post = {
-  id: string;
-  title: string;
-  category: string;
-  timestamp: string;
-  status: "success" | "fail" | "warning";
-  duration?: number;
-  output?: string;
-  logUrl?: string;
-};
+const statusColor: Record<Status, string> = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
 
-const statusColor = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
-
-function firebase() {
+function blogApp() {
   const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
   maybeConnectEmulators(app);
   return app;
@@ -31,11 +20,11 @@ export default function Blog() {
   const [posts, setPosts] = useState<Post[] | null>(null);
   const [error, setError] = useState<string>();
 
-  useEffect(() => onAuthStateChanged(getAuth(firebase()), setUser), []);
+  useEffect(() => onAuthStateChanged(getAuth(blogApp()), setUser), []);
 
   useEffect(() => {
     if (!isOwner(user ?? null)) return;
-    const q = query(collectionGroup(getFirestore(firebase()), "posts"), orderBy("timestamp", "desc"));
+    const q = query(collectionGroup(getFirestore(blogApp()), "posts"), orderBy("timestamp", "desc"));
     getDocs(q)
       .then((snap) => setPosts(snap.docs.map((d) => ({ id: d.ref.path, ...(d.data() as Omit<Post, "id">) }))))
       .catch((e) => setError(String(e)));
@@ -48,7 +37,7 @@ export default function Blog() {
       <main style={{ padding: 24 }}>
         <h1>Cron Dashboard</h1>
         {user && <p>{user.email} is not allowed. Sign in as the owner.</p>}
-        <button onClick={() => signInWithPopup(getAuth(firebase()), new GoogleAuthProvider())}>Sign in with Google</button>
+        <button onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
       </main>
     );
 
@@ -58,7 +47,7 @@ export default function Blog() {
         <h1 style={{ flex: 1 }}>Cron Dashboard</h1>
         {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
         <a href="/admin/">Admin (FireCMS)</a>
-        <button onClick={() => signOut(getAuth(firebase()))}>Sign out</button>
+        <button onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
       </header>
       {error && <p style={{ color: statusColor.fail }}>{error}</p>}
       {posts === null && !error && <p>Loading posts…</p>}

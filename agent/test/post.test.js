@@ -35,7 +35,7 @@ test('CLI: invalid input exits 2', () => {
 test('Firestore failure: 3 retries with 1s,2s,4s backoff, then throws', async () => {
   const delays = [];
   let calls = 0;
-  const fakeDb = { doc: () => ({ set: async () => { calls++; throw new Error('unavailable'); } }) };
+  const fakeDb = { doc: () => ({ create: async () => { calls++; throw new Error('unavailable'); } }) };
   await assert.rejects(post(input(), { db: fakeDb, bucket, sleep: async (ms) => delays.push(ms) }), /unavailable/);
   assert.equal(calls, 4);
   assert.deepEqual(delays, [1000, 2000, 4000]);
@@ -43,7 +43,7 @@ test('Firestore failure: 3 retries with 1s,2s,4s backoff, then throws', async ()
 
 test('Firestore transient failure: succeeds on retry', async () => {
   let calls = 0;
-  const fakeDb = { doc: () => ({ set: async () => { if (++calls < 3) throw new Error('blip'); } }) };
+  const fakeDb = { doc: () => ({ create: async () => { if (++calls < 3) throw new Error('blip'); } }) };
   await post(input(), { db: fakeDb, bucket, sleep: async () => {} });
   assert.equal(calls, 3);
 });
@@ -57,6 +57,36 @@ test('output >1MB: uploaded to Storage, logUrl set, doc output truncated', async
   assert.ok(d.output.length < 1024 * 1024);
   const [buf] = await bucket.file('logs/ai-skills-top-10/2026-11-06T11:00:00Z.log').download();
   assert.equal(buf.toString(), big);
+});
+
+test('title comes from the sweeper; job_name stays the path slug', async () => {
+  const r = cli(JSON.stringify(input({ timestamp: '2026-11-06T12:00:00Z', title: 'AI Skills Top 10', run_id: 'r1' })));
+  assert.equal(r.status, 0, r.stderr);
+  const d = (await db.doc('categories/ai-skills-top-10/posts/2026-11-06T12:00:00Z').get()).data();
+  assert.equal(d.title, 'AI Skills Top 10');
+  assert.equal(d.category, 'ai-skills-top-10');
+  assert.equal(d.runId, 'r1');
+});
+
+test('same run posted twice: exit 0, one doc, CMS edits kept', async () => {
+  const run = JSON.stringify(input({ timestamp: '2026-11-06T13:00:00Z', run_id: 'r2' }));
+  assert.equal(cli(run).status, 0);
+  const ref = db.doc('categories/ai-skills-top-10/posts/2026-11-06T13:00:00Z');
+  await ref.update({ title: 'Edited in CMS' });
+  const r = cli(run);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal((await ref.get()).data().title, 'Edited in CMS');
+  const same = await db.collection('categories/ai-skills-top-10/posts').where('runId', '==', 'r2').get();
+  assert.equal(same.size, 1);
+});
+
+test('two runs in the same second both persist', async () => {
+  const ts = '2026-11-06T14:00:00Z';
+  assert.equal(cli(JSON.stringify(input({ timestamp: ts, run_id: 'a', output: 'first' }))).status, 0);
+  assert.equal(cli(JSON.stringify(input({ timestamp: ts, run_id: 'b', output: 'second' }))).status, 0);
+  const col = db.collection('categories/ai-skills-top-10/posts');
+  assert.equal((await col.doc(ts).get()).data().output, 'first');
+  assert.equal((await col.doc(`${ts}_b`).get()).data().output, 'second');
 });
 
 test('Storage upload failure exits 1 (no silent drop)', () => {

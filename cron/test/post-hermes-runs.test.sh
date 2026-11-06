@@ -15,7 +15,10 @@ setup() {
   printf '#!/usr/bin/env bash\ncat >> "$FAKE_AGENT_LOG"; echo >> "$FAKE_AGENT_LOG"; exit "${FAKE_AGENT_EXIT:-0}"\n' > "$T/agent"
   chmod +x "$T/agent"
   export POST_AGENT_CMD="$T/agent" FAKE_AGENT_LOG="$T/agent.log" FAKE_AGENT_EXIT=0
-  : > "$FAKE_AGENT_LOG"
+  printf '#!/usr/bin/env bash\ncat >> "$FAKE_ALERT_LOG"; echo "<<END>>" >> "$FAKE_ALERT_LOG"\n' > "$T/alert"
+  chmod +x "$T/alert"
+  export POST_ALERT_CMD="$T/alert" FAKE_ALERT_LOG="$T/alert.log"
+  : > "$FAKE_AGENT_LOG"; : > "$FAKE_ALERT_LOG"
 }
 add_exec() { # id status started finished [error]
   python3 -c "import sqlite3,sys;a=sys.argv;c=sqlite3.connect(a[1]);c.execute('insert into executions values(?,?,?,?,?,?)',(a[2],'job1',a[3],a[4] or None,a[5] or None,a[6] if len(a)>6 else None));c.commit()" \
@@ -34,6 +37,8 @@ add_exec e1 completed 2026-11-06T09:00:10.5+00:00 2026-11-06T09:01:40.2+00:00
 add_output r.md $'# Cron Job\n## Prompt\nsecret prompt "q"\n## Response\nline1 "quoted"\nline2'
 bash "$SUT"; check "exit 0 on success" $? 0
 check "job_name slug" "$(field .job_name)" ai-skills-top-10
+check "title is display name" "$(field .title)" "AI Skills Top 10"
+check "run_id sent" "$(field .run_id)" e1
 check "status success" "$(field .status)" success
 check "output is response only" "$(field .output)" $'line1 "quoted"\nline2'
 check "timestamp" "$(field .timestamp)" 2026-11-06T09:01:40Z
@@ -71,5 +76,45 @@ add_output big.md "## Response
 $(head -c 1200000 /dev/zero | tr '\0' 'x')"
 bash "$SUT"; check "big exit 0" $? 0
 check "big output length" "$(field '.output|length')" 1200000
+
+# 7: aware non-UTC and naive timestamps are converted to UTC
+setup; touch "$POST_STATE_FILE"
+add_exec e7 completed 2026-11-06T10:00:00+01:00 2026-11-06T10:01:40.9+01:00
+bash "$SUT"; check "+01:00 converted to UTC" "$(field .timestamp)" 2026-11-06T09:01:40Z
+check "+01:00 duration" "$(field .duration)" 101
+setup; touch "$POST_STATE_FILE"
+add_exec e7b completed 2026-11-06T09:00:00 2026-11-06T09:01:00
+bash "$SUT"; check "naive treated as UTC" "$(field .timestamp)" 2026-11-06T09:01:00Z
+
+# 8: completed with empty output or no Response section is a warning
+setup; touch "$POST_STATE_FILE"
+add_exec e8 completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
+add_output r.md $'# Cron Job\n## Prompt\nonly a prompt'
+bash "$SUT"; check "no Response section is warning" "$(field .status)" warning
+setup; touch "$POST_STATE_FILE"
+add_exec e8b completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
+add_output r.md $'## Response\n  \n'
+bash "$SUT"; check "empty response is warning" "$(field .status)" warning
+setup; touch "$POST_STATE_FILE"
+add_exec e8c completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
+bash "$SUT"; check "no output file is warning" "$(field .status)" warning
+setup; touch "$POST_STATE_FILE"
+echo '{"jobs":[{"id":"job1","name":"Script Job","no_agent":true}]}' > "$HERMES_CRON_DIR/jobs.json"
+add_exec e8d completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
+add_output r.md '{"status": "complete"}'
+bash "$SUT"; check "script job without Response section is success" "$(field .status)" success
+
+# 9: one Telegram alert after 3 consecutive failed posts of the same run, never twice
+setup; touch "$POST_STATE_FILE"
+add_exec e9 completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
+export FAKE_AGENT_EXIT=1
+bash "$SUT"; bash "$SUT"; check "no alert before 3 failures" "$(grep -c '<<END>>' "$FAKE_ALERT_LOG")" 0
+bash "$SUT"; check "alert on 3rd failure" "$(grep -c '<<END>>' "$FAKE_ALERT_LOG")" 1
+check "alert names the run" "$(grep -c 'e9' "$FAKE_ALERT_LOG")" 1
+bash "$SUT"; bash "$SUT"; check "never alerts twice" "$(grep -c '<<END>>' "$FAKE_ALERT_LOG")" 1
+check "keeps retrying after alert" "$(posts)" 5
+export FAKE_AGENT_EXIT=0
+bash "$SUT"; check "posts once it recovers" "$(posts)" 6
+bash "$SUT"; check "no repost after recovery" "$(posts)" 6
 
 [ "$fails" -eq 0 ] && echo "all passed" || { echo "$fails failed"; exit 1; }

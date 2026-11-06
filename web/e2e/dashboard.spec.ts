@@ -5,6 +5,8 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 // Both tests reseed the same emulator DB.
 test.describe.configure({ mode: "serial" });
 
+import { OWNER_EMAIL } from "../src/firebase";
+
 const PROJECT = "cron-dashboard-fb5680";
 const FS = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
 
@@ -44,7 +46,7 @@ async function signIn(page: Page) {
     await popup.locator("#add-account-button").click();
     await expect(popup.locator("#email-input")).toBeVisible({ timeout: 1000 });
   }).toPass();
-  await popup.locator("#email-input").fill("fabrizio5680@gmail.com");
+  await popup.locator("#email-input").fill(OWNER_EMAIL);
   await popup.locator("#sign-in").click();
 }
 

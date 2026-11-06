@@ -27,7 +27,8 @@ import {
   useInitialiseFirebase,
 } from "@firecms/firebase";
 import { maybeConnectEmulators } from "./emulators";
-import { firebaseConfig, isOwner, postsCollection } from "./config";
+import { postsCollection } from "./config";
+import { firebaseConfig, isOwner } from "../firebase";
 
 const signInOptions: FirebaseSignInProvider[] = ["google.com"];
 const authenticator: Authenticator<FirebaseUserWrapper> = ({ user }) =>

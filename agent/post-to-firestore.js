@@ -1,51 +1,77 @@
 #!/usr/bin/env node
-// Reads one cron result as JSON on stdin and writes it to /categories/{job_name}/posts/{timestamp}.
-// Exit codes: 0 posted, 1 write/upload failed after retries, 2 invalid input.
+// Reads one cron result as JSON on stdin and creates /categories/{job_name}/posts/{timestamp}.
+// Never overwrites: a doc already holding the same run counts as posted; another run in the
+// same second goes to {timestamp}_{run_id}.
+// Exit codes: 0 posted (or already posted), 1 write/upload failed after retries, 2 invalid input.
 import { pathToFileURL } from 'node:url';
 
 const MAX_INLINE = 1024 * 1024;
 const PREVIEW = 10 * 1024;
+const RETRIES = 3;
+const ALREADY_EXISTS = 6; // gRPC status code
 const STATUSES = ['success', 'fail', 'warning'];
+const SAFE_ID = /^[A-Za-z0-9._-]+$/;
 
 export function validate(raw) {
-  let j;
-  try { j = JSON.parse(raw); } catch { throw new Error('not valid JSON'); }
-  if (!j || typeof j !== 'object') throw new Error('expected a JSON object');
-  if (typeof j.job_name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(j.job_name)) throw new Error('job_name must match [A-Za-z0-9._-]+');
-  if (!STATUSES.includes(j.status)) throw new Error(`status must be one of ${STATUSES.join('|')}`);
-  if (typeof j.output !== 'string') throw new Error('output must be a string');
-  if (typeof j.timestamp !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(j.timestamp) || isNaN(Date.parse(j.timestamp)))
+  let input;
+  try { input = JSON.parse(raw); } catch { throw new Error('not valid JSON'); }
+  if (!input || typeof input !== 'object') throw new Error('expected a JSON object');
+  if (typeof input.job_name !== 'string' || !SAFE_ID.test(input.job_name)) throw new Error('job_name must match [A-Za-z0-9._-]+');
+  if (input.title !== undefined && (typeof input.title !== 'string' || !input.title)) throw new Error('title must be a non-empty string');
+  if (input.run_id !== undefined && (typeof input.run_id !== 'string' || !SAFE_ID.test(input.run_id))) throw new Error('run_id must match [A-Za-z0-9._-]+');
+  if (!STATUSES.includes(input.status)) throw new Error(`status must be one of ${STATUSES.join('|')}`);
+  if (typeof input.output !== 'string') throw new Error('output must be a string');
+  if (typeof input.timestamp !== 'string' || !/^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/.test(input.timestamp) || isNaN(Date.parse(input.timestamp)))
     throw new Error('timestamp must be ISO-8601');
-  if (typeof j.duration !== 'number' || !Number.isFinite(j.duration) || j.duration < 0) throw new Error('duration must be a non-negative number');
-  return j;
+  if (typeof input.duration !== 'number' || !Number.isFinite(input.duration) || input.duration < 0) throw new Error('duration must be a non-negative number');
+  return input;
 }
 
-async function retry(fn, sleep, base) {
+export const docPath = (input, id = input.timestamp) => `categories/${input.job_name}/posts/${id}`;
+
+async function retry(fn, sleep, backoffMs) {
   for (let i = 0; ; i++) {
     try { return await fn(); } catch (e) {
-      if (i === 3) throw e;
-      console.error(`attempt ${i + 1} failed: ${e.message}; retrying in ${base * 2 ** i}ms`);
-      await sleep(base * 2 ** i);
+      if (i === RETRIES) throw e;
+      console.error(`attempt ${i + 1} failed: ${e.message}; retrying in ${backoffMs * 2 ** i}ms`);
+      await sleep(backoffMs * 2 ** i);
     }
   }
 }
 
-export async function post(j, { db, bucket, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), base = 1000 }) {
-  const doc = { title: j.job_name, category: j.job_name, timestamp: j.timestamp, status: j.status, output: j.output, duration: j.duration };
-  if (Buffer.byteLength(j.output) > MAX_INLINE) {
-    const path = `logs/${j.job_name}/${j.timestamp}.log`;
-    await retry(() => bucket.file(path).save(j.output, { contentType: 'text/plain; charset=utf-8', resumable: false }), sleep, base);
-    doc.output = j.output.slice(0, PREVIEW) + '\n…[truncated; full log at logUrl]';
+// Creates the doc at id; returns false if it exists. Throws on other errors.
+async function createAt(db, path, doc) {
+  try { await db.doc(path).create(doc); return true; } catch (e) {
+    if (e.code === ALREADY_EXISTS) return false;
+    throw e;
+  }
+}
+
+// Returns the path written, or the path of the existing doc for the same run.
+export async function post(input, { db, bucket, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), backoffMs = 1000 }) {
+  const doc = { title: input.title ?? input.job_name, category: input.job_name, timestamp: input.timestamp, status: input.status, output: input.output, duration: input.duration };
+  if (input.run_id) doc.runId = input.run_id;
+  if (Buffer.byteLength(input.output) > MAX_INLINE) {
+    const path = `logs/${input.job_name}/${input.timestamp}${input.run_id ? `_${input.run_id}` : ''}.log`;
+    await retry(() => bucket.file(path).save(input.output, { contentType: 'text/plain; charset=utf-8', resumable: false }), sleep, backoffMs);
+    doc.output = input.output.slice(0, PREVIEW) + '\n…[truncated; full log at logUrl]';
     doc.logUrl = `gs://${bucket.name}/${path}`;
   }
-  await retry(() => db.doc(`categories/${j.job_name}/posts/${j.timestamp}`).set(doc), sleep, base);
+  const ids = input.run_id ? [input.timestamp, `${input.timestamp}_${input.run_id}`] : [input.timestamp];
+  for (const id of ids) {
+    const path = docPath(input, id);
+    if (await retry(() => createAt(db, path, doc), sleep, backoffMs)) return path;
+    const existing = (await retry(() => db.doc(path).get(), sleep, backoffMs)).data();
+    if (existing?.runId === input.run_id) return path; // same run already posted (keeps CMS edits)
+  }
+  throw new Error(`${docPath(input)} is taken by another run`);
 }
 
 async function main() {
   const chunks = [];
   for await (const c of process.stdin) chunks.push(c);
-  let j;
-  try { j = validate(Buffer.concat(chunks).toString('utf8')); } catch (e) {
+  let input;
+  try { input = validate(Buffer.concat(chunks).toString('utf8')); } catch (e) {
     console.error(`post-to-firestore: invalid input: ${e.message}`);
     process.exit(2);
   }
@@ -60,13 +86,14 @@ async function main() {
     storageBucket: process.env.CRON_DASHBOARD_BUCKET || 'cron-dashboard-fb5680.firebasestorage.app',
     ...(emulated ? {} : { credential: applicationDefault() }),
   });
+  let path;
   try {
-    await post(j, { db: getFirestore(app), bucket: getStorage(app).bucket(), base: Number(process.env.POST_RETRY_BASE_MS) || 1000 });
+    path = await post(input, { db: getFirestore(app), bucket: getStorage(app).bucket(), backoffMs: Number(process.env.POST_RETRY_BASE_MS) || 1000 });
   } catch (e) {
-    console.error(`post-to-firestore failed: ${j.job_name}/${j.timestamp}: ${e.message}`);
+    console.error(`post-to-firestore failed: ${input.job_name}/${input.timestamp}: ${e.message}`);
     process.exit(1);
   }
-  console.log(`posted categories/${j.job_name}/posts/${j.timestamp}`);
+  console.log(`posted ${path}`);
   process.exit(0);
 }
 
