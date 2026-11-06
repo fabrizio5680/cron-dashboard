@@ -27,7 +27,9 @@ import {
   useInitialiseFirebase,
 } from "@firecms/firebase";
 import { maybeConnectEmulators } from "./emulators";
+import { getFirestore } from "firebase/firestore";
 import { postsCollections } from "./config";
+import { listJobs } from "../blog/data";
 import { firebaseConfig, isOwner } from "../firebase";
 
 const signInOptions: FirebaseSignInProvider[] = ["google.com"];
@@ -52,7 +54,12 @@ export function CmsApp() {
 
   const navigationController = useBuildNavigationController({
     basePath: "/admin",
-    collections: useCallback(() => postsCollections, []),
+    // The Registry is owner-only (rules), so read it only once the owner is signed in.
+    collections: useCallback(
+      async () =>
+        firebaseApp && isOwner(authController.user) ? postsCollections(await listJobs(getFirestore(firebaseApp))) : [],
+      [firebaseApp, authController.user],
+    ),
     authController,
     dataSourceDelegate: firestoreDelegate,
   });

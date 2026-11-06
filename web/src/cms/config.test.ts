@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { postsCollections } from "./config";
 import { EMULATOR_PORTS } from "./emulators";
-import { JOBS, OWNER_EMAIL, STATUSES, isOwner } from "../firebase";
+import { OWNER_EMAIL, STATUSES, isOwner } from "../firebase";
 
 const repoFile = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
 
@@ -26,12 +26,18 @@ test("emulator ports match firebase.json", () => {
   expect(EMULATOR_PORTS).toEqual({ auth: emulators.auth.port, firestore: emulators.firestore.port });
 });
 
-const postsCollection = postsCollections[0];
+const job = (slug: string, name: string) =>
+  ({ slug, name, lastPostAt: "2026-11-01T00:00:00.000Z", lastStatus: "success", lastTitle: "t" }) as const;
+const collections = postsCollections([job("new-cron", "New Cron"), job("ai-skills-top-10", "AI Skills")]);
+const postsCollection = collections[0];
 describe("posts dashboard collections", () => {
-  test("one collection per job at its real path, newest first", () => {
-    expect(postsCollections.map((c) => c.path)).toEqual(JOBS.map((j) => `categories/${j}/posts`));
+  test("one collection per Registry Job at its real path, named by the Job, newest first", () => {
+    expect(collections.map((c) => [c.id, c.name, c.path])).toEqual([
+      ["new-cron", "New Cron", "categories/new-cron/posts"],
+      ["ai-skills-top-10", "AI Skills", "categories/ai-skills-top-10/posts"],
+    ]);
     // Collection groups break FireCMS entity editing (see config.ts).
-    for (const c of postsCollections) expect(c.collectionGroup).toBeFalsy();
+    for (const c of collections) expect(c.collectionGroup).toBeFalsy();
     expect(postsCollection.initialSort).toEqual(["timestamp", "desc"]);
   });
   test("only title is editable", () => {

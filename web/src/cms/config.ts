@@ -1,14 +1,16 @@
 import type { EntityCollection } from "@firecms/core";
-import { JOBS, STATUSES } from "../firebase";
+import { STATUSES } from "../firebase";
+import type { Job } from "../blog/data";
 
 // Posts live at /categories/{job}/posts/{timestamp}. One collection per job, not a collection group:
 // FireCMS 3.5 routes a collection-group entity as /c/posts/{id}, drops its parent path, and the
 // edit form then loads posts/{id}, which does not exist ("This entity does not exist in the database").
-export const postsCollections: EntityCollection[] = JOBS.map((job) => ({
-  id: job,
-  name: job,
+// Built from the Registry at runtime, so a new Job shows up with no redeploy.
+export const postsCollections = (jobs: Job[]): EntityCollection[] => jobs.map(({ slug, name }) => ({
+  id: slug,
+  name,
   singularName: "Post",
-  path: `categories/${job}/posts`,
+  path: `categories/${slug}/posts`,
   initialSort: ["timestamp", "desc"],
   // Spec: auto-published, edits only (the agent creates posts).
   permissions: { read: true, edit: true, create: false, delete: false },

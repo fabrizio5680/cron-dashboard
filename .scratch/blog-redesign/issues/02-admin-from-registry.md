@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] The hardcoded Job list is gone; collections come from the Registry
-- [ ] Adding a Registry doc in the emulator makes a new collection appear after reload
-- [ ] Editing a Post title still saves and persists
-- [ ] `scripts/check.sh --full` passes
+- [x] The hardcoded Job list is gone; collections come from the Registry
+- [x] Adding a Registry doc in the emulator makes a new collection appear after reload
+- [x] Editing a Post title still saves and persists
+- [x] `scripts/check.sh --full` passes

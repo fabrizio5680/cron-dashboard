@@ -51,6 +51,12 @@ async function signIn(page: Page) {
   await popup.locator("#sign-in").click();
 }
 
+async function seedAdminJobs() {
+  await reseed();
+  await seedJob(JOB_A, "Job A", "2026-11-05T09:00:00Z", "success");
+  await seedJob(JOB_B, "Job B", "2026-11-06T09:00:00Z", "success");
+}
+
 async function seedJob(slug: string, name: string, iso: string, status: string) {
   const res = await fetch(`${FS}/categories?documentId=${slug}`, {
     method: "POST",
@@ -89,11 +95,11 @@ test("owner sees the Dashboard at /: one card per Job, newest first, Stale marke
 });
 
 test("FireCMS at /admin: owner sees each job's posts, newest first, with editable title", async ({ page }) => {
-  await reseed();
+  await seedAdminJobs();
   await page.goto("/admin");
   await signIn(page);
 
-  await page.getByText(JOB_A, { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+  await page.getByText("Job A", { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
   const older = page.getByText("Older A", { exact: true });
   const oldest = page.getByText("Oldest A", { exact: true });
   await expect(older).toBeVisible({ timeout: 30_000 });
@@ -109,11 +115,11 @@ test("FireCMS at /admin: owner sees each job's posts, newest first, with editabl
 });
 
 test("FireCMS at /admin: editing a post title in the form persists to Firestore", async ({ page }) => {
-  await reseed();
+  await seedAdminJobs();
   await page.goto("/admin");
   await signIn(page);
 
-  await page.getByText(JOB_B, { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+  await page.getByText("Job B", { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
   await expect(page.getByText("Newer B", { exact: true })).toBeVisible({ timeout: 30_000 });
   // The cell wrapper is aria-disabled (it is not itself editable), so force the click.
   await page.getByRole("button", { name: "edit 2026-11-06T09:00:00Z" }).getByRole("button", { name: "edit" }).click({ force: true });
@@ -133,7 +139,7 @@ test("FireCMS at /admin: editing a post title in the form persists to Firestore"
   // has no SPA rewrite (Hosting does), so load /admin fresh and route to the saved URL client-side.
   const url = new URL(page.url());
   await page.goto("/admin");
-  await expect(page.getByText(JOB_B, { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Job B", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
   await page.evaluate((to) => {
     history.pushState({}, "", to);
     dispatchEvent(new PopStateEvent("popstate"));
@@ -142,4 +148,18 @@ test("FireCMS at /admin: editing a post title in the form persists to Firestore"
   await expect(title2.or(missing).first()).toBeVisible({ timeout: 30_000 });
   await expect(missing).toHaveCount(0);
   await expect(title2).toHaveValue("Edited B");
+});
+
+test("FireCMS at /admin: a Job added to the Registry gets a collection after reload, no redeploy", async ({ page }) => {
+  await seedAdminJobs();
+  await page.goto("/admin");
+  await signIn(page);
+  await expect(page.getByText("Job A", { exact: true }).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Brand New Cron", { exact: true })).toHaveCount(0);
+
+  await seedPost("brand-new-cron", "2026-11-06T10:00:00Z", "First run");
+  await seedJob("brand-new-cron", "Brand New Cron", "2026-11-06T10:00:00Z", "success");
+  await page.reload();
+  await page.getByText("Brand New Cron", { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
+  await expect(page.getByText("First run", { exact: true })).toBeVisible({ timeout: 30_000 });
 });
