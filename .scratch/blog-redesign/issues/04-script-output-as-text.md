@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Sweeper test: `format` is `text` for `no_agent` Jobs, `markdown` otherwise
-- [ ] Agent e2e: `format` is stored and read back; an invalid value exits 2; a missing one stores `markdown`
-- [ ] The Job page renders `text` Posts in `<pre>`
-- [ ] `scripts/check.sh --full` passes
+- [x] Sweeper test: `format` is `text` for `no_agent` Jobs, `markdown` otherwise
+- [x] Agent e2e: `format` is stored and read back; an invalid value exits 2; a missing one stores `markdown`
+- [x] The Job page renders `text` Posts in `<pre>`
+- [x] `scripts/check.sh --full` passes

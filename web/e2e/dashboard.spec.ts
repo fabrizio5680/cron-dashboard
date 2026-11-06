@@ -121,13 +121,38 @@ test("Job page: latest Post by default, sidebar and menu navigate via the URL, r
   await page.goBack();
   await expect(post.getByRole("heading", { name: "Rich A" })).toBeVisible({ timeout: 30_000 });
 
+  await fetch(`${FS}/categories/${JOB_B}/posts/2026-11-06T09:00:00Z?updateMask.fieldPaths=output&updateMask.fieldPaths=format`, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { output: { stringValue: "line1\n**not bold**" }, format: { stringValue: "text" } } }),
+  });
   await page.getByRole("navigation", { name: "Jobs" }).getByRole("link", { name: "Job B" }).click();
   await expect(post.getByRole("heading", { name: "Newer B" })).toBeVisible();
+  await expect(post.locator("pre")).toHaveText("line1\n**not bold**");
+  await expect(post.locator("strong")).toHaveCount(0);
 
   await page.goto(`/job/?j=${JOB_A}&p=1999-01-01T00:00:00Z`);
   await expect(page.getByText(/Post .* not found/)).toBeVisible({ timeout: 30_000 });
   await page.goto("/job/?j=no-such-job");
   await expect(page.getByText(/Unknown job/)).toBeVisible({ timeout: 30_000 });
+});
+
+test("Job page: Load more pages 30 at a time; a Job without Posts says so", async ({ page }) => {
+  await reseed();
+  await seedJob(JOB_A, "Job A", "2026-11-05T09:00:00Z", "success");
+  await seedJob("empty-job", "Empty Job", "2026-11-01T09:00:00Z", "success");
+  for (let d = 1; d <= 31; d++) await seedPost(JOB_A, `2026-10-${String(d).padStart(2, "0")}T09:00:00Z`, `Bulk ${d}`);
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
+  await page.goto(`/job/?j=${JOB_A}`);
+  const sidebar = page.getByRole("complementary", { name: "History" });
+  await expect(sidebar.getByRole("link")).toHaveCount(30, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(sidebar.getByRole("link")).toHaveCount(33);
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+  await page.goto("/job/?j=empty-job");
+  await expect(page.getByText("No posts yet.")).toBeVisible({ timeout: 30_000 });
 });
 
 test("FireCMS at /admin: owner sees each job's posts, newest first, with editable title", async ({ page }) => {

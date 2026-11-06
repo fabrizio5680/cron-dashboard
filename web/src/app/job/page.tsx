@@ -89,7 +89,7 @@ function JobPage() {
                   {" · "}<time dateTime={post.timestamp}>{when(post.timestamp)}</time>
                   {post.duration !== undefined && <> · {post.duration}s</>}
                 </p>
-                <div className="post-output"><Output text={post.output ?? ""} /></div>
+                <div className="post-output">{post.format === "text" ? <pre>{post.output ?? ""}</pre> : <Output text={post.output ?? ""} />}</div>
               </>
             )}
           </article>

@@ -43,6 +43,7 @@ check "status success" "$(field .status)" success
 check "output is response only" "$(field .output)" $'line1 "quoted"\nline2'
 check "timestamp" "$(field .timestamp)" 2026-11-06T09:01:40Z
 check "duration" "$(field .duration)" 90
+check "agent job format markdown" "$(field .format)" markdown
 bash "$SUT"; check "not reposted" "$(posts)" 1
 
 # 2: failed run posts status=fail, error text as output
@@ -103,6 +104,7 @@ echo '{"jobs":[{"id":"job1","name":"Script Job","no_agent":true}]}' > "$HERMES_C
 add_exec e8d completed 2026-11-06T09:00:00+00:00 2026-11-06T09:02:00+00:00
 add_output r.md '{"status": "complete"}'
 bash "$SUT"; check "script job without Response section is success" "$(field .status)" success
+check "script job format text" "$(field .format)" text
 
 # 9: one Telegram alert after 3 consecutive failed posts of the same run, never twice
 setup; touch "$POST_STATE_FILE"

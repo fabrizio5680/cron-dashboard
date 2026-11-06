@@ -20,12 +20,12 @@ test('CLI: valid JSON on stdin creates the post doc and exits 0', async () => {
   const r = cli(JSON.stringify(input({ timestamp: '2026-11-06T10:00:00Z' })));
   assert.equal(r.status, 0, r.stderr);
   const snap = await db.doc('categories/ai-skills-top-10/posts/2026-11-06T10:00:00Z').get();
-  assert.deepEqual(snap.data(), { title: 'ai-skills-top-10', category: 'ai-skills-top-10', timestamp: '2026-11-06T10:00:00Z', status: 'success', output: 'hello', duration: 42 });
+  assert.deepEqual(snap.data(), { title: 'ai-skills-top-10', category: 'ai-skills-top-10', timestamp: '2026-11-06T10:00:00Z', status: 'success', output: 'hello', duration: 42, format: 'markdown' });
 });
 
 test('CLI: invalid input exits 2', () => {
   for (const bad of ['not json', JSON.stringify(input({ status: 'ok' })), JSON.stringify(input({ duration: '42' })),
-    JSON.stringify(input({ job_name: 'a/b' })), JSON.stringify(input({ timestamp: 'yesterday' })), JSON.stringify(input({ output: undefined }))]) {
+    JSON.stringify(input({ job_name: 'a/b' })), JSON.stringify(input({ timestamp: 'yesterday' })), JSON.stringify(input({ output: undefined })), JSON.stringify(input({ format: 'html' }))]) {
     const r = cli(bad);
     assert.equal(r.status, 2, bad);
     assert.match(r.stderr, /invalid input/);
@@ -57,6 +57,13 @@ test('output >1MB: uploaded to Storage, logUrl set, doc output truncated', async
   assert.ok(d.output.length < 1024 * 1024);
   const [buf] = await bucket.file('logs/ai-skills-top-10/2026-11-06T11:00:00Z.log').download();
   assert.equal(buf.toString(), big);
+});
+
+test('format: text is stored and read back', async () => {
+  const r = cli(JSON.stringify(input({ timestamp: '2026-11-06T10:30:00Z', format: 'text' })));
+  assert.equal(r.status, 0, r.stderr);
+  const d = (await db.doc('categories/ai-skills-top-10/posts/2026-11-06T10:30:00Z').get()).data();
+  assert.equal(d.format, 'text');
 });
 
 test('title comes from the sweeper; job_name stays the path slug', async () => {
