@@ -1,0 +1,11 @@
+rules_version = '2';
+// Large cron outputs (>1MB). Only the Hermes agent writes, via Admin SDK (bypasses rules).
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /logs/{allPaths=**} {
+      allow read: if request.auth != null
+        && request.auth.token.email == 'fabrizio5680@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+  }
+}

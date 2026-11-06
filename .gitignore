@@ -1,3 +1,10 @@
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
 .claude/settings.local.json
+# secrets: service account keys live outside the repo (~/.hermes/secrets)
+*-sa.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
+node_modules/
+firebase-debug.log
+*-debug.log
