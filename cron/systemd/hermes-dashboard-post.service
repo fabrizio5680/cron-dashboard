@@ -1,0 +1,7 @@
+[Unit]
+Description=Post finished Hermes cron runs to the cron dashboard
+
+[Service]
+Type=oneshot
+Environment=PATH=/home/ubuntu/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/ubuntu/.local/bin/post-hermes-runs
