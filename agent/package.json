@@ -9,6 +9,6 @@
     "test": "cd .. && firebase emulators:exec --only firestore,storage --project demo-cron-dashboard 'node --test agent/test/*.test.js'"
   },
   "dependencies": {
-    "firebase-admin": "^13.10.0"
+    "firebase-admin": "^14.5.0"
   }
 }
