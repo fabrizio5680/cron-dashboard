@@ -1,12 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
+// Both tests reseed the same emulator DB.
+test.describe.configure({ mode: "serial" });
 
 const PROJECT = "cron-dashboard-fb5680";
 const FS = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
 
-async function seedPost(job: string, ts: string, title: string) {
+async function seedPost(job: string, ts: string, title: string, status = "success") {
   // "Bearer owner" bypasses rules, as the agent's Admin SDK does.
   const res = await fetch(`${FS}/categories/${job}/posts?documentId=${ts}`, {
     method: "POST",
@@ -16,7 +18,7 @@ async function seedPost(job: string, ts: string, title: string) {
         title: { stringValue: title },
         category: { stringValue: job },
         timestamp: { stringValue: ts },
-        status: { stringValue: "success" },
+        status: { stringValue: status },
         output: { stringValue: `output of ${title}` },
         duration: { integerValue: "3" },
       },
@@ -25,12 +27,15 @@ async function seedPost(job: string, ts: string, title: string) {
   expect(res.ok).toBe(true);
 }
 
-test("owner signs in with Google and sees posts from all categories, newest first, with editable title", async ({ page }) => {
-  await fetch(`${FS}`, { method: "DELETE", headers: { Authorization: "Bearer owner" } });
+async function reseed() {
+  const wipe = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
+  expect(wipe.ok).toBe(true);
   await seedPost("job-a", "2026-11-05T09:00:00Z", "Older A");
+  await seedPost("job-a", "2026-11-04T09:00:00Z", "Oldest A", "fail");
   await seedPost("job-b", "2026-11-06T09:00:00Z", "Newer B");
+}
 
-  await page.goto("/");
+async function signIn(page: Page) {
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: /google/i }).click();
   const popup = await popupPromise;
@@ -41,6 +46,30 @@ test("owner signs in with Google and sees posts from all categories, newest firs
   }).toPass();
   await popup.locator("#email-input").fill("fabrizio5680@gmail.com");
   await popup.locator("#sign-in").click();
+}
+
+test("owner sees the blog at / grouped by category, newest first, with status and output", async ({ page }) => {
+  await reseed();
+  await page.goto("/");
+  await signIn(page);
+
+  const catB = page.getByRole("heading", { name: "job-b" });
+  const catA = page.getByRole("heading", { name: "job-a" });
+  await expect(catB).toBeVisible({ timeout: 30_000 });
+  const y = async (l: Locator) => (await l.boundingBox())!.y;
+  expect(await y(catB)).toBeLessThan(await y(catA));
+  const older = page.getByRole("heading", { name: "Older A" });
+  const oldest = page.getByRole("heading", { name: "Oldest A" });
+  expect(await y(older)).toBeLessThan(await y(oldest));
+  await expect(page.getByText("output of Oldest A")).toBeVisible();
+  await expect(page.locator("article", { hasText: "Oldest A" }).getByText("fail")).toBeVisible();
+  await expect(page.getByRole("link", { name: /admin/i })).toHaveAttribute("href", "/admin/");
+});
+
+test("FireCMS at /admin: owner sees posts from all categories, newest first, with editable title", async ({ page }) => {
+  await reseed();
+  await page.goto("/admin");
+  await signIn(page);
 
   await page.getByText("Posts", { exact: true }).filter({ visible: true }).first().click({ timeout: 30_000 });
   const newer = page.getByText("Newer B", { exact: true });

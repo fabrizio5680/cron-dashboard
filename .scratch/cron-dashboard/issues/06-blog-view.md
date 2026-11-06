@@ -11,14 +11,14 @@ The spec promises "FireCMS admin + static blog view". Ticket 03 shipped only the
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `/` renders posts by category, newest first, with all schema fields
-- [ ] `/admin` serves FireCMS (existing e2e moved/updated)
-- [ ] Sign-in gate on both routes, owner-only
-- [ ] Link between the two views
-- [ ] Hosting rewrites updated so `/admin/**` and `/` both load
-- [ ] Test: signed-out sees sign-in on `/` and `/admin`
-- [ ] Test: owner sees posts from 2 categories on `/`, newest first
-- [ ] Test: FireCMS still loads at `/admin` and edits a title
-- [ ] Build + deploy to Hosting
+- [x] `/` renders posts by category, newest first, with all schema fields
+- [x] `/admin` serves FireCMS (existing e2e moved/updated)
+- [x] Sign-in gate on both routes, owner-only
+- [x] Link between the two views
+- [x] Hosting rewrites updated so `/admin/**` and `/` both load
+- [x] Test: signed-out sees sign-in on `/` and `/admin`
+- [x] Test: owner sees posts from 2 categories on `/`, newest first
+- [x] Test: FireCMS still loads at `/admin` and edits a title
+- [x] Build + deploy to Hosting

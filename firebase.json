@@ -7,7 +7,10 @@
   "hosting": {
     "public": "web/out",
     "ignore": ["firebase.json", "**/.*"],
-    "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    "rewrites": [
+      { "source": "/admin/**", "destination": "/admin/index.html" },
+      { "source": "**", "destination": "/index.html" }
+    ]
   },
   "emulators": {
     "firestore": { "port": 8188 },

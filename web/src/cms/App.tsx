@@ -26,23 +26,12 @@ import {
   useFirestoreDelegate,
   useInitialiseFirebase,
 } from "@firecms/firebase";
-import { connectAuthEmulator, getAuth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
-import type { FirebaseApp } from "firebase/app";
+import { maybeConnectEmulators } from "./emulators";
 import { firebaseConfig, isOwner, postsCollection } from "./config";
 
 const signInOptions: FirebaseSignInProvider[] = ["google.com"];
 const authenticator: Authenticator<FirebaseUserWrapper> = ({ user }) =>
   isOwner(user);
-
-// E2E builds (NEXT_PUBLIC_EMULATORS=1) talk to the local Auth/Firestore emulators (ports in firebase.json).
-let emulatorsConnected = false;
-function maybeConnectEmulators(app: FirebaseApp | undefined) {
-  if (!app || emulatorsConnected || process.env.NEXT_PUBLIC_EMULATORS !== "1") return;
-  emulatorsConnected = true;
-  connectAuthEmulator(getAuth(app), "http://127.0.0.1:9399", { disableWarnings: true });
-  connectFirestoreEmulator(getFirestore(app), "127.0.0.1", 8188);
-}
 
 export function CmsApp() {
   const { firebaseApp, firebaseConfigLoading, configError } = useInitialiseFirebase({ firebaseConfig });
@@ -61,7 +50,7 @@ export function CmsApp() {
   });
 
   const navigationController = useBuildNavigationController({
-    basePath: "/",
+    basePath: "/admin",
     collections: useCallback(() => [postsCollection], []),
     authController,
     dataSourceDelegate: firestoreDelegate,
