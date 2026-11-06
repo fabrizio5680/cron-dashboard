@@ -7,13 +7,14 @@ import remarkGfm from "remark-gfm";
 import { getAuth, onAuthStateChanged, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
 import { getDownloadURL, getStorage, ref } from "firebase/storage";
-import { isOwner, type Post } from "../../firebase";
-import { blogApp } from "../../blog/app";
-import { getPost, latestPost, listJobs, listPosts, type Job } from "../../blog/data";
-import { Mark, when } from "../marks";
+import { isOwner, type Job, type Post } from "../../firebase";
+import { blogApp } from "../../firebase-app";
+import { getPost, latestPost, listJobs, listPosts } from "../../blog/data";
+import { Mark } from "../marks";
+import { formatRunTime } from "../dates";
+import { JobStrip, PageNote, jobHref } from "../jobs";
 
 const db = () => getFirestore(blogApp());
-const href = (slug: string, p?: string) => `/job/?j=${encodeURIComponent(slug)}${p ? `&p=${encodeURIComponent(p)}` : ""}`;
 
 // Raw HTML is not rendered (no rehype-raw); external links open in a new tab.
 function Output({ text }: { text: string }) {
@@ -42,7 +43,7 @@ async function openLog(logUrl: string) {
 function JobPage() {
   const params = useSearchParams();
   const slug = params.get("j") ?? "";
-  const p = params.get("p") ?? undefined;
+  const postId = params.get("p") ?? undefined;
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [posts, setPosts] = useState<{ slug: string; posts: Post[]; cursor: string | null } | null>(null);
@@ -63,16 +64,15 @@ function JobPage() {
     if (!owner) return;
     setPost(undefined);
     setDrawer(false);
-    (p ? getPost(db(), slug, p) : latestPost(db(), slug)).then(setPost, (e) => setError(String(e)));
-  }, [owner, slug, p]);
+    (postId ? getPost(db(), slug, postId) : latestPost(db(), slug)).then(setPost, (e) => setError(String(e)));
+  }, [owner, slug, postId]);
 
   const loadMore = () =>
     posts?.cursor && listPosts(db(), slug, posts.cursor).then((r) => setPosts({ slug, posts: [...posts.posts, ...r.posts], cursor: r.cursor }), (e) => setError(String(e)));
 
-  if (user === undefined) return <main className="obs job-page"><p className="obs-note">Loading…</p></main>;
-  if (!owner) return <main className="obs job-page"><p className="obs-note">Not signed in as the owner. <Link href="/">Sign in on the Dashboard</Link>.</p></main>;
-  if (error) return <main className="obs job-page"><p role="alert" className="obs-alert">{error}</p></main>;
-  if (!jobs) return <main className="obs job-page"><p className="obs-note">Loading…</p></main>;
+  if (user === undefined || (owner && !error && !jobs)) return <PageNote className="job-page">Loading…</PageNote>;
+  if (!owner) return <PageNote className="job-page">Not signed in as the owner. <Link href="/">Sign in on the Dashboard</Link>.</PageNote>;
+  if (error || !jobs) return <PageNote className="job-page" alert>{error}</PageNote>;
 
   const job = jobs.find((j) => j.slug === slug);
   const sidebar = posts?.slug === slug ? posts : null;
@@ -87,15 +87,7 @@ function JobPage() {
           <a href="/admin/">Admin</a>
         </nav>
       </header>
-      <nav aria-label="Jobs" className="strip">
-        <ul>
-          {jobs.map((j) => (
-            <li key={j.slug}>
-              <Link href={href(j.slug)} aria-current={j.slug === slug ? "page" : undefined}><Mark kind={j.lastStatus} />{j.name}</Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      <JobStrip jobs={jobs} current={slug} />
       {!job ? (
         <p role="alert" className="obs-alert desk-alone">Unknown job “{slug}”. Pick a Job above.</p>
       ) : (
@@ -105,7 +97,7 @@ function JobPage() {
               {post && (
                 <>
                   <span className="head-status"><Mark kind={post.status} />{post.status}</span>
-                  <time dateTime={post.timestamp}>{when(post.timestamp)}</time>
+                  <time dateTime={post.timestamp}>{formatRunTime(post.timestamp)}</time>
                   {post.duration !== undefined && <span>{post.duration} s</span>}
                 </>
               )}
@@ -113,7 +105,7 @@ function JobPage() {
               <button type="button" className="drawer-toggle" aria-expanded={drawer} aria-controls="log" onClick={() => setDrawer(true)}>Log</button>
             </div>
             {post === undefined && <p className="obs-note">Loading…</p>}
-            {post === null && (p ? <p role="alert" className="obs-alert">Post {p} not found.</p> : <p className="obs-note">No posts yet.</p>)}
+            {post === null && (postId ? <p role="alert" className="obs-alert">Post {postId} not found.</p> : <p className="obs-note">No posts yet.</p>)}
             {post && (
               <div className="report">
                 <h1 className="report-title">{post.title}</h1>
@@ -129,12 +121,12 @@ function JobPage() {
               <button type="button" className="drawer-close" onClick={() => setDrawer(false)}>Close</button>
             </div>
             <ol>
-              {sidebar?.posts.map((x) => (
-                <li key={x.id}>
-                  <Link href={href(slug, x.id)} aria-current={x.id === selected ? "true" : undefined} className="entry">
-                    <span className="entry-mark"><Mark kind={x.status} label /></span>{" "}
-                    <time dateTime={x.timestamp}>{when(x.timestamp)}</time>{" "}
-                    <span className="entry-title">{x.title}</span>
+              {sidebar?.posts.map((entry) => (
+                <li key={entry.id}>
+                  <Link href={jobHref(slug, entry.id)} aria-current={entry.id === selected ? "true" : undefined} className="entry">
+                    <span className="entry-mark"><Mark kind={entry.status} label /></span>{" "}
+                    <time dateTime={entry.timestamp}>{formatRunTime(entry.timestamp)}</time>{" "}
+                    <span className="entry-title">{entry.title}</span>
                   </Link>
                 </li>
               ))}

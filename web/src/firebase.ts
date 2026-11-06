@@ -17,6 +17,9 @@ export function isOwner(user: { email: string | null; emailVerified: boolean } |
 export const STATUSES = ["success", "fail", "warning"] as const;
 export type Status = (typeof STATUSES)[number];
 
+// A Registry doc at /categories/{slug}, kept current by agent/post-to-firestore.js.
+export type Job = { slug: string; name: string; lastPostAt: string; lastStatus: Status; lastTitle: string };
+
 // A doc at /categories/{job}/posts/{timestamp}, written by agent/post-to-firestore.js.
 export type Post = {
   id: string;

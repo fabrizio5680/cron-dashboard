@@ -40,7 +40,7 @@ The front site shows every Post from every Job in one long list. The owner canno
 20. As the owner, I want a "Full log" link on Posts whose output was too large to store inline, so that I can open the complete output.
 21. As the owner, I want each Post's Status, time and duration shown above the output, so that I have the Run's context.
 22. As the owner, I want the whole site in dark mode, so that it is comfortable to read.
-23. As the owner on a phone, I want the history sidebar behind a "History" button in a drawer, so that the Post gets the full width.
+23. As the owner on a phone, I want the history sidebar behind a "Log" button in a drawer, so that the Post gets the full width.
 24. As the owner on a phone, I want a compact Job menu, so that switching Jobs works on a small screen.
 25. As the owner, I want both the site and `/admin` to stay behind my Google sign-in, so that nobody else can read the output.
 26. As the owner, I want a clear message for an unknown Job slug or missing Post, so that a bad link does not show a blank page.
@@ -74,7 +74,7 @@ The front site shows every Post from every Job in one long list. The owner canno
 - Markdown: `react-markdown` + `remark-gfm`, raw HTML not rendered. External links get `target="_blank" rel="noopener noreferrer"`. `format: text` renders in `<pre>`.
 - "Full log": on click, resolve the Post's `logUrl` with Storage `getDownloadURL()`.
 - Stale = `lastPostAt` older than 7 days, computed in the browser.
-- Mobile: the sidebar becomes a drawer behind a "History" button; the menu collapses.
+- Mobile: the sidebar becomes a drawer behind a "Log" button; the menu collapses.
 - Visual design: dark mode, direction set with `/impeccable` before the UI is built.
 
 ## Testing Decisions

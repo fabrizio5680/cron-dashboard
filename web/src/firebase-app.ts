@@ -1,6 +1,7 @@
+import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
-import type { FirebaseApp } from "firebase/app";
+import { firebaseConfig } from "./firebase";
 
 // Must match firebase.json "emulators" (asserted in config.test.ts).
 export const EMULATOR_PORTS = { auth: 9399, firestore: 8188 };
@@ -12,4 +13,11 @@ export function maybeConnectEmulators(app: FirebaseApp | undefined) {
   emulatorsConnected = true;
   connectAuthEmulator(getAuth(app), `http://127.0.0.1:${EMULATOR_PORTS.auth}`, { disableWarnings: true });
   connectFirestoreEmulator(getFirestore(app), "127.0.0.1", EMULATOR_PORTS.firestore);
+}
+
+// The blog pages' Firebase app (/ and /job share it); /admin gets its own from FireCMS.
+export function blogApp() {
+  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  maybeConnectEmulators(app);
+  return app;
 }

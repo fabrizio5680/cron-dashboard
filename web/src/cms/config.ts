@@ -1,6 +1,5 @@
 import type { EntityCollection } from "@firecms/core";
-import { STATUSES } from "../firebase";
-import type { Job } from "../blog/data";
+import { STATUSES, type Job } from "../firebase";
 
 // Posts live at /categories/{job}/posts/{timestamp}. One collection per job, not a collection group:
 // FireCMS 3.5 routes a collection-group entity as /c/posts/{id}, drops its parent path, and the

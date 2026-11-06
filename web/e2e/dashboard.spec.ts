@@ -6,33 +6,13 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 test.describe.configure({ mode: "serial" });
 
 import { OWNER_EMAIL } from "../src/firebase";
+import { FS, seedJob, seedPost, wipe } from "./seed";
 
 const [JOB_A, JOB_B] = ["ai-skills-top-10", "novos-course-alert"];
-const PROJECT = "cron-dashboard-fb5680";
-const FS = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
-
-async function seedPost(job: string, ts: string, title: string, status = "success") {
-  // "Bearer owner" bypasses rules, as the agent's Admin SDK does.
-  const res = await fetch(`${FS}/categories/${job}/posts?documentId=${ts}`, {
-    method: "POST",
-    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: {
-        title: { stringValue: title },
-        category: { stringValue: job },
-        timestamp: { stringValue: ts },
-        status: { stringValue: status },
-        output: { stringValue: `output of ${title}` },
-        duration: { integerValue: "3" },
-      },
-    }),
-  });
-  expect(res.ok).toBe(true);
-}
+const strip = (page: Page) => page.getByRole("navigation", { name: "Jobs" });
 
 async function reseed() {
-  const wipe = await fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}/emulator/v1/projects/${PROJECT}/databases/(default)/documents`, { method: "DELETE" });
-  expect(wipe.ok).toBe(true);
+  await wipe();
   await seedPost(JOB_A, "2026-11-05T09:00:00Z", "Older A");
   await seedPost(JOB_A, "2026-11-04T09:00:00Z", "Oldest A", "fail");
   await seedPost(JOB_B, "2026-11-06T09:00:00Z", "Newer B");
@@ -57,22 +37,6 @@ async function seedAdminJobs() {
   await seedJob(JOB_B, "Job B", "2026-11-06T09:00:00Z", "success");
 }
 
-async function seedJob(slug: string, name: string, iso: string, status: string) {
-  const res = await fetch(`${FS}/categories?documentId=${slug}`, {
-    method: "POST",
-    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
-    body: JSON.stringify({
-      fields: {
-        name: { stringValue: name },
-        lastPostAt: { timestampValue: iso },
-        lastStatus: { stringValue: status },
-        lastTitle: { stringValue: `latest of ${name}` },
-      },
-    }),
-  });
-  expect(res.ok).toBe(true);
-}
-
 test("owner sees the Dashboard at /: one card per Job, trouble first, Stale marked, linking to the Job page", async ({ page }) => {
   await reseed();
   const day = 24 * 3600 * 1000;
@@ -82,11 +46,17 @@ test("owner sees the Dashboard at /: one card per Job, trouble first, Stale mark
   await expect(page.getByRole("link", { name: "Job A" })).toHaveCount(0); // gated before sign-in
   await signIn(page);
 
-  const cardA = page.getByRole("link", { name: "Job A" });
-  const cardB = page.getByRole("link", { name: "Job B" });
+  const rack = page.locator(".chart");
+  const cardA = rack.getByRole("link", { name: "Job A" });
+  const cardB = rack.getByRole("link", { name: "Job B" });
   await expect(cardB).toBeVisible({ timeout: 30_000 });
   // Rack order (design brief): fail, warning, Stale, then healthy; newest first within a group.
-  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job A");
+  await expect(rack.getByRole("link").first()).toHaveAccessibleName("Job A");
+  // Healthy rows show the latest title too.
+  await expect(cardB.getByText("latest of Job B")).toBeVisible();
+  // The Job strip is on the Dashboard too, nothing selected.
+  await expect(strip(page).getByRole("link", { name: "Job B" })).toHaveAttribute("href", `/job/?j=${JOB_B}`);
+  await expect(strip(page).locator("[aria-current]")).toHaveCount(0);
   await expect(cardB).toHaveAttribute("href", `/job/?j=${JOB_B}`);
   await expect(cardA).toContainText("fail");
   await expect(cardA).toContainText("latest of Job A");
@@ -107,8 +77,8 @@ test("Job page: latest Post by default, sidebar and menu navigate via the URL, r
   });
   await page.goto("/");
   await signIn(page);
-  await expect(page.getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
-  await page.getByRole("link", { name: "Job A" }).click();
+  await expect(strip(page).getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
+  await page.locator(".chart").getByRole("link", { name: "Job A" }).click();
 
   const post = page.locator("article");
   await expect(post.getByRole("heading", { name: "Rich A" })).toBeVisible({ timeout: 30_000 });
@@ -133,7 +103,7 @@ test("Job page: latest Post by default, sidebar and menu navigate via the URL, r
     headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
     body: JSON.stringify({ fields: { output: { stringValue: "line1\n**not bold**" }, format: { stringValue: "text" } } }),
   });
-  await page.getByRole("navigation", { name: "Jobs" }).getByRole("link", { name: "Job B" }).click();
+  await strip(page).getByRole("link", { name: "Job B" }).click();
   await expect(post.getByRole("heading", { name: "Newer B" })).toBeVisible();
   await expect(post.locator("pre")).toHaveText("line1\n**not bold**");
   await expect(post.locator("strong")).toHaveCount(0);
@@ -151,7 +121,7 @@ test("Job page: Load more pages 30 at a time; a Job without Posts says so", asyn
   for (let d = 1; d <= 31; d++) await seedPost(JOB_A, `2026-10-${String(d).padStart(2, "0")}T09:00:00Z`, `Bulk ${d}`);
   await page.goto("/");
   await signIn(page);
-  await expect(page.getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
+  await expect(strip(page).getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
   await page.goto(`/job/?j=${JOB_A}`);
   const sidebar = page.getByRole("complementary", { name: "History" });
   await expect(sidebar.getByRole("link")).toHaveCount(30, { timeout: 30_000 });

@@ -3,14 +3,12 @@ import assert from 'node:assert/strict';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { backfill } from '../backfill-registry.js';
+import { readRegistry } from './registry.js';
 
 const db = getFirestore(initializeApp({ projectId: 'demo-cron-dashboard' }, 'backfill'));
 const seed = (job, ts, title, status = 'success') =>
   db.doc(`categories/${job}/posts/${ts}`).set({ title, category: job, timestamp: ts, status, output: 'o', duration: 1 });
-const read = async (jobs) => Object.fromEntries(await Promise.all(jobs.map(async (j) => {
-  const d = (await db.doc(`categories/${j}`).get()).data();
-  return [j, { ...d, lastPostAt: d.lastPostAt.toDate().toISOString() }];
-})));
+const read = async (jobs) => Object.fromEntries(await Promise.all(jobs.map(async (j) => [j, await readRegistry(db, j)])));
 
 test('backfill fills the Registry from each Job latest Post; running twice gives the same result', async () => {
   await seed('bf-a', '2026-10-01T00:00:00Z', 'A old', 'fail');

@@ -80,9 +80,12 @@ export async function post(input, { db, bucket, sleep = (ms) => new Promise((r) 
   const ids = input.run_id ? [input.timestamp, `${input.timestamp}_${input.run_id}`] : [input.timestamp];
   for (const id of ids) {
     const path = docPath(input, id);
-    if (await retry(() => createAt(db, path, doc), sleep, backoffMs)) { await registryAfterPost(db, input, doc); return path; }
-    const existing = (await retry(() => db.doc(path).get(), sleep, backoffMs)).data();
-    if (existing?.runId === input.run_id) { await registryAfterPost(db, input, doc); return path; } // same run already posted (keeps CMS edits)
+    // Created, or the same run already posted (keeps CMS edits).
+    if (await retry(() => createAt(db, path, doc), sleep, backoffMs)
+      || (await retry(() => db.doc(path).get(), sleep, backoffMs)).data()?.runId === input.run_id) {
+      await registryAfterPost(db, input, doc);
+      return path;
+    }
   }
   throw new Error(`${docPath(input)} is taken by another run`);
 }

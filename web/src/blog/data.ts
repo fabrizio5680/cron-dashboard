@@ -3,10 +3,7 @@ import {
   collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where,
   type DocumentSnapshot, type Firestore, type Timestamp,
 } from "firebase/firestore";
-import type { Post, Status } from "../firebase";
-
-// A Registry doc at /categories/{slug}, kept current by agent/post-to-firestore.js.
-export type Job = { slug: string; name: string; lastPostAt: string; lastStatus: Status; lastTitle: string };
+import type { Job, Post } from "../firebase";
 
 export async function listJobs(db: Firestore): Promise<Job[]> {
   const snap = await getDocs(query(collection(db, "categories"), orderBy("lastPostAt", "desc")));
@@ -16,7 +13,8 @@ export async function listJobs(db: Firestore): Promise<Job[]> {
   });
 }
 
-export const STALE_MS = 7 * 24 * 3600 * 1000;
+export const WEEK_MS = 7 * 24 * 3600 * 1000;
+export const STALE_MS = WEEK_MS;
 export const isStale = (job: Job, now = Date.now()) => now - Date.parse(job.lastPostAt) >= STALE_MS;
 
 export const PAGE_SIZE = 30;
@@ -43,6 +41,6 @@ export async function getPost(db: Firestore, slug: string, timestamp: string): P
 
 // A Job's Posts from the 7 days before `now`, newest first: the Dashboard's 7-day row. Timestamps are ISO strings, so string order is time order.
 export async function recentPosts(db: Firestore, slug: string, now = Date.now()): Promise<Post[]> {
-  const since = new Date(now - STALE_MS).toISOString();
+  const since = new Date(now - WEEK_MS).toISOString();
   return (await getDocs(query(postsOf(db, slug), where("timestamp", ">=", since), orderBy("timestamp", "desc")))).docs.map(toPost);
 }

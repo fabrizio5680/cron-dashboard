@@ -6,6 +6,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { post } from '../post-to-firestore.js';
+import { readRegistry } from './registry.js';
 
 const BUCKET = 'demo-cron-dashboard.appspot.com';
 const app = initializeApp({ projectId: 'demo-cron-dashboard', storageBucket: BUCKET }, 'test');
@@ -103,10 +104,7 @@ test('Storage upload failure exits 1 (no silent drop)', () => {
   assert.match(r.stderr, /post-to-firestore failed/);
 });
 
-const registry = async (job) => {
-  const d = (await db.doc(`categories/${job}`).get()).data();
-  return { ...d, lastPostAt: d.lastPostAt.toDate().toISOString() };
-};
+const registry = (job) => readRegistry(db, job);
 
 test('Registry: first Post creates the Job doc, a newer Post updates it', async () => {
   const job = 'reg-job';

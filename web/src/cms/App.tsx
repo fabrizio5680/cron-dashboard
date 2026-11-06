@@ -26,7 +26,7 @@ import {
   useFirestoreDelegate,
   useInitialiseFirebase,
 } from "@firecms/firebase";
-import { maybeConnectEmulators } from "./emulators";
+import { maybeConnectEmulators } from "../firebase-app";
 import { getFirestore } from "firebase/firestore";
 import { postsCollections } from "./config";
 import { listJobs } from "../blog/data";

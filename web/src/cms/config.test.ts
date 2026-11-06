@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { postsCollections } from "./config";
-import { EMULATOR_PORTS } from "./emulators";
+import { EMULATOR_PORTS } from "../firebase-app";
 import { OWNER_EMAIL, STATUSES, isOwner } from "../firebase";
 
 const repoFile = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");

@@ -2,17 +2,20 @@
 import { useEffect, useState } from "react";
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { isOwner, type Post, type Status } from "../firebase";
-import { blogApp } from "../blog/app";
-import { isStale, listJobs, recentPosts, type Job } from "../blog/data";
-import { Mark, when, type MarkKind } from "./marks";
+import { isOwner, type Job, type Post, type Status } from "../firebase";
+import { blogApp } from "../firebase-app";
+import { isStale, listJobs, recentPosts } from "../blog/data";
+import { MARK_KINDS, Mark, type MarkKind } from "./marks";
+import { formatClock, formatDay, formatRunTime } from "./dates";
+import { JobStrip, PageNote, jobHref } from "./jobs";
 
-// Order: fail, warning, Stale, healthy. Array.sort is stable, so listJobs' newest-first holds within a group.
-const rank = (j: Job) => (j.lastStatus === "fail" ? 0 : j.lastStatus === "warning" ? 1 : isStale(j) ? 2 : 3);
+// Rack order: fail, warning, Stale, then healthy (success).
+const RACK_ORDER = ["fail", "warning", "stale", "success"] as const satisfies readonly MarkKind[];
+const rackKind = (j: Job, now?: number) => (j.lastStatus !== "success" ? j.lastStatus : isStale(j, now) ? "stale" : "success");
+const rackPosition = (j: Job) => RACK_ORDER.indexOf(rackKind(j));
+const isTrouble = (j: Job, now?: number) => rackKind(j, now) !== "success";
 const SEVERITY: Record<Status, number> = { success: 0, warning: 1, fail: 2 };
 const DAY = 24 * 3600 * 1000;
-const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "2-digit" });
-const nowFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
 // The last 7 local days, oldest first; today last.
 function week(now: number) {
@@ -48,7 +51,7 @@ export default function Dashboard() {
       .catch((e) => setError(String(e)));
   }, [user]);
 
-  if (user === undefined) return <main className="obs obs-quiet"><p className="obs-note">Loading…</p></main>;
+  if (user === undefined) return <PageNote className="obs-quiet">Loading…</PageNote>;
 
   if (!isOwner(user))
     return (
@@ -61,21 +64,23 @@ export default function Dashboard() {
 
   const now = Date.now();
   const days = week(now);
-  const sorted = jobs ? [...jobs].sort((a, b) => rank(a) - rank(b)) : null;
-  const trouble = sorted?.filter((j) => rank(j) < 3) ?? [];
-  const healthy = sorted?.filter((j) => rank(j) === 3) ?? [];
+  // Array.sort is stable, so listJobs' newest-first holds within a group.
+  const sorted = jobs ? [...jobs].sort((a, b) => rackPosition(a) - rackPosition(b)) : null;
+  const trouble = sorted?.filter((j) => isTrouble(j)) ?? [];
+  const healthy = sorted?.filter((j) => !isTrouble(j)) ?? [];
   const row = (j: Job) => <Row key={j.slug} job={j} marks={dayMarks(j, recent[j.slug] ?? [], days)} now={now} />;
 
   return (
     <main className="obs">
       <header className="bar">
-        <h1 className="bar-title">Cron Dashboard<time dateTime={new Date(now).toISOString()}>{nowFmt.format(now).replace(",", "").replace(",", " ·")}</time></h1>
+        <h1 className="bar-title">Cron Dashboard<time dateTime={new Date(now).toISOString()}>{formatClock(now)}</time></h1>
         <nav className="bar-nav">
           {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
           <a href="/admin/">Admin</a>
           <button type="button" onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
         </nav>
       </header>
+      {!!jobs?.length && <JobStrip jobs={jobs} />}
       <div className="chart">
         {error && <p role="alert" className="obs-alert">{error}</p>}
         {sorted === null && !error && <p className="obs-note">Loading jobs…</p>}
@@ -84,7 +89,7 @@ export default function Dashboard() {
           <>
             <div className="axis" aria-hidden="true">
               <span>Job</span>
-              <span className="ticks">{days.map((d, i) => <span key={i}>{i === 6 ? "today" : dayFmt.format(d)}</span>)}</span>
+              <span className="ticks">{days.map((d, i) => <span key={i}>{i === 6 ? "today" : formatDay(d)}</span>)}</span>
               <span className="axis-last">Latest</span>
             </div>
             {trouble.length > 0 && (
@@ -100,7 +105,7 @@ export default function Dashboard() {
               </section>
             )}
             <p className="legend" aria-hidden="true">
-              {(["fail", "warning", "success", "stale", "none"] as const).map((k) => (
+              {MARK_KINDS.map((k) => (
                 <span key={k}><Mark kind={k} />{k === "none" ? "no run" : k}</span>
               ))}
             </p>
@@ -113,13 +118,13 @@ export default function Dashboard() {
 
 function Row({ job, marks, now }: { job: Job; marks: MarkKind[]; now: number }) {
   const stale = isStale(job, now);
-  const trouble = rank(job) < 3;
+  const trouble = isTrouble(job, now);
   const days = Math.floor((now - Date.parse(job.lastPostAt)) / DAY);
   const note = stale ? `${job.lastStatus} · Stale, no post in ${days} days` : job.lastStatus;
-  const time = <time dateTime={job.lastPostAt}>{when(job.lastPostAt)}</time>;
+  const time = <time dateTime={job.lastPostAt}>{formatRunTime(job.lastPostAt)}</time>;
   return (
     <li>
-      <a href={`/job/?j=${encodeURIComponent(job.slug)}`} aria-label={job.name}
+      <a href={jobHref(job.slug)} aria-label={job.name}
         className={`row ${trouble ? "row-trouble" : "row-calm"}${stale ? " is-stale" : ""}`} data-status={job.lastStatus}>
         <span className="row-name">
           <b>{job.name}</b>
@@ -127,7 +132,7 @@ function Row({ job, marks, now }: { job: Job; marks: MarkKind[]; now: number }) 
         </span>
         <span className="runs">{marks.map((k, i) => <span key={i}><Mark kind={k} /></span>)}</span>
         <span className="row-last">
-          <em className={trouble ? undefined : "sr-only"}>{job.lastTitle}</em>
+          <em>{job.lastTitle}</em>
           {stale ? <s>{time}</s> : time}
         </span>
       </a>
