@@ -15,7 +15,7 @@ End-to-end verification that the full system works: cron → agent → Firestore
 
 **Blocked by:** 02 (agent), 03 (dashboard), 04 (cron integration)
 
-**Status:** ready-for-human
+**Status:** resolved
 
 - [ ] All 6 crons run successfully (manually triggered or wait for scheduled run)
 - [ ] All 6 outputs appear in dashboard (categorized correctly)
@@ -32,3 +32,9 @@ End-to-end verification that the full system works: cron → agent → Firestore
 ## Comments
 
 - 2026-11-06: Tickets 01-04 and 06 are resolved on `feat/cron-dashboard`. Already verified: live Google sign-in on `/` and `/admin` (by the user), the >1MB Storage offload (live smoke test), anonymous Firestore read denied (403), and one live AI Skills post. Still to check by hand: all 6 crons posting, a FireCMS edit persisting, the failure path with a real Telegram alert, dashboard load time, and archival.
+- 2026-11-06: All checks passed. Results:
+  - All 6 crons ran and posted in their own categories, and the dashboard looked right (checked by the user).
+  - FireCMS edits failed at first with "entity does not exist". Fixed in 9eb4ba0 with one collection per job; the user then confirmed an edit saved and persisted.
+  - Key disabled: the sweeper failed 3 times with exit 1, and the user received the Telegram alert. Key re-enabled: the held run was posted.
+  - Load times: signed-out page load under 0.7s, network quiet under 1.8s. Anonymous Firestore and Storage access both returned 403.
+  - Archival: a backdated 2026-10-01 post was queryable and visible on `/` (checked by the user), then deleted.
