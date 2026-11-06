@@ -95,3 +95,36 @@ test('Storage upload failure exits 1 (no silent drop)', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /post-to-firestore failed/);
 });
+
+const registry = async (job) => {
+  const d = (await db.doc(`categories/${job}`).get()).data();
+  return { ...d, lastPostAt: d.lastPostAt.toDate().toISOString() };
+};
+
+test('Registry: first Post creates the Job doc, a newer Post updates it', async () => {
+  const job = 'reg-job';
+  assert.equal(cli(JSON.stringify(input({ job_name: job, title: 'Reg Job', timestamp: '2026-11-01T10:00:00Z', status: 'fail' }))).status, 0);
+  assert.deepEqual(await registry(job), { name: 'Reg Job', lastPostAt: '2026-11-01T10:00:00.000Z', lastStatus: 'fail', lastTitle: 'Reg Job' });
+  assert.equal(cli(JSON.stringify(input({ job_name: job, title: 'Reg Job 2', timestamp: '2026-11-02T10:00:00Z' }))).status, 0);
+  assert.deepEqual(await registry(job), { name: 'Reg Job 2', lastPostAt: '2026-11-02T10:00:00.000Z', lastStatus: 'success', lastTitle: 'Reg Job 2' });
+});
+
+test('Registry: an older Post (late retry) does not overwrite a newer summary', async () => {
+  const job = 'reg-late';
+  assert.equal(cli(JSON.stringify(input({ job_name: job, timestamp: '2026-11-03T10:00:00Z' }))).status, 0);
+  assert.equal(cli(JSON.stringify(input({ job_name: job, timestamp: '2026-11-02T10:00:00Z', status: 'fail' }))).status, 0);
+  assert.equal((await registry(job)).lastPostAt, '2026-11-03T10:00:00.000Z');
+  assert.equal((await registry(job)).lastStatus, 'success');
+  assert.ok((await db.doc(`categories/${job}/posts/2026-11-02T10:00:00Z`).get()).exists);
+});
+
+test('Registry write failure after the Post is written: post() resolves and warns', async () => {
+  const warnings = [];
+  const orig = console.error;
+  console.error = (m) => warnings.push(m);
+  try {
+    const fakeDb = { doc: () => ({ create: async () => {} }), runTransaction: async () => { throw new Error('registry down'); } };
+    assert.equal(await post(input(), { db: fakeDb, bucket, sleep: async () => {} }), 'categories/ai-skills-top-10/posts/2026-11-06T09:30:00Z');
+  } finally { console.error = orig; }
+  assert.ok(warnings.some((w) => /warning.*registry down/i.test(w)), warnings.join('\n'));
+});

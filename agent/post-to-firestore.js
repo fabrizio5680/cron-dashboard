@@ -47,6 +47,24 @@ async function createAt(db, path, doc) {
   }
 }
 
+// Registry summary at categories/{slug}; only moves lastPostAt forward, so a late retry cannot regress it.
+export async function upsertRegistry(db, slug, { name, title, status, timestamp }) {
+  const ref = db.doc(`categories/${slug}`);
+  const at = new Date(timestamp);
+  await db.runTransaction(async (tx) => {
+    const cur = (await tx.get(ref)).data();
+    if (cur?.lastPostAt && cur.lastPostAt.toMillis() > at.getTime()) return;
+    tx.set(ref, { name, lastPostAt: at, lastStatus: status, lastTitle: title });
+  });
+}
+
+// The Post is the source of truth: a Registry failure only warns; the next Post repairs it.
+async function registryAfterPost(db, input, doc) {
+  try { await upsertRegistry(db, input.job_name, { name: doc.title, ...doc }); } catch (e) {
+    console.error(`warning: registry update failed for ${input.job_name}: ${e.message}`);
+  }
+}
+
 // Returns the path written, or the path of the existing doc for the same run.
 export async function post(input, { db, bucket, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), backoffMs = 1000 }) {
   const doc = { title: input.title ?? input.job_name, category: input.job_name, timestamp: input.timestamp, status: input.status, output: input.output, duration: input.duration };
@@ -60,9 +78,9 @@ export async function post(input, { db, bucket, sleep = (ms) => new Promise((r) 
   const ids = input.run_id ? [input.timestamp, `${input.timestamp}_${input.run_id}`] : [input.timestamp];
   for (const id of ids) {
     const path = docPath(input, id);
-    if (await retry(() => createAt(db, path, doc), sleep, backoffMs)) return path;
+    if (await retry(() => createAt(db, path, doc), sleep, backoffMs)) { await registryAfterPost(db, input, doc); return path; }
     const existing = (await retry(() => db.doc(path).get(), sleep, backoffMs)).data();
-    if (existing?.runId === input.run_id) return path; // same run already posted (keeps CMS edits)
+    if (existing?.runId === input.run_id) { await registryAfterPost(db, input, doc); return path; } // same run already posted (keeps CMS edits)
   }
   throw new Error(`${docPath(input)} is taken by another run`);
 }

@@ -5,7 +5,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, getDocs, collectionGroup, query, orderBy } from 'firebase/firestore';
+import { doc, collection, getDoc, setDoc, getDocs, collectionGroup, query, orderBy } from 'firebase/firestore';
 import { ref, uploadString, getBytes } from 'firebase/storage';
 
 const OWNER = { email: 'fabrizio5680@gmail.com', email_verified: true };
@@ -68,4 +68,15 @@ test('storage: owner reads logs, anonymous and others cannot, nobody writes from
   await assertFails(getBytes(ref(env.unauthenticatedContext().storage(), LOG)));
   await assertFails(getBytes(ref(env.authenticatedContext('x', { email: 'eve@example.com', email_verified: true }).storage(), LOG)));
   await assertFails(uploadString(ref(env.authenticatedContext('owner-uid', OWNER).storage(), LOG), 'x'));
+});
+
+test('registry: owner reads categories/{slug}; anonymous and others denied; no client writes', async () => {
+  const REG = 'categories/ai-skills-top-10';
+  await env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), REG), { name: 'AI', lastStatus: 'success' }));
+  const owner = env.authenticatedContext('owner-uid', OWNER).firestore();
+  await assertSucceeds(getDoc(doc(owner, REG)));
+  await assertSucceeds(getDocs(collection(owner, 'categories')));
+  await assertFails(getDoc(doc(env.unauthenticatedContext().firestore(), REG)));
+  await assertFails(getDoc(doc(env.authenticatedContext('x', { email: 'eve@example.com', email_verified: true }).firestore(), REG)));
+  await assertFails(setDoc(doc(owner, REG), { name: 'x' }));
 });

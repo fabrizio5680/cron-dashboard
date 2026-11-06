@@ -8,6 +8,10 @@ service cloud.firestore {
         && request.auth.token.email == 'fabrizio5680@gmail.com'
         && request.auth.token.email_verified == true;
     }
+    // Registry: one summary doc per Job, written only by the agent (Admin SDK).
+    match /categories/{category} {
+      allow read: if isOwner();
+    }
     match /categories/{category}/posts/{postId} {
       allow read, write: if isOwner();
     }

@@ -2,10 +2,10 @@
 import { useEffect, useState } from "react";
 import { getApp, getApps, initializeApp } from "firebase/app";
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { collectionGroup, getDocs, getFirestore, orderBy, query } from "firebase/firestore";
-import { firebaseConfig, isOwner, type Post, type Status } from "../firebase";
+import { getFirestore } from "firebase/firestore";
+import { firebaseConfig, isOwner, type Status } from "../firebase";
 import { maybeConnectEmulators } from "../cms/emulators";
-import { groupByCategory } from "../blog/group";
+import { isStale, listJobs, type Job } from "../blog/data";
 
 const statusColor: Record<Status, string> = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
 
@@ -15,18 +15,17 @@ function blogApp() {
   return app;
 }
 
-export default function Blog() {
+export default function Dashboard() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
-  const [posts, setPosts] = useState<Post[] | null>(null);
+  const [jobs, setJobs] = useState<Job[] | null>(null);
   const [error, setError] = useState<string>();
 
   useEffect(() => onAuthStateChanged(getAuth(blogApp()), setUser), []);
 
   useEffect(() => {
     if (!isOwner(user ?? null)) return;
-    const q = query(collectionGroup(getFirestore(blogApp()), "posts"), orderBy("timestamp", "desc"));
-    getDocs(q)
-      .then((snap) => setPosts(snap.docs.map((d) => ({ id: d.ref.path, ...(d.data() as Omit<Post, "id">) }))))
+    listJobs(getFirestore(blogApp()))
+      .then(setJobs)
       .catch((e) => setError(String(e)));
   }, [user]);
 
@@ -50,31 +49,23 @@ export default function Blog() {
         <button onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
       </header>
       {error && <p style={{ color: statusColor.fail }}>{error}</p>}
-      {posts === null && !error && <p>Loading posts…</p>}
-      {posts?.length === 0 && <p>No posts yet.</p>}
-      {posts &&
-        groupByCategory(posts).map(([category, list]) => (
-          <section key={category}>
-            <h2 style={{ fontSize: 22, borderBottom: "1px solid #ccc", marginTop: 32 }}>{category}</h2>
-            {list.map((p) => (
-              <article key={p.id} style={{ margin: "16px 0" }}>
-                <h3 style={{ fontSize: 18, fontWeight: 600 }}>{p.title}</h3>
-                <p style={{ fontSize: 14, color: "#555" }}>
-                  <time dateTime={p.timestamp}>{new Date(p.timestamp).toLocaleString()}</time>
-                  {" · "}
-                  <strong style={{ color: statusColor[p.status] ?? "inherit" }}>{p.status}</strong>
-                  {p.duration != null && ` · ${p.duration}s`}
-                </p>
-                <pre style={{ whiteSpace: "pre-wrap", background: "#f5f5f5", padding: 12, fontSize: 13 }}>{p.output}</pre>
-                {p.logUrl && (
-                  <a href={p.logUrl} target="_blank" rel="noreferrer">
-                    Full log
-                  </a>
-                )}
-              </article>
-            ))}
-          </section>
+      {jobs === null && !error && <p>Loading jobs…</p>}
+      {jobs?.length === 0 && <p>No jobs yet.</p>}
+      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        {jobs?.map((j) => (
+          <a key={j.slug} href={`/job/?j=${encodeURIComponent(j.slug)}`} aria-label={j.name}
+            style={{ display: "block", padding: 16, border: "1px solid #ccc", borderLeft: `6px solid ${statusColor[j.lastStatus] ?? "#999"}`, color: "inherit", textDecoration: "none" }}>
+            <h2 style={{ fontSize: 18, margin: 0 }}>{j.name}</h2>
+            <p style={{ fontSize: 14, color: "#555" }}>
+              <strong style={{ color: statusColor[j.lastStatus] ?? "inherit" }}>{j.lastStatus}</strong>
+              {" · "}
+              <time dateTime={j.lastPostAt}>{new Date(j.lastPostAt).toLocaleString()}</time>
+              {isStale(j) && <strong style={{ color: statusColor.warning }}> · Stale</strong>}
+            </p>
+            <p style={{ margin: 0 }}>{j.lastTitle}</p>
+          </a>
         ))}
+      </div>
     </main>
   );
 }

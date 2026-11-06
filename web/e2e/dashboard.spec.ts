@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -51,21 +51,40 @@ async function signIn(page: Page) {
   await popup.locator("#sign-in").click();
 }
 
-test("owner sees the blog at / grouped by category, newest first, with status and output", async ({ page }) => {
+async function seedJob(slug: string, name: string, iso: string, status: string) {
+  const res = await fetch(`${FS}/categories?documentId=${slug}`, {
+    method: "POST",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fields: {
+        name: { stringValue: name },
+        lastPostAt: { timestampValue: iso },
+        lastStatus: { stringValue: status },
+        lastTitle: { stringValue: `latest of ${name}` },
+      },
+    }),
+  });
+  expect(res.ok).toBe(true);
+}
+
+test("owner sees the Dashboard at /: one card per Job, newest first, Stale marked, linking to the Job page", async ({ page }) => {
   await reseed();
+  const day = 24 * 3600 * 1000;
+  await seedJob(JOB_A, "Job A", new Date(Date.now() - 10 * day).toISOString(), "fail");
+  await seedJob(JOB_B, "Job B", new Date(Date.now() - day).toISOString(), "success");
   await page.goto("/");
+  await expect(page.getByRole("link", { name: "Job A" })).toHaveCount(0); // gated before sign-in
   await signIn(page);
 
-  const catB = page.getByRole("heading", { name: JOB_B });
-  const catA = page.getByRole("heading", { name: JOB_A });
-  await expect(catB).toBeVisible({ timeout: 30_000 });
-  const y = async (l: Locator) => (await l.boundingBox())!.y;
-  expect(await y(catB)).toBeLessThan(await y(catA));
-  const older = page.getByRole("heading", { name: "Older A" });
-  const oldest = page.getByRole("heading", { name: "Oldest A" });
-  expect(await y(older)).toBeLessThan(await y(oldest));
-  await expect(page.getByText("output of Oldest A")).toBeVisible();
-  await expect(page.locator("article", { hasText: "Oldest A" }).getByText("fail")).toBeVisible();
+  const cardA = page.getByRole("link", { name: "Job A" });
+  const cardB = page.getByRole("link", { name: "Job B" });
+  await expect(cardB).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job B");
+  await expect(cardB).toHaveAttribute("href", `/job/?j=${JOB_B}`);
+  await expect(cardA).toContainText("fail");
+  await expect(cardA).toContainText("latest of Job A");
+  await expect(cardA).toContainText("Stale");
+  await expect(cardB).not.toContainText("Stale");
   await expect(page.getByRole("link", { name: /admin/i })).toHaveAttribute("href", "/admin/");
 });
 
