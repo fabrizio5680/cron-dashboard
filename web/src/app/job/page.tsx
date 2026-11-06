@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { getAuth, onAuthStateChanged, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
+import { getDownloadURL, getStorage, ref } from "firebase/storage";
 import { isOwner, type Post } from "../../firebase";
 import { blogApp } from "../../blog/app";
 import { getPost, latestPost, listJobs, listPosts, type Job } from "../../blog/data";
@@ -22,6 +23,20 @@ function Output({ text }: { text: string }) {
       {text}
     </ReactMarkdown>
   );
+}
+
+// logUrl is a gs:// URL; resolve on click so the download token is fetched only when needed.
+// Open the tab synchronously so popup blockers allow it, then point it at the resolved URL.
+async function openLog(logUrl: string) {
+  const tab = window.open("", "_blank");
+  if (tab) tab.opener = null;
+  try {
+    const url = await getDownloadURL(ref(getStorage(blogApp()), logUrl));
+    if (tab) tab.location.href = url; else window.location.href = url;
+  } catch (e) {
+    tab?.close();
+    alert(`Could not open the full log: ${(e as Error).message}`);
+  }
 }
 
 function JobPage() {
@@ -90,6 +105,7 @@ function JobPage() {
                   {post.duration !== undefined && <> · {post.duration}s</>}
                 </p>
                 <div className="post-output"><Output text={post.output ?? ""} /></div>
+                {post.logUrl && <p><button type="button" className="full-log" onClick={() => openLog(post.logUrl!)}>Full log</button></p>}
               </>
             )}
           </article>

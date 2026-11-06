@@ -6,7 +6,7 @@
 
 **Status:** ready-for-agent
 
-- [ ] Rules e2e: owner reads Storage `logs/**`; anonymous and other users are denied
-- [ ] Posts with a log URL show the link; clicking it opens the full log
-- [ ] Posts without one show no link
-- [ ] `scripts/check.sh --full` passes
+- [x] Rules e2e: owner reads Storage `logs/**`; anonymous and other users are denied
+- [x] Posts with a log URL show the link; clicking it opens the full log
+- [x] Posts without one show no link
+- [x] `scripts/check.sh --full` passes
