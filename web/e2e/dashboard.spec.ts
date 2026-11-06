@@ -7,7 +7,7 @@ test.describe.configure({ mode: "serial" });
 
 import { OWNER_EMAIL } from "../src/firebase";
 
-const [JOB_A, JOB_B] = ["ai-skills-top-10", "novos-course-alert"]; // real slugs from JOBS
+const [JOB_A, JOB_B] = ["ai-skills-top-10", "novos-course-alert"];
 const PROJECT = "cron-dashboard-fb5680";
 const FS = `http://${process.env.FIRESTORE_EMULATOR_HOST}/v1/projects/${PROJECT}/databases/(default)/documents`;
 
