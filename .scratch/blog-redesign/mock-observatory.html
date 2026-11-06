@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cron Dashboard: observatory night log (mock)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+  :root {
+    --ground: #0b1020; --plate: #10172b; --seam: #1e2740; --seam-hi: #2c3756;
+    --chalk: #e8e6df; --chalk-2: #a9adb8; --chalk-3: #6b7185;
+    --red: #e0533f; --amber: #e9a23b; --torch: #ff6b4a;
+    --sans: "Geist", system-ui, sans-serif; --mono: "Geist Mono", ui-monospace, monospace;
+    --text: "Source Serif 4", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--chalk); font: 14px/1.45 var(--sans); }
+  a { color: inherit; }
+  .mocknote { font: 12px var(--mono); color: var(--chalk-3); padding: 8px 24px; border-bottom: 1px solid var(--seam); display: flex; gap: 16px; }
+  .mocknote a { color: var(--torch); }
+  .view { display: none; } .view:target, .view.start { display: block; }
+  :target ~ .start { display: none; }
+
+  /* top bar */
+  .bar { display: flex; align-items: baseline; justify-content: space-between; padding: 22px 40px 18px; border-bottom: 1px solid var(--seam); }
+  .bar h1 { margin: 0; font: 600 15px var(--sans); letter-spacing: .02em; }
+  .bar h1 span { color: var(--chalk-3); font-weight: 400; margin-left: 10px; font-family: var(--mono); font-size: 12px; }
+  .bar nav { display: flex; gap: 20px; font-size: 13px; color: var(--chalk-2); }
+
+  /* marks */
+  .mk { display: inline-block; border-radius: 50%; flex: none; }
+  .mk.ok { width: 5px; height: 5px; background: var(--chalk); }
+  .mk.warn { width: 11px; height: 11px; border: 2px solid var(--amber); }
+  .mk.fail { width: 15px; height: 15px; border: 2.5px solid var(--red); }
+  .mk.stale { width: 9px; height: 9px; border: 1.5px dashed var(--chalk-3); }
+  .mk.none { width: 3px; height: 3px; background: var(--seam-hi); }
+
+  /* chart */
+  .chart { padding: 28px 40px 48px; }
+  .axis, .row { display: grid; grid-template-columns: 260px 1fr 220px; align-items: center; }
+  .axis { font: 11px var(--mono); color: var(--chalk-3); padding-bottom: 10px; border-bottom: 1px solid var(--seam); }
+  .ticks { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .ticks span { text-align: center; } .ticks span:last-child { color: var(--torch); }
+  .row { border-bottom: 1px solid var(--seam); text-decoration: none; }
+  .row:hover { background: var(--plate); }
+  .row .name { padding: 0 16px 0 0; }
+  .row .name b { display: block; font-weight: 500; }
+  .row .name small { color: var(--chalk-3); font: 11px var(--mono); }
+  .runs { display: grid; grid-template-columns: repeat(7, 1fr); align-items: center; height: 100%; position: relative; }
+  .runs::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; border-top: 1px solid var(--seam); }
+  .runs i { display: flex; justify-content: center; position: relative; }
+  .last { text-align: right; font: 12px var(--mono); color: var(--chalk-2); }
+  .last em { display: block; font: 13px var(--text); font-style: normal; color: var(--chalk); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row.trouble { height: 84px; } .row.trouble .name b { font-size: 18px; }
+  .row.calm { height: 46px; color: var(--chalk-2); } .row.calm .name b { font-size: 14px; }
+  .row.isstale .name b, .row.isstale .last { color: var(--chalk-3); }
+  .row.isstale .last s { text-decoration-thickness: 1px; }
+  .group { font: 11px var(--mono); color: var(--chalk-3); letter-spacing: .08em; text-transform: uppercase; padding: 22px 0 8px; }
+  .legend { display: flex; gap: 22px; margin-top: 22px; font: 11px var(--mono); color: var(--chalk-3); align-items: center; }
+  .legend span { display: inline-flex; gap: 8px; align-items: center; }
+
+  /* job page */
+  .strip { display: flex; gap: 2px; padding: 0 40px; border-bottom: 1px solid var(--seam); overflow-x: auto; }
+  .strip a { display: flex; gap: 8px; align-items: center; padding: 12px 14px; text-decoration: none; color: var(--chalk-2); font-size: 13px; white-space: nowrap; border-bottom: 2px solid transparent; }
+  .strip a.on { color: var(--chalk); border-color: var(--torch); }
+  .desk { display: grid; grid-template-columns: 320px 1fr; min-height: 80vh; }
+  .log { border-right: 1px solid var(--seam); padding: 24px 0; }
+  .log h3 { margin: 0 24px 12px; font: 11px var(--mono); color: var(--chalk-3); letter-spacing: .08em; text-transform: uppercase; }
+  .entry { display: grid; grid-template-columns: 40px 20px 1fr; gap: 0 8px; align-items: center; padding: 10px 24px; border-top: 1px solid var(--seam); text-decoration: none; }
+  .entry .n { font: 11px var(--mono); color: var(--chalk-3); }
+  .entry .t { font: 11px var(--mono); color: var(--chalk-3); grid-column: 3; }
+  .entry .ti { grid-column: 3; font: 14px var(--text); }
+  .entry .m { grid-row: 1 / span 2; grid-column: 2; display: flex; justify-content: center; }
+  .entry .n { grid-row: 1 / span 2; }
+  .entry.on { background: var(--plate); box-shadow: inset 2px 0 var(--torch); }
+  .more { margin: 16px 24px; width: calc(100% - 48px); background: none; border: 1px solid var(--seam-hi); color: var(--chalk-2); font: 12px var(--mono); padding: 9px; cursor: pointer; }
+  .open { padding: 36px 56px 80px; }
+  .head { display: flex; gap: 24px; align-items: center; font: 12px var(--mono); color: var(--chalk-2); padding-bottom: 18px; border-bottom: 1px solid var(--seam); }
+  .head .st { display: inline-flex; gap: 8px; align-items: center; color: var(--chalk); letter-spacing: .06em; }
+  .head .num { color: var(--torch); }
+  .report { max-width: 68ch; font: 17px/1.65 var(--text); color: #dcdad2; }
+  .report h1 { font: 600 32px/1.15 var(--sans); letter-spacing: -.01em; margin: 28px 0 8px; color: var(--chalk); }
+  .report h2 { font: 600 18px var(--sans); margin: 36px 0 10px; color: var(--chalk); }
+  .report a { text-decoration-color: var(--chalk-3); text-underline-offset: 3px; }
+  .report a:hover { color: var(--torch); text-decoration-color: var(--torch); }
+  .report table { border-collapse: collapse; width: 100%; font: 13px var(--sans); }
+  .report th { text-align: left; font: 11px var(--mono); color: var(--chalk-3); letter-spacing: .06em; text-transform: uppercase; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--seam-hi); }
+  .report td { padding: 9px 10px 9px 0; border-bottom: 1px solid var(--seam); }
+  .report td.num { font-family: var(--mono); text-align: right; }
+  .report code { font: 13px var(--mono); background: var(--plate); padding: 1px 5px; }
+  .report pre { font: 13px/1.6 var(--mono); background: var(--plate); border: 1px solid var(--seam); padding: 16px 18px; overflow-x: auto; }
+  .drawerbtn { display: none; }
+
+  @media (max-width: 760px) {
+    .bar { padding: 16px 18px; } .bar nav { gap: 12px; }
+    .chart { padding: 12px 18px 32px; }
+    .axis { display: none; }
+    .row { grid-template-columns: 1fr auto; grid-template-areas: "n l" "r r"; padding: 12px 0; height: auto !important; gap: 8px; }
+    .row .name { grid-area: n; } .row .last { grid-area: l; } .row .runs { grid-area: r; height: 22px; }
+    .last em { display: none; }
+    .strip { padding: 0 8px; }
+    .desk { grid-template-columns: 1fr; }
+    .log { display: none; }
+    .open { padding: 20px 18px 60px; }
+    .drawerbtn { display: inline-block; background: none; border: 1px solid var(--seam-hi); color: var(--chalk); font: 12px var(--mono); padding: 7px 12px; margin-left: auto; }
+    .head { flex-wrap: wrap; gap: 12px; }
+    .report { font-size: 16px; } .report h1 { font-size: 26px; }
+  }
+</style>
+</head>
+<body>
+<div class="mocknote">MOCK, synthetic data · <a href="#dashboard">Dashboard</a> <a href="#job">Job page</a> · narrow the window to see mobile</div>
+
+<!-- JOB PAGE -->
+<section class="view" id="job">
+  <header class="bar"><h1>Cron Dashboard</h1><nav><a href="#dashboard">Dashboard</a><a href="#">Admin</a><a href="#">Sign out</a></nav></header>
+  <nav class="strip">
+    <a href="#job"><i class="mk fail"></i>Steam roguelike radar</a>
+    <a href="#job"><i class="mk warn"></i>Roguelites comments, daily</a>
+    <a href="#job"><i class="mk stale"></i>New kids movies 7–12</a>
+    <a href="#job" class="on"><i class="mk ok"></i>AI skills top 10</a>
+    <a href="#job"><i class="mk ok"></i>Symlink kids media</a>
+    <a href="#job"><i class="mk ok"></i>Novos course alert</a>
+  </nav>
+  <div class="desk">
+    <aside class="log">
+      <h3>Log · AI skills top 10</h3>
+      <a class="entry on" href="#job"><span class="n">#40</span><span class="m"><i class="mk ok"></i></span><span class="t">Nov 06 14:28</span><span class="ti">Browser-pilot takes the top spot</span></a>
+      <a class="entry" href="#job"><span class="n">#39</span><span class="m"><i class="mk ok"></i></span><span class="t">Nov 05 14:28</span><span class="ti">Review tools surge</span></a>
+      <a class="entry" href="#job"><span class="n">#38</span><span class="m"><i class="mk ok"></i></span><span class="t">Nov 04 14:28</span><span class="ti">Quiet week, two newcomers</span></a>
+      <a class="entry" href="#job"><span class="n">#37</span><span class="m"><i class="mk fail"></i></span><span class="t">Nov 03 14:28</span><span class="ti">GitHub API rate-limited</span></a>
+      <a class="entry" href="#job"><span class="n">#36</span><span class="m"><i class="mk ok"></i></span><span class="t">Nov 02 14:28</span><span class="ti">SQL helpers climb</span></a>
+      <a class="entry" href="#job"><span class="n">#35</span><span class="m"><i class="mk warn"></i></span><span class="t">Nov 01 14:28</span><span class="ti">Completed with no usable output</span></a>
+      <a class="entry" href="#job"><span class="n">#34</span><span class="m"><i class="mk ok"></i></span><span class="t">Oct 31 14:28</span><span class="ti">Doc-weaver debuts</span></a>
+      <a class="entry" href="#job"><span class="n">#33</span><span class="m"><i class="mk ok"></i></span><span class="t">Oct 30 14:28</span><span class="ti">Weekly skills radar</span></a>
+      <button class="more">Load 30 more</button>
+    </aside>
+    <article class="open">
+      <div class="head"><span class="num">#40</span><span class="st"><i class="mk ok"></i>SUCCESS</span><span>Nov 06 2026 · 14:28 UTC</span><span>42 s</span><button class="drawerbtn">Log</button></div>
+      <div class="report">
+        <h1>Browser-pilot takes the top spot</h1>
+        <p>The radar picked up <b>ten</b> notable skill releases. Most cluster around browser automation and code review; two are genuinely new ideas. Read the <a href="#">full changelog</a> for the raw list.</p>
+        <h2>Top 5</h2>
+        <table><thead><tr><th>#</th><th>Skill</th><th>Stars</th><th>Δ week</th><th>Why it matters</th></tr></thead><tbody>
+          <tr><td>1</td><td>browser-pilot</td><td class="num">4,812</td><td class="num">+1,204</td><td>Drives a real Chrome profile with page memory</td></tr>
+          <tr><td>2</td><td>review-buddy</td><td class="num">3,390</td><td class="num">+870</td><td>Line-level review comments</td></tr>
+          <tr><td>3</td><td>sql-sage</td><td class="num">2,145</td><td class="num">+512</td><td>Explains query plans</td></tr>
+          <tr><td>4</td><td>doc-weaver</td><td class="num">1,980</td><td class="num">+301</td><td>Keeps READMEs in sync</td></tr>
+          <tr><td>5</td><td>test-scout</td><td class="num">1,422</td><td class="num">+288</td><td>Finds untested branches</td></tr>
+        </tbody></table>
+        <h2>Install the leader</h2>
+        <pre>npx skills add browser-pilot --global
+browser-pilot doctor</pre>
+        <p>Star counts come from the GitHub API at 06:00 UTC. Links: <a href="#">browser-pilot</a>, <a href="#">review-buddy</a>, <a href="#">sql-sage</a>.</p>
+      </div>
+    </article>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section class="view start" id="dashboard">
+  <header class="bar"><h1>Cron Dashboard<span>Nov 06 2026 · 15:02 UTC</span></h1><nav><a href="#">Admin</a><a href="#">Sign out</a></nav></header>
+  <div class="chart">
+    <div class="axis"><span>JOB</span><div class="ticks"><span>Oct 31</span><span>Nov 01</span><span>Nov 02</span><span>Nov 03</span><span>Nov 04</span><span>Nov 05</span><span>today</span></div><span style="text-align:right">LATEST</span></div>
+
+    <div class="group">Needs attention · 3</div>
+    <a class="row trouble" href="#job"><div class="name"><b>Steam roguelike radar</b><small>failing since Nov 05</small></div>
+      <div class="runs"><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk fail"></i></i><i><i class="mk fail"></i></i></div>
+      <div class="last"><em>Run failed: Steam API returned 503</em>today 11:28</div></a>
+    <a class="row trouble" href="#job"><div class="name"><b>Roguelites comments, daily</b><small>1 warning this week</small></div>
+      <div class="runs"><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk warn"></i></i></div>
+      <div class="last"><em>Completed with no usable output</em>today 07:28</div></a>
+    <a class="row trouble isstale" href="#job"><div class="name"><b>New kids movies 7–12</b><small>stale · no post in 9 days</small></div>
+      <div class="runs"><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk stale"></i></i></div>
+      <div class="last"><em>Four new family films this week</em><s>Oct 28 16:28</s></div></a>
+
+    <div class="group">Healthy · 3</div>
+    <a class="row calm" href="#job"><div class="name"><b>AI skills top 10</b></div>
+      <div class="runs"><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i></div>
+      <div class="last">today 14:28</div></a>
+    <a class="row calm" href="#job"><div class="name"><b>Symlink kids media</b></div>
+      <div class="runs"><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i></div>
+      <div class="last">today 13:28</div></a>
+    <a class="row calm" href="#job"><div class="name"><b>Novos course alert</b></div>
+      <div class="runs"><i><i class="mk none"></i></i><i><i class="mk ok"></i></i><i><i class="mk none"></i></i><i><i class="mk none"></i></i><i><i class="mk ok"></i></i><i><i class="mk ok"></i></i><i><i class="mk none"></i></i></div>
+      <div class="last">Nov 05 14:28</div></a>
+
+    <div class="legend"><span><i class="mk fail"></i>fail</span><span><i class="mk warn"></i>warning</span><span><i class="mk ok"></i>success</span><span><i class="mk stale"></i>stale</span><span><i class="mk none"></i>no run</span></div>
+  </div>
+</section>
+</body>
+</html>

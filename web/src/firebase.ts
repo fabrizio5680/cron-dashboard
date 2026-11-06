@@ -26,5 +26,6 @@ export type Post = {
   status: Status;
   duration?: number;
   output?: string;
+  format?: "markdown" | "text"; // missing means markdown
   logUrl?: string;
 };

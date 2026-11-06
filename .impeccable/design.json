@@ -1,0 +1,374 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-06T16:32:51+00:00",
+  "title": "Design System: Cron Dashboard",
+  "extensions": {
+    "colorMeta": {
+      "cloth": {
+        "role": "neutral",
+        "displayName": "Bookcloth",
+        "canonical": "oklch(0.225 0.024 162)",
+        "tonalRamp": [
+          "oklch(0.15 0.024 162)",
+          "oklch(0.265 0.024 162)",
+          "oklch(0.38 0.024 162)",
+          "oklch(0.495 0.024 162)",
+          "oklch(0.61 0.024 162)",
+          "oklch(0.725 0.024 162)",
+          "oklch(0.84 0.024 162)",
+          "oklch(0.95 0.024 162)"
+        ]
+      },
+      "cloth-deep": {
+        "role": "neutral",
+        "displayName": "Deep Cloth",
+        "canonical": "oklch(0.185 0.02 162)",
+        "tonalRamp": [
+          "oklch(0.15 0.02 162)",
+          "oklch(0.265 0.02 162)",
+          "oklch(0.38 0.02 162)",
+          "oklch(0.495 0.02 162)",
+          "oklch(0.61 0.02 162)",
+          "oklch(0.725 0.02 162)",
+          "oklch(0.84 0.02 162)",
+          "oklch(0.95 0.02 162)"
+        ]
+      },
+      "cloth-lift": {
+        "role": "neutral",
+        "displayName": "Lifted Cloth",
+        "canonical": "oklch(0.265 0.026 162)",
+        "tonalRamp": [
+          "oklch(0.15 0.026 162)",
+          "oklch(0.265 0.026 162)",
+          "oklch(0.38 0.026 162)",
+          "oklch(0.495 0.026 162)",
+          "oklch(0.61 0.026 162)",
+          "oklch(0.725 0.026 162)",
+          "oklch(0.84 0.026 162)",
+          "oklch(0.95 0.026 162)"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Cloth Rule",
+        "canonical": "oklch(0.36 0.026 160)",
+        "tonalRamp": [
+          "oklch(0.15 0.026 160)",
+          "oklch(0.265 0.026 160)",
+          "oklch(0.38 0.026 160)",
+          "oklch(0.495 0.026 160)",
+          "oklch(0.61 0.026 160)",
+          "oklch(0.725 0.026 160)",
+          "oklch(0.84 0.026 160)",
+          "oklch(0.95 0.026 160)"
+        ]
+      },
+      "rule-soft": {
+        "role": "neutral",
+        "displayName": "Soft Rule",
+        "canonical": "oklch(0.36 0.026 160 / 0.55)",
+        "tonalRamp": [
+          "oklch(0.15 0.026 160)",
+          "oklch(0.265 0.026 160)",
+          "oklch(0.38 0.026 160)",
+          "oklch(0.495 0.026 160)",
+          "oklch(0.61 0.026 160)",
+          "oklch(0.725 0.026 160)",
+          "oklch(0.84 0.026 160)",
+          "oklch(0.95 0.026 160)"
+        ]
+      },
+      "bone": {
+        "role": "neutral",
+        "displayName": "Bone",
+        "canonical": "oklch(0.92 0.018 92)",
+        "tonalRamp": [
+          "oklch(0.15 0.018 92)",
+          "oklch(0.265 0.018 92)",
+          "oklch(0.38 0.018 92)",
+          "oklch(0.495 0.018 92)",
+          "oklch(0.61 0.018 92)",
+          "oklch(0.725 0.018 92)",
+          "oklch(0.84 0.018 92)",
+          "oklch(0.95 0.018 92)"
+        ]
+      },
+      "bone-dim": {
+        "role": "neutral",
+        "displayName": "Dim Bone",
+        "canonical": "oklch(0.76 0.02 120)",
+        "tonalRamp": [
+          "oklch(0.15 0.02 120)",
+          "oklch(0.265 0.02 120)",
+          "oklch(0.38 0.02 120)",
+          "oklch(0.495 0.02 120)",
+          "oklch(0.61 0.02 120)",
+          "oklch(0.725 0.02 120)",
+          "oklch(0.84 0.02 120)",
+          "oklch(0.95 0.02 120)"
+        ]
+      },
+      "brass": {
+        "role": "primary",
+        "displayName": "Lamp Brass",
+        "canonical": "oklch(0.78 0.11 84)",
+        "tonalRamp": [
+          "oklch(0.15 0.11 84)",
+          "oklch(0.265 0.11 84)",
+          "oklch(0.38 0.11 84)",
+          "oklch(0.495 0.11 84)",
+          "oklch(0.61 0.11 84)",
+          "oklch(0.725 0.11 84)",
+          "oklch(0.84 0.11 84)",
+          "oklch(0.95 0.11 84)"
+        ]
+      },
+      "oxblood": {
+        "role": "secondary",
+        "displayName": "Oxblood",
+        "canonical": "oklch(0.52 0.15 24)",
+        "tonalRamp": [
+          "oklch(0.15 0.15 24)",
+          "oklch(0.265 0.15 24)",
+          "oklch(0.38 0.15 24)",
+          "oklch(0.495 0.15 24)",
+          "oklch(0.61 0.15 24)",
+          "oklch(0.725 0.15 24)",
+          "oklch(0.84 0.15 24)",
+          "oklch(0.95 0.15 24)"
+        ]
+      },
+      "oxblood-ink": {
+        "role": "secondary",
+        "displayName": "Oxblood Ink",
+        "canonical": "oklch(0.72 0.13 26)",
+        "tonalRamp": [
+          "oklch(0.15 0.13 26)",
+          "oklch(0.265 0.13 26)",
+          "oklch(0.38 0.13 26)",
+          "oklch(0.495 0.13 26)",
+          "oklch(0.61 0.13 26)",
+          "oklch(0.725 0.13 26)",
+          "oklch(0.84 0.13 26)",
+          "oklch(0.95 0.13 26)"
+        ]
+      },
+      "slate": {
+        "role": "tertiary",
+        "displayName": "Slate",
+        "canonical": "oklch(0.66 0.03 240)",
+        "tonalRamp": [
+          "oklch(0.15 0.03 240)",
+          "oklch(0.265 0.03 240)",
+          "oklch(0.38 0.03 240)",
+          "oklch(0.495 0.03 240)",
+          "oklch(0.61 0.03 240)",
+          "oklch(0.725 0.03 240)",
+          "oklch(0.84 0.03 240)",
+          "oklch(0.95 0.03 240)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Job name in the Job page masthead."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Dashboard masthead and sign-in gate title."
+      },
+      "spine": {
+        "displayName": "Spine",
+        "purpose": "Job names on tall trouble spines."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Issue title above the report."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Report text at a 42rem measure; 1.0625rem under 820px."
+      },
+      "body-ui": {
+        "displayName": "Body UI",
+        "purpose": "Metadata, menus, back links, counts."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Uppercase status words, back-issue heading, table heads, button text."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Script output and code blocks."
+      }
+    },
+    "shadows": [
+      {
+        "name": "drawer-cast",
+        "value": "-12px 0 32px oklch(0.1 0.02 162 / 0.6)",
+        "purpose": "Mobile back-issue drawer only."
+      },
+      {
+        "name": "inset-current",
+        "value": "inset 0 -2px 0 oklch(0.92 0.018 92)",
+        "purpose": "Current Job tab underline, drawn without layout shift."
+      },
+      {
+        "name": "inset-selected",
+        "value": "inset 0 0 0 1px oklch(0.36 0.026 160)",
+        "purpose": "Selected back issue outline."
+      }
+    ],
+    "motion": [
+      {
+        "name": "color-shift",
+        "value": "0.2s ease",
+        "purpose": "Colour, underline and background changes on hover."
+      },
+      {
+        "name": "drawer-slide",
+        "value": "transform 0.35s cubic-bezier(.16, 1, .3, 1)",
+        "purpose": "Mobile drawer entering from the right."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition: none",
+        "purpose": "All room transitions off under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "mobile",
+        "value": "820px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Decisive actions: Sign in, Full log.",
+      "html": "<div class=\"ds-room\"><button class=\"ds-btn ds-btn-primary\">Full log</button></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-btn{font:600 0.8125rem/1 var(--grotesk);letter-spacing:0.04em;text-transform:uppercase;padding:0.7em 1.1em;border:1px solid;border-radius:0;cursor:pointer;transition:background .2s,color .2s,border-color .2s}.ds-btn-primary{color:var(--cloth-deep);background:var(--bone);border-color:var(--bone)}.ds-btn-primary:hover{background:var(--brass);border-color:var(--brass)} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions: Sign out, Back issues, Close, Load more.",
+      "html": "<div class=\"ds-room\"><button class=\"ds-btn ds-btn-quiet\">Sign out</button></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-btn{font:600 0.8125rem/1 var(--grotesk);letter-spacing:0.04em;text-transform:uppercase;padding:0.7em 1.1em;border:1px solid;border-radius:0;cursor:pointer;transition:background .2s,color .2s,border-color .2s}.ds-btn-quiet{color:var(--bone);background:transparent;border-color:var(--rule)}.ds-btn-quiet:hover{color:var(--brass);border-color:var(--brass)} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "Link",
+      "kind": "custom",
+      "description": "Bone text with a hairline underline that turns brass on hover.",
+      "html": "<div class=\"ds-room\"><a class=\"ds-link\" href=\"#\">Admin (FireCMS)</a></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-link{color:var(--bone);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:4px;text-decoration-thickness:1px;transition:color .2s,text-decoration-color .2s}.ds-link:hover{color:var(--brass);text-decoration-color:var(--brass)} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "The Notch",
+      "kind": "custom",
+      "description": "Signature status mark: solid fail, outlined warning, hairline success.",
+      "html": "<div class=\"ds-room\"><p><span class=\"ds-notch ds-notch-fail\"></span>fail</p><p><span class=\"ds-notch ds-notch-warning\"></span>warning</p><p><span class=\"ds-notch ds-notch-success\"></span>success</p></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-room p{margin:0 0 12px;font:700 0.75rem var(--grotesk);letter-spacing:0.08em;text-transform:uppercase}.ds-notch{display:inline-block;flex:none;width:7px;height:1.15em;vertical-align:-0.2em;margin-right:0.6em;box-sizing:border-box}.ds-notch-fail{background:var(--oxblood);box-shadow:inset 0 0 0 1px var(--oxblood-ink)}.ds-notch-warning{border:2px solid var(--brass)}.ds-notch-success{width:1px;background:var(--slate);margin-left:3px;margin-right:calc(0.6em + 3px)}"
+    },
+    {
+      "name": "Tall Spine",
+      "kind": "card",
+      "refersTo": "spine-tall",
+      "description": "Trouble shelf row on the Dashboard: notch, Job name, issue title, meta.",
+      "html": "<div class=\"ds-room\"><a class=\"ds-spine\" href=\"#\"><span class=\"ds-notch ds-notch-fail\"></span><span class=\"ds-name\">Steam roguelike radar</span><span class=\"ds-title\">Run failed: Steam API returned 503</span><span class=\"ds-meta\"><span class=\"ds-status\">fail</span><time>Nov 06, 11:28 AM</time></span></a></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-notch{display:inline-block;flex:none;width:7px;height:1.15em;vertical-align:-0.2em;margin-right:0.6em;box-sizing:border-box}.ds-notch-fail{background:var(--oxblood);box-shadow:inset 0 0 0 1px var(--oxblood-ink)}.ds-notch-warning{border:2px solid var(--brass)}.ds-notch-success{width:1px;background:var(--slate);margin-left:3px;margin-right:calc(0.6em + 3px)}.ds-spine{display:grid;grid-template-columns:14px minmax(0,1fr) auto;grid-template-areas:'notch name meta' 'notch title meta';column-gap:20px;row-gap:6px;padding:22px 8px 22px 0;border-bottom:1px solid var(--rule);color:inherit;text-decoration:none;transition:background .2s}.ds-spine:hover{background:var(--cloth-lift)}.ds-spine .ds-notch{grid-area:notch;width:14px;height:auto;align-self:stretch;margin:0}.ds-name{grid-area:name;font:700 1.75rem/1.1 var(--grotesk);font-stretch:108%;letter-spacing:-0.015em;transition:color .2s}.ds-spine:hover .ds-name{color:var(--brass)}.ds-title{grid-area:title;font:400 1.0625rem/1.45 var(--serif);color:var(--bone-dim)}.ds-meta{grid-area:meta;display:flex;flex-direction:column;align-items:flex-end;gap:6px;font-size:0.875rem;color:var(--bone-dim)}.ds-status{font-weight:700;text-transform:uppercase;letter-spacing:0.08em;font-size:0.75rem;color:var(--oxblood-ink)} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "Healthy Row",
+      "kind": "nav",
+      "refersTo": "spine-compact",
+      "description": "Compact healthy spines between hairlines; they recede until hovered.",
+      "html": "<div class=\"ds-room\"><ul class=\"ds-row\"><li><a href=\"#\"><span class=\"ds-notch ds-notch-success\"></span><b>AI skills top 10</b><time>Nov 06, 02:28 PM</time></a></li><li><a href=\"#\"><span class=\"ds-notch ds-notch-success\"></span><b>Novos course alert</b><time>Nov 05, 02:28 PM</time></a></li></ul></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-notch{display:inline-block;flex:none;width:7px;height:1.15em;vertical-align:-0.2em;margin-right:0.6em;box-sizing:border-box}.ds-notch-fail{background:var(--oxblood);box-shadow:inset 0 0 0 1px var(--oxblood-ink)}.ds-notch-warning{border:2px solid var(--brass)}.ds-notch-success{width:1px;background:var(--slate);margin-left:3px;margin-right:calc(0.6em + 3px)}.ds-row{display:flex;flex-wrap:wrap;list-style:none;margin:0;padding:0;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}.ds-row li{border-right:1px solid var(--rule)}.ds-row a{display:flex;align-items:baseline;column-gap:12px;padding:14px 20px 14px 12px;color:var(--bone-dim);text-decoration:none;font-size:0.8125rem;transition:color .2s,background .2s}.ds-row a:hover{color:var(--bone);background:var(--cloth-lift)}.ds-row b{font-weight:600;font-size:0.975rem;color:var(--bone)} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "Back Issue",
+      "kind": "custom",
+      "refersTo": "back-issue",
+      "description": "One issue in the back-issue stack; the selected issue sinks to Deep Cloth.",
+      "html": "<div class=\"ds-room\"><a class=\"ds-issue ds-selected\" href=\"#\"><span class=\"ds-notch ds-notch-success\"></span><time>Nov 06, 02:28 PM</time><span>Browser-pilot takes the top spot</span></a><a class=\"ds-issue\" href=\"#\"><span class=\"ds-notch ds-notch-fail\"></span><time>Nov 03, 02:28 PM</time><span>Weekly skills radar, issue 37</span></a></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-notch{display:inline-block;flex:none;width:7px;height:1.15em;vertical-align:-0.2em;margin-right:0.6em;box-sizing:border-box}.ds-notch-fail{background:var(--oxblood);box-shadow:inset 0 0 0 1px var(--oxblood-ink)}.ds-notch-warning{border:2px solid var(--brass)}.ds-notch-success{width:1px;background:var(--slate);margin-left:3px;margin-right:calc(0.6em + 3px)}.ds-room{width:300px}.ds-issue{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:'notch time' 'notch title';column-gap:4px;padding:10px 8px 10px 4px;color:var(--bone-dim);text-decoration:none;border-bottom:1px solid var(--rule-soft);transition:color .2s,background .2s}.ds-issue .ds-notch{grid-area:notch;align-self:start;margin-top:0.15em}.ds-issue time{grid-area:time;font-size:0.75rem;letter-spacing:0.02em}.ds-issue span:last-child{grid-area:title;font:400 0.9375rem/1.35 var(--serif);color:var(--bone)}.ds-issue:hover{background:var(--cloth-lift)}.ds-selected{background:var(--cloth-deep);box-shadow:inset 0 0 0 1px var(--rule)}.ds-selected time{color:var(--bone)}.ds-selected span:last-child{font-weight:600} :focus-visible{outline:2px solid var(--brass);outline-offset:3px}"
+    },
+    {
+      "name": "The Plate",
+      "kind": "card",
+      "refersTo": "plate",
+      "description": "Script output and code blocks inside a report.",
+      "html": "<div class=\"ds-room\"><pre class=\"ds-plate\">npx skills add browser-pilot --global\nbrowser-pilot doctor</pre></div>",
+      "css": ":host{--cloth:oklch(0.225 0.024 162);--cloth-deep:oklch(0.185 0.02 162);--cloth-lift:oklch(0.265 0.026 162);--rule:oklch(0.36 0.026 160);--rule-soft:oklch(0.36 0.026 160 / 0.55);--bone:oklch(0.92 0.018 92);--bone-dim:oklch(0.76 0.02 120);--slate:oklch(0.66 0.03 240);--brass:oklch(0.78 0.11 84);--oxblood:oklch(0.52 0.15 24);--oxblood-ink:oklch(0.72 0.13 26);--grotesk:Archivo,'Helvetica Neue',Arial,sans-serif;--serif:'Source Serif 4',Georgia,serif;--mono:ui-monospace,'SF Mono',Menlo,Consolas,monospace} .ds-room{background:var(--cloth);color:var(--bone);padding:16px;font-family:var(--grotesk);font-variant-numeric:tabular-nums}.ds-plate{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:400 0.875rem/1.6 var(--mono);background:var(--cloth-deep);color:var(--bone);padding:20px 22px;border:1px solid var(--rule);border-radius:0}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Night Periodicals Room",
+    "overview": "The Dashboard and Job page are a reading room after hours. Every Job is a periodical on a rack and every Post is one issue of it. The ground is deep, desaturated bookcloth green; text is bone ink; structure comes only from hairline rules in a lighter cloth. Nothing is boxed into cards. The Dashboard is a rack of spines: trouble stands tall, health lies in one low row. The Job page is a reading desk: a heavy grotesk masthead over a report set like a good periodical.\n\nThe room is quiet on purpose. Healthy Jobs recede into dim ink and hairline notches, so the eye lands only on fail, warning and Stale. Colour is rationed: three status pigments plus brass as the single interaction colour. Status is never carried by hue alone; the notch changes form. There is no texture, paper grain, or ornament. The cloth is a flat colour and the rules are plain lines.\n\nTwo type voices split the work. Archivo, a wide grotesk, sets everything scanned: mastheads, spines, menus, labels, figures. Source Serif 4 sets everything read: issue titles, report bodies, back-issue titles. Scope: the `.room` surfaces only. `/admin` (FireCMS) keeps its own styling and is outside this system.",
+    "keyCharacteristics": [
+      "Dark bookcloth ground, bone ink, hairline rules; dark only (owner requirement).",
+      "Status by form: the notch is solid, outlined, or a hairline.",
+      "Healthy recedes; trouble is tall and bright.",
+      "Wide grotesk for scanning, text serif for reading, tabular figures for data.",
+      "Square corners everywhere; no cards, no texture, no ornament."
+    ],
+    "rules": [
+      {
+        "name": "The Form Before Hue Rule",
+        "body": "Every status mark differs by shape as well as colour: fail solid, warning outlined, success a hairline. A status shown by colour alone is a bug.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Hand Rule",
+        "body": "Brass is the only colour that answers the pointer or keyboard. Oxblood and Slate never appear as hover, focus or link colours.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Voices Rule",
+        "body": "Archivo for what is scanned, Source Serif 4 for what is read. Tables inside a report are data, so they use Archivo at 0.9375rem.",
+        "section": "typography"
+      },
+      {
+        "name": "The Figure Rule",
+        "body": "Times, durations and counts use tabular figures everywhere outside report prose. Report prose uses old-style figures.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat Cloth Rule",
+        "body": "Surfaces never lift at rest. A cast shadow means the element is truly above the page (a drawer), nothing else.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Square Corner Rule",
+        "body": "No radius on any room element. Buttons, plates, tabs and the drawer all have hard corners.",
+        "section": "shapes"
+      },
+      {
+        "name": "The Hairline Rule",
+        "body": "Group with rules, not boxes. A list of things is items between 1px lines, never a grid of filled or bordered cards.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** show every status with the notch's form as well as its pigment: solid fail, outlined warning, hairline success.",
+      "**Do** let healthy Jobs recede: Dim Bone ink, hairline notch, compact row. Only fail, warning and Stale get tall spines.",
+      "**Do** set reports in Source Serif 4 at 1.125rem/1.65 with a 42rem measure, and style tables, code and blockquotes fully.",
+      "**Do** use Brass for every hover and focus state, with 0.2s colour transitions, and drop transitions under `prefers-reduced-motion`.",
+      "**Do** separate items with 1px Cloth Rules and keep every corner square."
+    ],
+    "donts": [
+      "**Don't** enclose Jobs in same-size status cards with a coloured left border; status lives in the notch on an unboxed spine.",
+      "**Don't** add texture, paper grain, gradients or ornament to the cloth.",
+      "**Don't** round corners or lift resting surfaces with shadows; the drawer is the only cast shadow.",
+      "**Don't** use Oxblood or Slate for links, hover or focus.",
+      "**Don't** apply room styles outside `.room`; `/admin` keeps FireCMS styling."
+    ]
+  }
+}

@@ -73,7 +73,7 @@ async function seedJob(slug: string, name: string, iso: string, status: string) 
   expect(res.ok).toBe(true);
 }
 
-test("owner sees the Dashboard at /: one card per Job, newest first, Stale marked, linking to the Job page", async ({ page }) => {
+test("owner sees the Dashboard at /: one card per Job, trouble first, Stale marked, linking to the Job page", async ({ page }) => {
   await reseed();
   const day = 24 * 3600 * 1000;
   await seedJob(JOB_A, "Job A", new Date(Date.now() - 10 * day).toISOString(), "fail");
@@ -85,13 +85,81 @@ test("owner sees the Dashboard at /: one card per Job, newest first, Stale marke
   const cardA = page.getByRole("link", { name: "Job A" });
   const cardB = page.getByRole("link", { name: "Job B" });
   await expect(cardB).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job B");
+  // Rack order (design brief): fail, warning, Stale, then healthy; newest first within a group.
+  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job A");
   await expect(cardB).toHaveAttribute("href", `/job/?j=${JOB_B}`);
   await expect(cardA).toContainText("fail");
   await expect(cardA).toContainText("latest of Job A");
   await expect(cardA).toContainText("Stale");
   await expect(cardB).not.toContainText("Stale");
   await expect(page.getByRole("link", { name: /admin/i })).toHaveAttribute("href", "/admin/");
+});
+
+test("Job page: latest Post by default, sidebar and menu navigate via the URL, raw HTML not rendered", async ({ page }) => {
+  await reseed();
+  await seedJob(JOB_A, "Job A", "2026-11-05T09:00:00Z", "success");
+  await seedJob(JOB_B, "Job B", "2026-11-06T09:00:00Z", "success");
+  await seedPost(JOB_A, "2026-11-05T10:00:00Z", "Rich A");
+  await fetch(`${FS}/categories/${JOB_A}/posts/2026-11-05T10:00:00Z?updateMask.fieldPaths=output`, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { output: { stringValue: "**bold** <b id=raw>raw</b> [site](https://example.com)" } } }),
+  });
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("link", { name: "Job A" }).click();
+
+  const post = page.locator("article");
+  await expect(post.getByRole("heading", { name: "Rich A" })).toBeVisible({ timeout: 30_000 });
+  await expect(post.locator("strong")).toHaveText("bold");
+  await expect(post.locator("#raw")).toHaveCount(0);
+  await expect(post.getByRole("link", { name: "site" })).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(post.getByRole("link", { name: "site" })).toHaveAttribute("target", "_blank");
+
+  const sidebar = page.getByRole("complementary", { name: "History" });
+  await expect(sidebar.getByRole("link")).toHaveCount(3);
+  await expect(sidebar.getByRole("link").first()).toHaveAttribute("aria-current", "true");
+  await sidebar.getByRole("link", { name: /Oldest A/ }).click();
+  await expect(page).toHaveURL(/p=2026-11-04T09%3A00%3A00Z/);
+  await expect(post.getByRole("heading", { name: "Oldest A" })).toBeVisible();
+  await page.reload();
+  await expect(post.getByRole("heading", { name: "Oldest A" })).toBeVisible({ timeout: 30_000 });
+  await page.goBack();
+  await expect(post.getByRole("heading", { name: "Rich A" })).toBeVisible({ timeout: 30_000 });
+
+  await fetch(`${FS}/categories/${JOB_B}/posts/2026-11-06T09:00:00Z?updateMask.fieldPaths=output&updateMask.fieldPaths=format`, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: { output: { stringValue: "line1\n**not bold**" }, format: { stringValue: "text" } } }),
+  });
+  await page.getByRole("navigation", { name: "Jobs" }).getByRole("link", { name: "Job B" }).click();
+  await expect(post.getByRole("heading", { name: "Newer B" })).toBeVisible();
+  await expect(post.locator("pre")).toHaveText("line1\n**not bold**");
+  await expect(post.locator("strong")).toHaveCount(0);
+
+  await page.goto(`/job/?j=${JOB_A}&p=1999-01-01T00:00:00Z`);
+  await expect(page.getByText(/Post .* not found/)).toBeVisible({ timeout: 30_000 });
+  await page.goto("/job/?j=no-such-job");
+  await expect(page.getByText(/Unknown job/)).toBeVisible({ timeout: 30_000 });
+});
+
+test("Job page: Load more pages 30 at a time; a Job without Posts says so", async ({ page }) => {
+  await reseed();
+  await seedJob(JOB_A, "Job A", "2026-11-05T09:00:00Z", "success");
+  await seedJob("empty-job", "Empty Job", "2026-11-01T09:00:00Z", "success");
+  for (let d = 1; d <= 31; d++) await seedPost(JOB_A, `2026-10-${String(d).padStart(2, "0")}T09:00:00Z`, `Bulk ${d}`);
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByRole("link", { name: "Job A" })).toBeVisible({ timeout: 30_000 });
+  await page.goto(`/job/?j=${JOB_A}`);
+  const sidebar = page.getByRole("complementary", { name: "History" });
+  await expect(sidebar.getByRole("link")).toHaveCount(30, { timeout: 30_000 });
+  await page.getByRole("button", { name: "Load more" }).click();
+  await expect(sidebar.getByRole("link")).toHaveCount(33);
+  await expect(page.getByRole("button", { name: "Load more" })).toHaveCount(0);
+  await page.goto("/job/?j=empty-job");
+  await expect(page.getByText("No posts yet.")).toBeVisible({ timeout: 30_000 });
 });
 
 test("FireCMS at /admin: owner sees each job's posts, newest first, with editable title", async ({ page }) => {

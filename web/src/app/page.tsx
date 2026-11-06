@@ -1,71 +1,136 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getApp, getApps, initializeApp } from "firebase/app";
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { firebaseConfig, isOwner, type Status } from "../firebase";
-import { maybeConnectEmulators } from "../cms/emulators";
-import { isStale, listJobs, type Job } from "../blog/data";
+import { isOwner, type Post, type Status } from "../firebase";
+import { blogApp } from "../blog/app";
+import { isStale, listJobs, recentPosts, type Job } from "../blog/data";
+import { Mark, when, type MarkKind } from "./marks";
 
-const statusColor: Record<Status, string> = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
+// Order: fail, warning, Stale, healthy. Array.sort is stable, so listJobs' newest-first holds within a group.
+const rank = (j: Job) => (j.lastStatus === "fail" ? 0 : j.lastStatus === "warning" ? 1 : isStale(j) ? 2 : 3);
+const SEVERITY: Record<Status, number> = { success: 0, warning: 1, fail: 2 };
+const DAY = 24 * 3600 * 1000;
+const dayFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "2-digit" });
+const nowFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 
-function blogApp() {
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  maybeConnectEmulators(app);
-  return app;
+// The last 7 local days, oldest first; today last.
+function week(now: number) {
+  return Array.from({ length: 7 }, (_, i) => new Date(now - (6 - i) * DAY));
+}
+
+// One mark per day: the worst Run that day, or a faint point. A Stale Job gets the dashed ring on today.
+function dayMarks(job: Job, posts: Post[], days: Date[]): MarkKind[] {
+  return days.map((d, i) => {
+    const runs = posts.filter((p) => new Date(p.timestamp).toDateString() === d.toDateString());
+    if (runs.length) return runs.reduce((w, p) => (SEVERITY[p.status] > SEVERITY[w] ? p.status : w), "success" as Status);
+    return i === 6 && isStale(job) ? "stale" : "none";
+  });
 }
 
 export default function Dashboard() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [jobs, setJobs] = useState<Job[] | null>(null);
+  const [recent, setRecent] = useState<Record<string, Post[]>>({});
   const [error, setError] = useState<string>();
 
   useEffect(() => onAuthStateChanged(getAuth(blogApp()), setUser), []);
 
   useEffect(() => {
     if (!isOwner(user ?? null)) return;
-    listJobs(getFirestore(blogApp()))
-      .then(setJobs)
+    const db = getFirestore(blogApp());
+    listJobs(db)
+      .then((js) => {
+        setJobs(js);
+        // shortcut: one query per Job; fine for a handful of Jobs, batch if the Registry grows large.
+        for (const j of js) recentPosts(db, j.slug).then((ps) => setRecent((r) => ({ ...r, [j.slug]: ps })), (e) => setError(String(e)));
+      })
       .catch((e) => setError(String(e)));
   }, [user]);
 
-  if (user === undefined) return <main style={{ padding: 24 }}>Loading…</main>;
+  if (user === undefined) return <main className="obs obs-quiet"><p className="obs-note">Loading…</p></main>;
 
   if (!isOwner(user))
     return (
-      <main style={{ padding: 24 }}>
-        <h1>Cron Dashboard</h1>
-        {user && <p>{user.email} is not allowed. Sign in as the owner.</p>}
-        <button onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
+      <main className="obs obs-gate">
+        <h1 className="bar-title">Cron Dashboard</h1>
+        {user && <p className="obs-note">{user.email} is not allowed. Sign in as the owner.</p>}
+        <button className="obs-button" onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
       </main>
     );
 
+  const now = Date.now();
+  const days = week(now);
+  const sorted = jobs ? [...jobs].sort((a, b) => rank(a) - rank(b)) : null;
+  const trouble = sorted?.filter((j) => rank(j) < 3) ?? [];
+  const healthy = sorted?.filter((j) => rank(j) === 3) ?? [];
+  const row = (j: Job) => <Row key={j.slug} job={j} marks={dayMarks(j, recent[j.slug] ?? [], days)} now={now} />;
+
   return (
-    <main style={{ padding: 24, maxWidth: 900, margin: "0 auto", fontFamily: "system-ui, sans-serif" }}>
-      <header style={{ display: "flex", gap: 16, alignItems: "baseline" }}>
-        <h1 style={{ flex: 1 }}>Cron Dashboard</h1>
-        {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
-        <a href="/admin/">Admin (FireCMS)</a>
-        <button onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
+    <main className="obs">
+      <header className="bar">
+        <h1 className="bar-title">Cron Dashboard<time dateTime={new Date(now).toISOString()}>{nowFmt.format(now).replace(",", "").replace(",", " ·")}</time></h1>
+        <nav className="bar-nav">
+          {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
+          <a href="/admin/">Admin</a>
+          <button type="button" onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
+        </nav>
       </header>
-      {error && <p style={{ color: statusColor.fail }}>{error}</p>}
-      {jobs === null && !error && <p>Loading jobs…</p>}
-      {jobs?.length === 0 && <p>No jobs yet.</p>}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-        {jobs?.map((j) => (
-          <a key={j.slug} href={`/job/?j=${encodeURIComponent(j.slug)}`} aria-label={j.name}
-            style={{ display: "block", padding: 16, border: "1px solid #ccc", borderLeft: `6px solid ${statusColor[j.lastStatus] ?? "#999"}`, color: "inherit", textDecoration: "none" }}>
-            <h2 style={{ fontSize: 18, margin: 0 }}>{j.name}</h2>
-            <p style={{ fontSize: 14, color: "#555" }}>
-              <strong style={{ color: statusColor[j.lastStatus] ?? "inherit" }}>{j.lastStatus}</strong>
-              {" · "}
-              <time dateTime={j.lastPostAt}>{new Date(j.lastPostAt).toLocaleString()}</time>
-              {isStale(j) && <strong style={{ color: statusColor.warning }}> · Stale</strong>}
+      <div className="chart">
+        {error && <p role="alert" className="obs-alert">{error}</p>}
+        {sorted === null && !error && <p className="obs-note">Loading jobs…</p>}
+        {sorted?.length === 0 && <p className="obs-note">No jobs yet. A Job appears here after its first Run.</p>}
+        {!!sorted?.length && (
+          <>
+            <div className="axis" aria-hidden="true">
+              <span>Job</span>
+              <span className="ticks">{days.map((d, i) => <span key={i}>{i === 6 ? "today" : dayFmt.format(d)}</span>)}</span>
+              <span className="axis-last">Latest</span>
+            </div>
+            {trouble.length > 0 && (
+              <section aria-label="Needs attention">
+                <h2 className="group">Needs attention · {trouble.length}</h2>
+                <ul className="rows">{trouble.map(row)}</ul>
+              </section>
+            )}
+            {healthy.length > 0 && (
+              <section aria-label="Healthy">
+                <h2 className="group">Healthy · {healthy.length}</h2>
+                <ul className="rows">{healthy.map(row)}</ul>
+              </section>
+            )}
+            <p className="legend" aria-hidden="true">
+              {(["fail", "warning", "success", "stale", "none"] as const).map((k) => (
+                <span key={k}><Mark kind={k} />{k === "none" ? "no run" : k}</span>
+              ))}
             </p>
-            <p style={{ margin: 0 }}>{j.lastTitle}</p>
-          </a>
-        ))}
+          </>
+        )}
       </div>
     </main>
+  );
+}
+
+function Row({ job, marks, now }: { job: Job; marks: MarkKind[]; now: number }) {
+  const stale = isStale(job, now);
+  const trouble = rank(job) < 3;
+  const days = Math.floor((now - Date.parse(job.lastPostAt)) / DAY);
+  const note = stale ? `${job.lastStatus} · Stale, no post in ${days} days` : job.lastStatus;
+  const time = <time dateTime={job.lastPostAt}>{when(job.lastPostAt)}</time>;
+  return (
+    <li>
+      <a href={`/job/?j=${encodeURIComponent(job.slug)}`} aria-label={job.name}
+        className={`row ${trouble ? "row-trouble" : "row-calm"}${stale ? " is-stale" : ""}`} data-status={job.lastStatus}>
+        <span className="row-name">
+          <b>{job.name}</b>
+          <small className={trouble ? undefined : "sr-only"}>{note}</small>
+        </span>
+        <span className="runs">{marks.map((k, i) => <span key={i}><Mark kind={k} /></span>)}</span>
+        <span className="row-last">
+          <em className={trouble ? undefined : "sr-only"}>{job.lastTitle}</em>
+          {stale ? <s>{time}</s> : time}
+        </span>
+      </a>
+    </li>
   );
 }
