@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The web data module pages a Job's Posts 30 at a time, newest first, with a cursor; gets the latest Post; gets a Post by timestamp (emulator e2e)
 - [x] Sidebar items show a Status dot, date/time and title; the selected Post is highlighted

@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] The hardcoded Job list is gone; collections come from the Registry
 - [x] Adding a Registry doc in the emulator makes a new collection appear after reload

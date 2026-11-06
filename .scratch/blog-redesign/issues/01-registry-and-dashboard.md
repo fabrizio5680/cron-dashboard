@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Every successful Post upserts the Job's Registry doc: `name`, `lastPostAt`, `lastStatus`, `lastTitle`
 - [x] An older Post (late retry) does not overwrite a newer Registry summary

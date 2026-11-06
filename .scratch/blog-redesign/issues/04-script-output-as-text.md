@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Sweeper test: `format` is `text` for `no_agent` Jobs, `markdown` otherwise
 - [x] Agent e2e: `format` is stored and read back; an invalid value exits 2; a missing one stores `markdown`

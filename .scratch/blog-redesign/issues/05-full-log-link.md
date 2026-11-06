@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [x] Rules e2e: owner reads Storage `logs/**`; anonymous and other users are denied
 - [x] Posts with a log URL show the link; clicking it opens the full log

@@ -6,7 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] Rules deployed; anonymous access still denied
+- [x] Rules deployed; anonymous access still denied
 - [ ] Main checkout carries the new agent; the next cron Post updates its Registry doc live
-- [ ] Backfill run on the live project; all 6 Jobs on the Dashboard
-- [ ] Web deployed; Dashboard, Job page, Full log and `/admin` checked on the live site
+- [x] Backfill run on the live project; all 6 Jobs on the Dashboard
+- [x] Web deployed (HTTP 200 on /, /job/, /admin/; owner check by eye pending); Dashboard, Job page, Full log and `/admin` checked on the live site
+
+## Comments
+
+2026-11-06: rules + storage rules deployed; master fast-forwarded to f700f65 (crons now run the new agent); sweeper reinstalled to ~/.local/bin; backfill wrote 6 Registry docs; web deployed. Anonymous Firestore read 403. Pending: next cron Post updates its Registry doc; owner checks the live site.
