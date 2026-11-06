@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# One check command for the repo. Fast parts by default; add --full for emulator suites (needs java + firebase CLI).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+step() { printf '\n== %s\n' "$*"; }
+
+step "payload rule: no command output passed as a jq argument (use --rawfile or stdin)"
+if grep -rnE 'jq [^|]*--arg[^|]*"\$\((cat|<)' --include='*.sh' . --exclude-dir=node_modules; then
+  echo "found jq --arg with inline file content: >128KB overflows the per-argument limit" >&2; exit 1
+fi
+
+step "shellcheck"
+shellcheck -S warning cron/*.sh cron/test/*.sh scripts/*.sh .githooks/*
+
+step "sweeper tests"
+bash cron/test/post-hermes-runs.test.sh
+
+step "web typecheck"
+(cd web && npx tsc --noEmit)
+
+step "web unit tests"
+npm test --prefix web --silent
+
+if [ "${1:-}" = "--full" ]; then
+  step "agent tests (emulators)";  npm test --prefix agent --silent
+  step "rules tests (emulators)";  npm test --prefix firebase --silent
+  step "web e2e (emulators)";      npm run test:e2e:emulators --prefix web --silent
+fi
+
+printf '\nall checks passed\n'

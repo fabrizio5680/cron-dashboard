@@ -12,6 +12,10 @@ Default five labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
 
+### Live system
+
+Before deploying, touching Firebase, emulators, or the Hermes crons, read `docs/agents/runbook.md`. Run `scripts/check.sh` before committing. Review rules: `CODING_STANDARDS.md`.
+
 <!-- graft:start -->
 ## Graft — repo context graph
 

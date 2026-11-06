@@ -1,0 +1,25 @@
+# Runbook: live system facts
+
+Facts an agent cannot discover from the code. Commands live in each `package.json`; run `scripts/check.sh` (`--full` for emulator suites) before committing.
+
+## Firebase
+
+- Project `cron-dashboard-fb5680`, Blaze plan. Firestore `(default)` and Storage bucket `cron-dashboard-fb5680.firebasestorage.app`, both us-east1. Hosting: https://cron-dashboard-fb5680.web.app.
+- Google sign-in provider is enabled (console-only; the API can't create its OAuth client).
+- Service account `hermes-writer@cron-dashboard-fb5680.iam.gserviceaccount.com`; key at `~/.hermes/secrets/cron-dashboard-sa.json`, outside the repo. Admin SDK writes bypass the rules, so the rules gate only the owner's verified email.
+- Emulator ports are non-default (8188 Firestore, 9198 Storage, 9399 Auth) because the defaults are taken by another emulator on this host. `firebase.json` is the source; a test asserts the web copy matches.
+- Deploy web with `npm run deploy --prefix web`. A build made with `NEXT_PUBLIC_EMULATORS=1` points the live site at localhost; it is for e2e only.
+
+## Hermes crons
+
+- Hermes runs the jobs in-process (5 LLM prompt jobs, 1 `no_agent` script) and has no post-run hook. Posting is done by the sweeper `cron/post-hermes-runs.sh`, installed to `~/.local/bin/post-hermes-runs` and run every 2 min by the user systemd timer `hermes-dashboard-post.timer`.
+- The sweeper runs the agent from the main checkout, `/home/ubuntu/git/cron-dashboard/agent`. Keep that checkout on a branch containing `agent/`, with `npm ci` done.
+- Sweeper state: `~/.hermes/cron/dashboard-posted.txt` (posted run ids) and `.failures` (consecutive failures; one Telegram alert via `hermes send` at 3).
+- Installing or changing systemd units and `~/.local/bin` is the user's step: hand them `bash cron/install.sh`.
+- `~/.hermes/cron/jobs.json` is the user's live config; a backup from the original rollout is `jobs.json.bak-20261106T-cron-dashboard`.
+
+## FireCMS gotchas
+
+- FireCMS 3.5 cannot edit through a `collectionGroup` collection (the form loses the parent path). Use one collection per `categories/{slug}/posts`.
+- Wrap the app in `<FireCMSi18nProvider>`, else "j.on is not a function".
+- FireCMS deletes and re-creates the default Firebase app; link between `/` and `/admin` with full page loads.
