@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { postsCollection } from "./config";
+import { postsCollections } from "./config";
 import { EMULATOR_PORTS } from "./emulators";
-import { OWNER_EMAIL, STATUSES, isOwner } from "../firebase";
+import { JOBS, OWNER_EMAIL, STATUSES, isOwner } from "../firebase";
 
 const repoFile = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), "utf8");
 
@@ -26,10 +26,12 @@ test("emulator ports match firebase.json", () => {
   expect(EMULATOR_PORTS).toEqual({ auth: emulators.auth.port, firestore: emulators.firestore.port });
 });
 
-describe("posts dashboard collection", () => {
-  test("lists posts across all categories, newest first", () => {
-    expect(postsCollection.path).toBe("posts");
-    expect(postsCollection.collectionGroup).toBe(true);
+const postsCollection = postsCollections[0];
+describe("posts dashboard collections", () => {
+  test("one collection per job at its real path, newest first", () => {
+    expect(postsCollections.map((c) => c.path)).toEqual(JOBS.map((j) => `categories/${j}/posts`));
+    // Collection groups break FireCMS entity editing (see config.ts).
+    for (const c of postsCollections) expect(c.collectionGroup).toBeFalsy();
     expect(postsCollection.initialSort).toEqual(["timestamp", "desc"]);
   });
   test("only title is editable", () => {

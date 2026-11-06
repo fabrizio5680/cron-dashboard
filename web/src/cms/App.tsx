@@ -27,7 +27,7 @@ import {
   useInitialiseFirebase,
 } from "@firecms/firebase";
 import { maybeConnectEmulators } from "./emulators";
-import { postsCollection } from "./config";
+import { postsCollections } from "./config";
 import { firebaseConfig, isOwner } from "../firebase";
 
 const signInOptions: FirebaseSignInProvider[] = ["google.com"];
@@ -52,7 +52,7 @@ export function CmsApp() {
 
   const navigationController = useBuildNavigationController({
     basePath: "/admin",
-    collections: useCallback(() => [postsCollection], []),
+    collections: useCallback(() => postsCollections, []),
     authController,
     dataSourceDelegate: firestoreDelegate,
   });

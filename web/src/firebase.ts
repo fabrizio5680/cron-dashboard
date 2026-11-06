@@ -14,6 +14,17 @@ export function isOwner(user: { email: string | null; emailVerified: boolean } |
   return !!user && user.email === OWNER_EMAIL && user.emailVerified;
 }
 
+// Job slugs = path segment under /categories, as cron/post-hermes-runs.sh derives them from Hermes job names.
+// Add a slug here when a new cron job starts posting, or its posts will not show in /admin.
+export const JOBS = [
+  "ai-skills-top-10",
+  "new-kids-movies-7-12yr",
+  "novos-course-alert",
+  "symlink-kids-media",
+  "roguelites-comments-daily-continuation",
+  "steam-roguelike-radar",
+] as const;
+
 export const STATUSES = ["success", "fail", "warning"] as const;
 export type Status = (typeof STATUSES)[number];
 
