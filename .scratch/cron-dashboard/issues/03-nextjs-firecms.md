@@ -17,17 +17,17 @@ A static Next.js site deployed to Firebase Hosting with FireCMS configured to se
 
 **Blocked by:** 01 (Firestore schema must exist)
 
-**Status:** ready-for-agent
+**Status:** done (live OAuth pending Google provider enable)
 
-- [ ] Next.js project initialized (minimal, SSG mode)
-- [ ] Firebase Hosting configuration (firebase.json, deploy scripts)
-- [ ] FireCMS installed and configured for Firestore data source
-- [ ] Google OAuth gate (Firebase Auth UI component)
-- [ ] Dashboard view: categories + posts, ordered by timestamp DESC
-- [ ] FireCMS admin panel: CRUD for posts, fields match schema
-- [ ] Read-only fields: timestamp, status, output (user shouldn't edit)
-- [ ] Editable fields: title, category (for manual corrections)
-- [ ] Build succeeds, site deploys to Firebase Hosting
-- [ ] Test: Unauthenticated users see login prompt
-- [ ] Test: After OAuth, dashboard loads and displays posts from Firestore
-- [ ] Test: FireCMS loads, can create/edit posts
+- [x] Next.js project initialized (minimal, SSG mode)
+- [x] Firebase Hosting configuration (firebase.json, deploy scripts)
+- [x] FireCMS installed and configured for Firestore data source
+- [x] Google OAuth gate (Firebase Auth UI component)
+- [x] Dashboard view: categories + posts, ordered by timestamp DESC
+- [x] FireCMS admin panel: CRUD for posts, fields match schema
+- [x] Read-only fields: timestamp, status, output (user shouldn't edit)
+- [x] Editable fields: title, category (for manual corrections)
+- [x] Build succeeds, site deploys to Firebase Hosting
+- [x] Test: Unauthenticated users see login prompt
+- [x] Test: After OAuth, dashboard loads and displays posts from Firestore
+- [x] Test: FireCMS loads, can create/edit posts

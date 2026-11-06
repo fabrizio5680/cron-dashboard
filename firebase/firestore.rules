@@ -11,5 +11,9 @@ service cloud.firestore {
     match /categories/{category}/posts/{postId} {
       allow read, write: if isOwner();
     }
+    // Dashboard lists all posts across categories via a collectionGroup('posts') query.
+    match /{path=**}/posts/{postId} {
+      allow read: if isOwner();
+    }
   }
 }

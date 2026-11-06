@@ -5,7 +5,7 @@ import {
   assertFails,
   assertSucceeds,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, getDocs, collectionGroup, query, orderBy } from 'firebase/firestore';
 import { ref, uploadString, getBytes } from 'firebase/storage';
 
 const OWNER = { email: 'fabrizio5680@gmail.com', email_verified: true };
@@ -44,6 +44,13 @@ test('other signed-in user is denied', async () => {
   const db = env.authenticatedContext('x', { email: 'eve@example.com', email_verified: true }).firestore();
   await assertFails(getDoc(doc(db, POST)));
   await assertFails(setDoc(doc(db, POST), { title: 'x' }));
+});
+
+test('collection-group posts query (dashboard): owner allowed, others denied', async () => {
+  const q = (db) => getDocs(query(collectionGroup(db, 'posts'), orderBy('timestamp', 'desc')));
+  await assertSucceeds(q(env.authenticatedContext('owner-uid', OWNER).firestore()));
+  await assertFails(q(env.unauthenticatedContext().firestore()));
+  await assertFails(q(env.authenticatedContext('x', { email: 'eve@example.com', email_verified: true }).firestore()));
 });
 
 test('owner email unverified is denied', async () => {
