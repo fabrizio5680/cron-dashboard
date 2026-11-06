@@ -1,6 +1,9 @@
 // The one data seam the UI uses. Reads only; the agent writes.
-import { collection, getDocs, orderBy, query, type Firestore, type Timestamp } from "firebase/firestore";
-import type { Status } from "../firebase";
+import {
+  collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter,
+  type DocumentSnapshot, type Firestore, type Timestamp,
+} from "firebase/firestore";
+import type { Post, Status } from "../firebase";
 
 // A Registry doc at /categories/{slug}, kept current by agent/post-to-firestore.js.
 export type Job = { slug: string; name: string; lastPostAt: string; lastStatus: Status; lastTitle: string };
@@ -15,3 +18,25 @@ export async function listJobs(db: Firestore): Promise<Job[]> {
 
 export const STALE_MS = 7 * 24 * 3600 * 1000;
 export const isStale = (job: Job, now = Date.now()) => now - Date.parse(job.lastPostAt) >= STALE_MS;
+
+export const PAGE_SIZE = 30;
+const postsOf = (db: Firestore, slug: string) => collection(db, "categories", slug, "posts");
+const toPost = (d: DocumentSnapshot) => ({ id: d.id, ...d.data() }) as Post;
+
+// A page of a Job's Posts, newest first. cursor = the page's last timestamp, null when nothing follows.
+export async function listPosts(db: Firestore, slug: string, after?: string): Promise<{ posts: Post[]; cursor: string | null }> {
+  const q = query(postsOf(db, slug), orderBy("timestamp", "desc"), ...(after ? [startAfter(after)] : []), limit(PAGE_SIZE + 1));
+  const docs = (await getDocs(q)).docs;
+  const posts = docs.slice(0, PAGE_SIZE).map(toPost);
+  return { posts, cursor: docs.length > PAGE_SIZE ? posts[PAGE_SIZE - 1].timestamp : null };
+}
+
+export async function latestPost(db: Firestore, slug: string): Promise<Post | null> {
+  const snap = await getDocs(query(postsOf(db, slug), orderBy("timestamp", "desc"), limit(1)));
+  return snap.empty ? null : toPost(snap.docs[0]);
+}
+
+export async function getPost(db: Firestore, slug: string, timestamp: string): Promise<Post | null> {
+  const snap = await getDoc(doc(postsOf(db, slug), timestamp));
+  return snap.exists() ? toPost(snap) : null;
+}

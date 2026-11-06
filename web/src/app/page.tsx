@@ -1,19 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getApp, getApps, initializeApp } from "firebase/app";
 import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
 import { getFirestore } from "firebase/firestore";
-import { firebaseConfig, isOwner, type Status } from "../firebase";
-import { maybeConnectEmulators } from "../cms/emulators";
+import { isOwner, type Status } from "../firebase";
+import { blogApp } from "../blog/app";
 import { isStale, listJobs, type Job } from "../blog/data";
 
 const statusColor: Record<Status, string> = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
-
-function blogApp() {
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
-  maybeConnectEmulators(app);
-  return app;
-}
 
 export default function Dashboard() {
   const [user, setUser] = useState<User | null | undefined>(undefined);

@@ -6,10 +6,10 @@
 
 **Status:** ready-for-agent
 
-- [ ] The web data module pages a Job's Posts 30 at a time, newest first, with a cursor; gets the latest Post; gets a Post by timestamp (emulator e2e)
-- [ ] Sidebar items show a Status dot, date/time and title; the selected Post is highlighted
-- [ ] Clicking a sidebar item or menu entry updates the URL; reload keeps the place; back/forward works
-- [ ] An unknown slug or missing Post shows a clear message; a Job with no Posts shows an empty state
-- [ ] Raw HTML in output is not rendered; links work
-- [ ] Dashboard cards link here
-- [ ] `scripts/check.sh --full` passes
+- [x] The web data module pages a Job's Posts 30 at a time, newest first, with a cursor; gets the latest Post; gets a Post by timestamp (emulator e2e)
+- [x] Sidebar items show a Status dot, date/time and title; the selected Post is highlighted
+- [x] Clicking a sidebar item or menu entry updates the URL; reload keeps the place; back/forward works
+- [x] An unknown slug or missing Post shows a clear message; a Job with no Posts shows an empty state
+- [x] Raw HTML in output is not rendered; links work
+- [x] Dashboard cards link here
+- [x] `scripts/check.sh --full` passes

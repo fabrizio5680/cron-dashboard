@@ -4,3 +4,17 @@
 
 @source "../**/*.{ts,tsx}";
 @source "../../node_modules/@firecms/**/*.{js,ts,jsx,tsx}";
+
+/* Job page: structural only; visual design is a later ticket. */
+.job-page { padding: 24px; max-width: 1100px; margin: 0 auto; font-family: system-ui, sans-serif; }
+.job-menu ul { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; padding: 0; }
+.job-menu [aria-current] { font-weight: bold; }
+.job-layout { display: grid; grid-template-columns: 1fr 280px; gap: 24px; }
+.job-sidebar ol { list-style: none; padding: 0; }
+.job-sidebar a { display: block; padding: 4px; }
+.job-sidebar a.selected { background: #8884; }
+.status-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; }
+.status-dot.status-success { background: #15803d; }
+.status-dot.status-fail { background: #b91c1c; }
+.status-dot.status-warning { background: #b45309; }
+.post-output pre { white-space: pre-wrap; }
