@@ -1,4 +1,15 @@
-# Design brief: Dashboard and Job page (from `/impeccable shape`, accepted 2026-11-06)
+# Design brief: Dashboard and Job page
+
+**SUPERSEDED 2026-11-06:** the owner re-rolled and accepted the **observatory night log** (seed 05629beb). Reference mock: `mock-observatory.html` (also published privately as a claude.ai artifact). The reading-room build (commit 1feaeb5) is replaced. Observatory summary:
+- Palette: near-black navy ground, chalk ink, red-flashlight torch accent for selection/annotation only. Status by mark size and form: fail = large red ring, warning = amber ring, success = small chalk dot, stale = dashed ring, no run = faint point.
+- Type: Geist UI, Geist Mono for figures/labels, Source Serif 4 for reports (68ch).
+- Dashboard: 7-day chart, one row per Job, grouped "Needs attention" (fail, warning, stale; tall rows) then "Healthy" (compact rows); each day shows that day's Run mark; latest title/time on the right; legend below. Mobile: rows stack, marks strip under the name.
+- Job page: Job strip with marks on top; left ruled log (time, mark, title; selected = torch inset); open entry with status/time/duration strip then the report. Mobile: log in a drawer behind a "Log" button.
+- Hairline seams, no shadows, no stars or decoration. No issue numbers (no data).
+
+---
+
+Previous (reading room, from `/impeccable shape`):
 
 Seed key: c7694423 (operate). Code-led build. Product truth: `PRODUCT.md`.
 
