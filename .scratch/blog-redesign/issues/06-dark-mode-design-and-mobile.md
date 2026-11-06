@@ -4,6 +4,8 @@
 
 **Blocked by:** 03, 04, 05
 
+**Rebuilt 2026-11-06:** observatory night log (`../mock-observatory.html`) replaces the reading-room build; the Dashboard 7-day row reads `recentPosts` from `web/src/blog/data.ts`. On phones the log moves into a drawer behind a "Log" button.
+
 **Status:** ready-for-human
 
 - [x] Design direction agreed with the owner via `/impeccable` (design-brief.md)

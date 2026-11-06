@@ -1,6 +1,6 @@
 // The one data seam the UI uses. Reads only; the agent writes.
 import {
-  collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter,
+  collection, doc, getDoc, getDocs, limit, orderBy, query, startAfter, where,
   type DocumentSnapshot, type Firestore, type Timestamp,
 } from "firebase/firestore";
 import type { Post, Status } from "../firebase";
@@ -39,4 +39,10 @@ export async function latestPost(db: Firestore, slug: string): Promise<Post | nu
 export async function getPost(db: Firestore, slug: string, timestamp: string): Promise<Post | null> {
   const snap = await getDoc(doc(postsOf(db, slug), timestamp));
   return snap.exists() ? toPost(snap) : null;
+}
+
+// A Job's Posts from the 7 days before `now`, newest first: the Dashboard's 7-day row. Timestamps are ISO strings, so string order is time order.
+export async function recentPosts(db: Firestore, slug: string, now = Date.now()): Promise<Post[]> {
+  const since = new Date(now - STALE_MS).toISOString();
+  return (await getDocs(query(postsOf(db, slug), where("timestamp", ">=", since), orderBy("timestamp", "desc")))).docs.map(toPost);
 }

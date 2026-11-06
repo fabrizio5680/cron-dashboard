@@ -3,7 +3,7 @@ import { initializeApp } from "firebase/app";
 import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 import { OWNER_EMAIL } from "../src/firebase";
 import { EMULATOR_PORTS } from "../src/cms/emulators";
-import { getPost, latestPost, listJobs, listPosts } from "../src/blog/data";
+import { getPost, latestPost, listJobs, listPosts, recentPosts } from "../src/blog/data";
 
 // Web data module against the Firestore emulator, as the signed-in owner (rules enforced).
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -83,4 +83,9 @@ test("Posts: paged 30 newest first with a cursor; latest; by timestamp; unknown 
   expect(await getPost(db, "job", "1999-01-01T00:00:00Z")).toBeNull();
   expect(await latestPost(db, "nope")).toBeNull();
   expect((await listPosts(db, "nope")).posts).toEqual([]);
+
+  // Dashboard's 7-day row: Posts with timestamp in the 7 days before `now`, newest first.
+  const week = await recentPosts(db, "job", Date.parse("2026-10-31T12:00:00Z"));
+  expect(week.map((p) => p.title)).toEqual(["Day 31", "Day 30", "Day 29", "Day 28", "Day 27", "Day 26", "Day 25"]);
+  expect(await recentPosts(db, "nope")).toEqual([]);
 });
