@@ -15,7 +15,7 @@ End-to-end verification that the full system works: cron → agent → Firestore
 
 **Blocked by:** 02 (agent), 03 (dashboard), 04 (cron integration)
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 - [ ] All 6 crons run successfully (manually triggered or wait for scheduled run)
 - [ ] All 6 outputs appear in dashboard (categorized correctly)
@@ -28,3 +28,7 @@ End-to-end verification that the full system works: cron → agent → Firestore
 - [ ] Performance: Dashboard loads in <3s (measure with browser devtools)
 - [ ] Security: Attempt to access Firestore without OAuth, verify denied
 - [ ] Final: All 6 categories present with posts, no missing jobs
+
+## Comments
+
+- 2026-11-06: Tickets 01-04 and 06 are resolved on `feat/cron-dashboard`. Already verified: live Google sign-in on `/` and `/admin` (by the user), the >1MB Storage offload (live smoke test), anonymous Firestore read denied (403), and one live AI Skills post. Still to check by hand: all 6 crons posting, a FireCMS edit persisting, the failure path with a real Telegram alert, dashboard load time, and archival.

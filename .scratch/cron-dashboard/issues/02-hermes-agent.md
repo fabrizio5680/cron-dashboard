@@ -14,7 +14,7 @@ A Hermes agent that reads JSON input from crons, validates it, posts to Firestor
 
 **Blocked by:** 01 (Firestore must exist to write to)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Agent reads JSON from stdin
 - [ ] Input validation (required fields, types)

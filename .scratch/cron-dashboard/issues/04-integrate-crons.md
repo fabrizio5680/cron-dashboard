@@ -12,7 +12,7 @@ Wire all 6 cron jobs to call the Hermes agent post-run, so each cron completion 
 
 **Blocked by:** 02 (agent must exist and work)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Cron wrapper script updated: capture status, output, duration
 - [ ] JSON payload constructed correctly (job_name, status, output, timestamp, duration)

@@ -11,7 +11,7 @@ The spec promises "FireCMS admin + static blog view". Ticket 03 shipped only the
 
 **Blocked by:** 03
 
-**Status:** done
+**Status:** resolved
 
 - [x] `/` renders posts by category, newest first, with all schema fields
 - [x] `/admin` serves FireCMS (existing e2e moved/updated)

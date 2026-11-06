@@ -12,7 +12,7 @@ Firebase project fully provisioned and ready for the dashboard:
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** resolved
 
 - [ ] Firebase project created (us-central1)
 - [ ] Firestore enabled (us-east1)

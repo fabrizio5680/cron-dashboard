@@ -17,7 +17,7 @@ A static Next.js site deployed to Firebase Hosting with FireCMS configured to se
 
 **Blocked by:** 01 (Firestore schema must exist)
 
-**Status:** done (live OAuth pending Google provider enable)
+**Status:** resolved
 
 - [x] Next.js project initialized (minimal, SSG mode)
 - [x] Firebase Hosting configuration (firebase.json, deploy scripts)
