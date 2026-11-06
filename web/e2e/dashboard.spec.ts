@@ -67,7 +67,7 @@ async function seedJob(slug: string, name: string, iso: string, status: string) 
   expect(res.ok).toBe(true);
 }
 
-test("owner sees the Dashboard at /: one card per Job, newest first, Stale marked, linking to the Job page", async ({ page }) => {
+test("owner sees the Dashboard at /: one card per Job, trouble first, Stale marked, linking to the Job page", async ({ page }) => {
   await reseed();
   const day = 24 * 3600 * 1000;
   await seedJob(JOB_A, "Job A", new Date(Date.now() - 10 * day).toISOString(), "fail");
@@ -79,7 +79,8 @@ test("owner sees the Dashboard at /: one card per Job, newest first, Stale marke
   const cardA = page.getByRole("link", { name: "Job A" });
   const cardB = page.getByRole("link", { name: "Job B" });
   await expect(cardB).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job B");
+  // Rack order (design brief): fail, warning, Stale, then healthy; newest first within a group.
+  await expect(page.getByRole("link").filter({ hasText: /^Job / }).first()).toHaveAccessibleName("Job A");
   await expect(cardB).toHaveAttribute("href", `/job/?j=${JOB_B}`);
   await expect(cardA).toContainText("fail");
   await expect(cardA).toContainText("latest of Job A");

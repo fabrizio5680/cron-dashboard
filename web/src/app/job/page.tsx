@@ -10,10 +10,10 @@ import { getDownloadURL, getStorage, ref } from "firebase/storage";
 import { isOwner, type Post } from "../../firebase";
 import { blogApp } from "../../blog/app";
 import { getPost, latestPost, listJobs, listPosts, type Job } from "../../blog/data";
+import { Notch, when } from "../room";
 
 const db = () => getFirestore(blogApp());
 const href = (slug: string, p?: string) => `/job/?j=${encodeURIComponent(slug)}${p ? `&p=${encodeURIComponent(p)}` : ""}`;
-const when = (ts: string) => new Date(ts).toLocaleString();
 
 // Raw HTML is not rendered (no rehype-raw); external links open in a new tab.
 function Output({ text }: { text: string }) {
@@ -48,6 +48,7 @@ function JobPage() {
   const [posts, setPosts] = useState<{ slug: string; posts: Post[]; cursor: string | null } | null>(null);
   const [post, setPost] = useState<Post | null | undefined>(undefined);
   const [error, setError] = useState<string>();
+  const [drawer, setDrawer] = useState(false);
   const owner = isOwner(user ?? null);
 
   useEffect(() => onAuthStateChanged(getAuth(blogApp()), setUser), []);
@@ -61,67 +62,78 @@ function JobPage() {
   useEffect(() => {
     if (!owner) return;
     setPost(undefined);
+    setDrawer(false);
     (p ? getPost(db(), slug, p) : latestPost(db(), slug)).then(setPost, (e) => setError(String(e)));
   }, [owner, slug, p]);
 
   const loadMore = () =>
     posts?.cursor && listPosts(db(), slug, posts.cursor).then((r) => setPosts({ slug, posts: [...posts.posts, ...r.posts], cursor: r.cursor }), (e) => setError(String(e)));
 
-  if (user === undefined) return <main className="job-page">Loading…</main>;
-  if (!owner) return <main className="job-page"><p>Not signed in as the owner. <Link href="/">Sign in on the Dashboard</Link>.</p></main>;
-  if (error) return <main className="job-page"><p role="alert">{error}</p></main>;
-  if (!jobs) return <main className="job-page">Loading…</main>;
+  if (user === undefined) return <main className="room job-page"><p className="room-note">Loading…</p></main>;
+  if (!owner) return <main className="room job-page"><p className="room-note">Not signed in as the owner. <Link className="room-link" href="/">Sign in on the Dashboard</Link>.</p></main>;
+  if (error) return <main className="room job-page"><p role="alert" className="room-alert">{error}</p></main>;
+  if (!jobs) return <main className="room job-page"><p className="room-note">Loading…</p></main>;
 
   const job = jobs.find((j) => j.slug === slug);
   const sidebar = posts?.slug === slug ? posts : null;
   const selected = post?.id;
 
   return (
-    <main className="job-page">
+    <main className="room job-page">
       <header className="job-header">
-        <Link href="/">Dashboard</Link>
+        <Link className="room-link back" href="/">Dashboard</Link>
         <nav aria-label="Jobs" className="job-menu">
           <ul>
             {jobs.map((j) => (
-              <li key={j.slug}><Link href={href(j.slug)} aria-current={j.slug === slug ? "page" : undefined}>{j.name}</Link></li>
+              <li key={j.slug}>
+                <Link href={href(j.slug)} aria-current={j.slug === slug ? "page" : undefined}><Notch status={j.lastStatus} />{j.name}</Link>
+              </li>
             ))}
           </ul>
         </nav>
       </header>
       {!job ? (
-        <p role="alert">Unknown job “{slug}”.</p>
+        <p role="alert" className="room-alert desk-alone">Unknown job “{slug}”. Pick a Job above.</p>
       ) : (
-        <div className="job-layout">
+        <div className={`job-layout${drawer ? " drawer-open" : ""}`}>
           <article className="job-post">
-            <h1>{job.name}</h1>
-            {post === undefined && <p>Loading…</p>}
-            {post === null && (p ? <p role="alert">Post {p} not found.</p> : <p>No posts yet.</p>)}
+            <header className="post-masthead">
+              <h1>{job.name}</h1>
+              <button type="button" className="room-button quiet drawer-toggle" aria-expanded={drawer} aria-controls="back-issues" onClick={() => setDrawer(true)}>Back issues</button>
+            </header>
+            {post === undefined && <p className="room-note">Loading…</p>}
+            {post === null && (p ? <p role="alert" className="room-alert">Post {p} not found.</p> : <p className="room-note">No posts yet.</p>)}
             {post && (
               <>
-                <h2>{post.title}</h2>
-                <p className="post-meta">
-                  <span className={`status status-${post.status}`}>{post.status}</span>
-                  {" · "}<time dateTime={post.timestamp}>{when(post.timestamp)}</time>
-                  {post.duration !== undefined && <> · {post.duration}s</>}
+                <h2 className="post-title">{post.title}</h2>
+                <p className="post-meta" data-status={post.status}>
+                  <span className={`status status-${post.status}`}><Notch status={post.status} />{post.status}</span>
+                  <time dateTime={post.timestamp}>{when(post.timestamp)}</time>
+                  {post.duration !== undefined && <span>{post.duration}s</span>}
                 </p>
                 <div className="post-output">{post.format === "text" ? <pre>{post.output ?? ""}</pre> : <Output text={post.output ?? ""} />}</div>
-                {post.logUrl && <p><button type="button" className="full-log" onClick={() => openLog(post.logUrl!)}>Full log</button></p>}
+                {post.logUrl && <p className="post-log"><button type="button" className="room-button full-log" onClick={() => openLog(post.logUrl!)}>Full log</button></p>}
               </>
             )}
           </article>
-          <aside className="job-sidebar" aria-label="History">
+          <div className="drawer-scrim" onClick={() => setDrawer(false)} aria-hidden="true" />
+          <aside id="back-issues" className="job-sidebar" aria-label="History">
+            <div className="sidebar-head">
+              <h2>Back issues</h2>
+              <button type="button" className="room-button quiet drawer-close" onClick={() => setDrawer(false)}>Close</button>
+            </div>
             <ol>
               {sidebar?.posts.map((x) => (
                 <li key={x.id}>
                   <Link href={href(slug, x.id)} aria-current={x.id === selected ? "true" : undefined} className={x.id === selected ? "selected" : undefined}>
-                    <span className={`status-dot status-${x.status}`} aria-label={x.status} />{" "}
+                    <Notch status={x.status} label />{" "}
                     <time dateTime={x.timestamp}>{when(x.timestamp)}</time>{" "}
                     <span>{x.title}</span>
                   </Link>
                 </li>
               ))}
             </ol>
-            {sidebar?.cursor && <button onClick={loadMore}>Load more</button>}
+            {sidebar?.cursor && <button className="room-button quiet load-more" onClick={loadMore}>Load more</button>}
           </aside>
         </div>
       )}

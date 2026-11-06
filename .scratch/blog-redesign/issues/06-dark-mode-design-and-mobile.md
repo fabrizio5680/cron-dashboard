@@ -7,7 +7,7 @@
 **Status:** ready-for-human
 
 - [x] Design direction agreed with the owner via `/impeccable` (design-brief.md)
-- [ ] Dashboard, Job page, markdown output, `<pre>` output and states (empty, unknown, loading) styled in dark mode
-- [ ] Mobile: History drawer and compact Job menu work
+- [x] Dashboard, Job page, markdown output, `<pre>` output and states (empty, unknown, loading) styled in dark mode
+- [x] Mobile: History drawer and compact Job menu work
 - [ ] Owner approves the look by eye
-- [ ] `scripts/check.sh --full` passes
+- [x] `scripts/check.sh --full` passes

@@ -5,8 +5,10 @@ import { getFirestore } from "firebase/firestore";
 import { isOwner, type Status } from "../firebase";
 import { blogApp } from "../blog/app";
 import { isStale, listJobs, type Job } from "../blog/data";
+import { Notch, when } from "./room";
 
-const statusColor: Record<Status, string> = { success: "#15803d", fail: "#b91c1c", warning: "#b45309" };
+// Rack order: fail, warning, Stale, healthy. Array.sort is stable, so listJobs' newest-first holds within a group.
+const rank = (j: Job) => (j.lastStatus === "fail" ? 0 : j.lastStatus === "warning" ? 1 : isStale(j) ? 2 : 3);
 
 export default function Dashboard() {
   const [user, setUser] = useState<User | null | undefined>(undefined);
@@ -22,43 +24,62 @@ export default function Dashboard() {
       .catch((e) => setError(String(e)));
   }, [user]);
 
-  if (user === undefined) return <main style={{ padding: 24 }}>Loading…</main>;
+  if (user === undefined) return <main className="room room-quiet"><p className="room-note">Loading…</p></main>;
 
   if (!isOwner(user))
     return (
-      <main style={{ padding: 24 }}>
-        <h1>Cron Dashboard</h1>
-        {user && <p>{user.email} is not allowed. Sign in as the owner.</p>}
-        <button onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
+      <main className="room room-gate">
+        <h1 className="masthead-title">Cron Dashboard</h1>
+        {user && <p className="room-note">{user.email} is not allowed. Sign in as the owner.</p>}
+        <button className="room-button" onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
       </main>
     );
 
+  const sorted = jobs ? [...jobs].sort((a, b) => rank(a) - rank(b)) : null;
+  const trouble = sorted?.filter((j) => rank(j) < 3) ?? [];
+  const healthy = sorted?.filter((j) => rank(j) === 3) ?? [];
+
   return (
-    <main style={{ padding: 24, maxWidth: 900, margin: "0 auto", fontFamily: "system-ui, sans-serif" }}>
-      <header style={{ display: "flex", gap: 16, alignItems: "baseline" }}>
-        <h1 style={{ flex: 1 }}>Cron Dashboard</h1>
+    <main className="room rack">
+      <header className="masthead">
+        <h1 className="masthead-title">Cron Dashboard</h1>
         {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
-        <a href="/admin/">Admin (FireCMS)</a>
-        <button onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
+        <a className="room-link" href="/admin/">Admin (FireCMS)</a>
+        <button className="room-button quiet" onClick={() => signOut(getAuth(blogApp()))}>Sign out</button>
       </header>
-      {error && <p style={{ color: statusColor.fail }}>{error}</p>}
-      {jobs === null && !error && <p>Loading jobs…</p>}
-      {jobs?.length === 0 && <p>No jobs yet.</p>}
-      <div style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-        {jobs?.map((j) => (
-          <a key={j.slug} href={`/job/?j=${encodeURIComponent(j.slug)}`} aria-label={j.name}
-            style={{ display: "block", padding: 16, border: "1px solid #ccc", borderLeft: `6px solid ${statusColor[j.lastStatus] ?? "#999"}`, color: "inherit", textDecoration: "none" }}>
-            <h2 style={{ fontSize: 18, margin: 0 }}>{j.name}</h2>
-            <p style={{ fontSize: 14, color: "#555" }}>
-              <strong style={{ color: statusColor[j.lastStatus] ?? "inherit" }}>{j.lastStatus}</strong>
-              {" · "}
-              <time dateTime={j.lastPostAt}>{new Date(j.lastPostAt).toLocaleString()}</time>
-              {isStale(j) && <strong style={{ color: statusColor.warning }}> · Stale</strong>}
-            </p>
-            <p style={{ margin: 0 }}>{j.lastTitle}</p>
-          </a>
-        ))}
-      </div>
+      {error && <p role="alert" className="room-alert">{error}</p>}
+      {sorted === null && !error && <p className="room-note">Loading jobs…</p>}
+      {sorted?.length === 0 && <p className="room-note">No jobs yet. A Job appears here after its first Run.</p>}
+      {trouble.length > 0 && (
+        <ul className="shelf-trouble" aria-label="Needs attention">
+          {trouble.map((j) => <li key={j.slug}><Spine job={j} tall /></li>)}
+        </ul>
+      )}
+      {healthy.length > 0 && (
+        <section className="shelf-healthy" aria-label="Healthy">
+          <ul>{healthy.map((j) => <li key={j.slug}><Spine job={j} /></li>)}</ul>
+          <p className="shelf-count">{healthy.length} healthy</p>
+        </section>
+      )}
     </main>
+  );
+}
+
+function Spine({ job, tall }: { job: Job; tall?: boolean }) {
+  const stale = isStale(job);
+  const status: Status = job.lastStatus;
+  return (
+    <a href={`/job/?j=${encodeURIComponent(job.slug)}`} aria-label={job.name}
+      className={`spine${tall ? " spine-tall" : ""}${stale ? " is-stale" : ""}`} data-status={status}>
+      <Notch status={status} />
+      <span className="spine-name">{job.name}</span>
+      {tall && <span className="spine-title">{job.lastTitle}</span>}
+      <span className="spine-meta">
+        <span className="spine-status">{status}</span>
+        <time dateTime={job.lastPostAt}>{when(job.lastPostAt)}</time>
+        {stale && <span className="spine-stale">Stale</span>}
+      </span>
+      {!tall && <span className="sr-only">{job.lastTitle}</span>}
+    </a>
   );
 }
