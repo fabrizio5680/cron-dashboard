@@ -91,7 +91,7 @@ export function CmsApp() {
                 );
               return (
                 <Scaffold autoOpenDrawer={false}>
-                  <AppBar title="Cron Dashboard" />
+                  <AppBar title="Hermes Dashboard" />
                   <Drawer />
                   <NavigationRoutes />
                   <SideDialogs />

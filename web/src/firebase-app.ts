@@ -1,6 +1,6 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 import { firebaseConfig } from "./firebase";
 
 // Must match firebase.json "emulators" (asserted in config.test.ts).
@@ -17,7 +17,10 @@ export function maybeConnectEmulators(app: FirebaseApp | undefined) {
 
 // The blog pages' Firebase app (/ and /job share it); /admin gets its own from FireCMS.
 export function blogApp() {
-  const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+  const fresh = !getApps().length;
+  const app = fresh ? initializeApp(firebaseConfig) : getApp();
+  // Offline reading: Firestore keeps what was read in IndexedDB and answers from it when the network is gone.
+  if (fresh) initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   maybeConnectEmulators(app);
   return app;
 }

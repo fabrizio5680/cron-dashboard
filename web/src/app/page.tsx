@@ -4,7 +4,7 @@ import { GoogleAuthProvider, getAuth, onAuthStateChanged, signInWithPopup, signO
 import { getFirestore } from "firebase/firestore";
 import { isOwner, type Job, type Post, type Status } from "../firebase";
 import { blogApp } from "../firebase-app";
-import { isStale, listJobs, recentPosts } from "../blog/data";
+import { isStale, latestPost, listJobs, recentPosts } from "../blog/data";
 import { MARK_KINDS, Mark, type MarkKind } from "./marks";
 import { formatClock, formatDay, formatRunTime } from "./dates";
 import { JobStrip, PageNote, jobHref } from "./jobs";
@@ -47,6 +47,8 @@ export default function Dashboard() {
         setJobs(js);
         // shortcut: one query per Job; fine for a handful of Jobs, batch if the Registry grows large.
         for (const j of js) recentPosts(db, j.slug).then((ps) => setRecent((r) => ({ ...r, [j.slug]: ps })), (e) => setError(String(e)));
+        // Warm the offline cache with each Job's latest Post; failures only cost offline reading.
+        for (const j of js) latestPost(db, j.slug).catch(() => {});
       })
       .catch((e) => setError(String(e)));
   }, [user]);
@@ -56,7 +58,7 @@ export default function Dashboard() {
   if (!isOwner(user))
     return (
       <main className="obs obs-gate">
-        <h1 className="bar-title">Cron Dashboard</h1>
+        <h1 className="bar-title">Hermes Dashboard</h1>
         {user && <p className="obs-note">{user.email} is not allowed. Sign in as the owner.</p>}
         <button className="obs-button" onClick={() => signInWithPopup(getAuth(blogApp()), new GoogleAuthProvider())}>Sign in with Google</button>
       </main>
@@ -73,7 +75,7 @@ export default function Dashboard() {
   return (
     <main className="obs">
       <header className="bar">
-        <h1 className="bar-title">Cron Dashboard<time dateTime={new Date(now).toISOString()}>{formatClock(now)}</time></h1>
+        <h1 className="bar-title">Hermes Dashboard<time dateTime={new Date(now).toISOString()}>{formatClock(now)}</time></h1>
         <nav className="bar-nav">
           {/* Plain <a>: /admin is a separate static page with its own Firebase init. */}
           <a href="/admin/">Admin</a>

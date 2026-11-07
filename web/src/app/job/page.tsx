@@ -81,7 +81,7 @@ function JobPage() {
   return (
     <main className="obs job-page">
       <header className="bar">
-        <h1 className="bar-title">Cron Dashboard</h1>
+        <h1 className="bar-title">Hermes Dashboard</h1>
         <nav className="bar-nav">
           <Link href="/">Dashboard</Link>
           <a href="/admin/">Admin</a>

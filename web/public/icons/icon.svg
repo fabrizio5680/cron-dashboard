@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Hermes: the observatory fail mark (torch ring) beside a success dot, on the navy ground. Content inside the maskable safe zone. -->
+  <rect width="512" height="512" fill="#0b1020"/>
+  <circle cx="232" cy="256" r="92" fill="none" stroke="#ff6b4a" stroke-width="26"/>
+  <circle cx="362" cy="256" r="13" fill="#e8e6df"/>
+</svg>

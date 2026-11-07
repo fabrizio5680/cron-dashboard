@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build && node scripts/build-sw.mjs",
     "test": "vitest run --dir src",
     "deploy": "npm run build && cd .. && firebase deploy --only hosting",
     "test:e2e": "npm run build && playwright test",
@@ -14,6 +14,7 @@
     "@firecms/core": "^3.5.1",
     "@firecms/firebase": "^3.5.1",
     "@firecms/ui": "^3.5.1",
+    "@serwist/window": "^9.5.13",
     "firebase": "^12.19.0",
     "next": "^16.4.5",
     "react": "^19.3.1",
@@ -22,13 +23,16 @@
     "react-router": "^6.30.6",
     "react-router-dom": "^6.30.6",
     "remark-gfm": "^4.0.1",
+    "serwist": "^9.5.13",
     "typesense": "^1.8.2"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.0",
+    "@serwist/build": "^9.5.13",
     "@tailwindcss/postcss": "^4.3.4",
     "@types/node": "^26.6.6",
     "@types/react": "^19.3.0",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.4",
     "typescript": "^7.0.2",
     "vitest": "^5.1.0"
