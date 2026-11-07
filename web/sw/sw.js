@@ -9,9 +9,10 @@ const serwist = new Serwist({
   clientsClaim: true,
   disableDevLogs: true,
   runtimeCaching: [
-    // Hashed, immutable build files the precache skipped (lazy chunks, /admin's bundle when visited).
+    // Hashed, immutable build files the precache skipped (lazy chunks). Requests from /admin pages pass through uncached.
     {
-      matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/"),
+      matcher: ({ url, request, sameOrigin }) =>
+        sameOrigin && url.pathname.startsWith("/_next/static/") && !new URL(request.referrer || url.origin).pathname.startsWith("/admin"),
       handler: new CacheFirst({ cacheName: "next-static", plugins: [new ExpirationPlugin({ maxEntries: 300 })] }),
     },
   ],

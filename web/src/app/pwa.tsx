@@ -36,6 +36,7 @@ export function Pwa() {
     update?.messageSkipWaiting();
   };
 
+  if (typeof location !== "undefined" && location.pathname.startsWith("/admin")) return null;
   return (
     <>
       {!online && (

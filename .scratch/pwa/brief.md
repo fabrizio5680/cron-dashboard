@@ -10,4 +10,4 @@ Request: "I want a full PWA for this app." Grilled 2026-11-07.
 4. Updates: "Update available · Reload" toast when a new service worker is waiting.
 5. `/admin` excluded from the service worker; browser-only, online-only.
 6. Name "Hermes Dashboard", short name "Hermes". Icon: observatory status ring (torch on navy), designed with `/impeccable`; maskable variant; theme/splash = navy ground.
-7. Service worker: Serwist (`@serwist/next`) with precache of the static export.
+7. Service worker: Serwist. Built after `next build` with `@serwist/build` `injectManifest` + esbuild (`@serwist/next` needs webpack; Next 16 builds with Turbopack). Precache: `/`, `/job/` and the files their HTML references; other `/_next/static/` files cached on first use; `/admin` untouched.
