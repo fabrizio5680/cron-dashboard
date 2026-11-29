@@ -9,17 +9,23 @@ service cloud.firestore {
     function me() {
       return request.auth.token.email.lower();
     }
+    // Lowercased, local@domain.tld, no spaces: the app's normaliseEmail (trip/src/members/email.ts).
+    function memberEmail(e) {
+      return e is string && e == e.lower() && e.matches('[^\\s@]+@[^\\s@.]+([.][^\\s@.]+)+');
+    }
     function isMember(tripId) {
       return verified() && me() in get(/databases/$(database)/documents/trips/$(tripId)).data.memberEmails;
     }
 
     // Child create, for every kind: `fields` are the kind's own (required ones are checked by its valid*()).
     // addedBy/addedAt are fixed to the caller and server time; the edit fields come only with a Member edit.
+    // A written positionFetchedAt is server time too, so a Google position can't dodge the 30-day limit.
     function childCreate(fields) {
       let d = request.resource.data;
       return d.keys().hasOnly(fields.concat(['addedBy', 'addedAt']))
         && d.addedBy == me()
-        && d.addedAt == request.time;
+        && d.addedAt == request.time
+        && (!('positionFetchedAt' in d) || d.positionFetchedAt == request.time);
     }
     // Child Member edit, for every kind: stamps editedBy/editedAt with the caller and server time.
     function memberEdit(fields) {
@@ -27,15 +33,18 @@ service cloud.firestore {
       return d.keys().hasOnly(fields.concat(['addedBy', 'addedAt', 'editedBy', 'editedAt']))
         && d.editedBy == me()
         && d.editedAt == request.time
-        && !d.diff(resource.data).affectedKeys().hasAny(['addedBy', 'addedAt']);
+        && !d.diff(resource.data).affectedKeys().hasAny(['addedBy', 'addedAt'])
+        && (!d.diff(resource.data).affectedKeys().hasAny(['positionFetchedAt']) || !('positionFetchedAt' in d) || d.positionFetchedAt == request.time);
     }
     // The background refresh of a Google position (Places and Stays). Not an edit: no editedBy/editedAt.
     // It sets a new position, fetch time and place ID, or removes the position and fetch time when Google fails.
+    // The place ID may change but never goes: the item stays a Google one.
     function positionRefresh() {
       let d = request.resource.data;
       return resource.data.positionSource == 'google'
         && d.positionSource == 'google'
         && d.diff(resource.data).affectedKeys().hasOnly(['position', 'positionFetchedAt', 'googlePlaceId'])
+        && !d.diff(resource.data).removedKeys().hasAny(['googlePlaceId'])
         && (!('positionFetchedAt' in d) || d.positionFetchedAt == request.time);
     }
 
@@ -56,13 +65,17 @@ service cloud.firestore {
         && request.resource.data.createdBy == me()
         && request.resource.data.createdAt == request.time;
       // Membership: memberEmails is the only change, and the creator stays in it.
-      // Any Member adds (every existing entry kept); only the creator removes; a non-creator may drop exactly themselves (Leave).
+      // Any Member adds one new email per write, appended (arrayUnion); only the creator removes (new list within the old);
+      // a non-creator may drop exactly themselves (Leave).
       allow update: if verified() && me() in resource.data.memberEmails
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberEmails'])
         && request.resource.data.memberEmails is list
         && resource.data.createdBy in request.resource.data.memberEmails
-        && (request.resource.data.memberEmails.hasAll(resource.data.memberEmails)
-          || me() == resource.data.createdBy
+        && ((request.resource.data.memberEmails.hasAll(resource.data.memberEmails)
+            && request.resource.data.memberEmails.size() == resource.data.memberEmails.size() + 1
+            && !(request.resource.data.memberEmails[resource.data.memberEmails.size()] in resource.data.memberEmails)
+            && memberEmail(request.resource.data.memberEmails[resource.data.memberEmails.size()]))
+          || (me() == resource.data.createdBy && resource.data.memberEmails.hasAll(request.resource.data.memberEmails))
           || request.resource.data.memberEmails == resource.data.memberEmails.removeAll([me()]));
       // Member edit: settings and the saved view.
       allow update: if verified() && me() in resource.data.memberEmails

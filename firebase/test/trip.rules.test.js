@@ -332,3 +332,44 @@ test('Member corrections: a drag drops the fetch time with the source flip; Not 
   // Change place: back to a Google match.
   await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', { position: AT, positionSource: 'google', positionFetchedAt: serverTimestamp(), googlePlaceId: 'g3' })));
 });
+
+// --- Review fixes: a stored Google position can't outlive the 30-day limit, and membership writes stay narrow.
+test('positionFetchedAt, when written by a create or a Member edit, is server time', async () => {
+  await seedPair('google', 'google');
+  const db = as(MARCO);
+  const future = new Date('2099-01-01');
+  await assertFails(setDoc(doc(db, `${TRIP}/places/f1`), searched('marco@example.com', { positionFetchedAt: future })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/f1`), stay('marco@example.com', { googlePlaceId: 'g1', positionSource: 'google', positionFetchedAt: future })));
+  for (const path of [PLACE, STAY]) {
+    await assertFails(updateDoc(doc(db, path), edit('marco@example.com', { position: AT, positionFetchedAt: future })));
+    await assertSucceeds(updateDoc(doc(db, path), edit('marco@example.com', { note: 'An edit that leaves the fetch time alone' })));
+    await assertSucceeds(updateDoc(doc(db, path), edit('marco@example.com', { position: AT, positionFetchedAt: serverTimestamp(), googlePlaceId: 'g4' })));
+  }
+});
+
+test('the creator only removes Members: no rewriting or adding entries outside the add path', async () => {
+  await seedCrew();
+  const db = as(ANA);
+  await assertFails(updateDoc(doc(db, TRIP), members('ana@example.com', 'eve@example.com')));
+  await assertFails(updateDoc(doc(db, TRIP), members('ana@example.com', 'marco@example.com', 'eve@example.com', 'zoe@example.com')));
+  await assertSucceeds(updateDoc(doc(db, TRIP), members('ana@example.com', 'bea@example.com')));
+});
+
+test('an add is one lowercased, email-shaped string', async () => {
+  await seedCrew();
+  const db = as(MARCO);
+  const crew = ['ana@example.com', 'marco@example.com', 'bea@example.com'];
+  for (const bad of ['Eve@Example.com', 'not-an-email', 'eve @example.com', 'eve@example', 42]) {
+    await assertFails(updateDoc(doc(db, TRIP), members(...crew, bad)));
+  }
+  await assertFails(updateDoc(doc(db, TRIP), members(...crew, 'eve@example.com', 'zoe@example.com')));
+  await assertFails(updateDoc(doc(db, TRIP), members(...crew, 'bea@example.com')));
+  await assertSucceeds(updateDoc(doc(db, TRIP), members(...crew, 'eve@example.co.uk')));
+});
+
+test('refresh: may change the place ID but not remove it', async () => {
+  await seedPair('google', 'google');
+  for (const path of [PLACE, STAY]) {
+    await assertFails(updateDoc(doc(as(MARCO), path), { position: MOVED, positionFetchedAt: serverTimestamp(), googlePlaceId: deleteField() }));
+  }
+});
