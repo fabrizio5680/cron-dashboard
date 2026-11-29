@@ -26,4 +26,4 @@ Built on branch `trip/24-positions`.
 - **Unplaced:** items with no position are listed in the bottom bar under "Not on the map:" as "Place again: <name>" buttons, which open Change place.
 - **Fake Google:** a fixture place may list `formerIds`. Asking for one of them returns the new `id`. `g-rookies` has `formerIds: ["g-rookies-old"]`. `seedDoc` in `trip/e2e/emulator.ts` now writes a `Date` as a Firestore timestamp.
 - Not run against real Google, and drag is not tried on a real map (ticket 26).
-- **Open, awaiting the owner's decision (review):** on a thrown error (network, quota) the refresh keeps a `due` position and removes it only once expired. This differs from spec line 222, which removes `position` and `positionFetchedAt` on any refresh failure. The behaviour is kept as built until the owner decides.
+- **Decided with the owner on 2026-11-29:** on a thrown error (network, quota) the refresh keeps a `due` position and removes it only once expired. The spec's position refresh section now says so.

@@ -219,7 +219,9 @@ Written in erasable TypeScript only (no enums), so Node 24 runs them directly fo
 ### Position refresh and correction
 
 - On Trip open, the client finds items due for refresh and calls Place Details (`id,location`) for each. It writes `position` and `positionFetchedAt: serverTimestamp()`, plus a new `googlePlaceId` if the response `id` differs. This happens in any Member's client. Two clients refreshing at once write the same values, which is harmless.
-- Expired pins are hidden while the refresh runs. If the refresh fails (`NOT_FOUND`, closed, or quota), the client deletes `position` and `positionFetchedAt` and keeps `googlePlaceId` and `positionSource: 'google'`. The item is then listed as unplaced.
+- Expired pins are hidden while the refresh runs. If Place Details answers `NOT_FOUND`, the client deletes `position` and `positionFetchedAt` and keeps `googlePlaceId` and `positionSource: 'google'`. The item is then listed as unplaced.
+- If the call itself fails (network or quota), a position that is due but not yet expired is kept and retried on the next open. It is deleted the same way only once it is expired, so the 30-day limit still holds. Decided with the owner on 2026-11-29, so that a short outage doesn't unplace every pin.
+- Closed places are not detected, because `businessStatus` is not an Essentials field. Members fix them with Change place.
 - Accepted limit: a Trip nobody opens keeps expired coordinates until its next open. There's no server sweep.
 - Change place sets the Google fields again and leaves the name and note alone. A drag or Move pin sets `positionSource: 'member'`, drops `positionFetchedAt`, and keeps `googlePlaceId` and `precision`. Not on Google removes `googlePlaceId`, and the pin is then placed by a tap.
 
