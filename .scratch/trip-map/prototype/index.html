@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<!-- PROTOTYPE, throwaway. Ticket .scratch/trip-map/issues/04-how-a-stay-comparison-looks.md
+     Three Stay-comparison variants on a real Google Map, switchable via ?variant=A|B|C.
+     Live: Places text search (id + location only) resolves Place pins; Routes computeRouteMatrix gives walk/cycle/transit minutes.
+     Nothing is stored: coordinates and minutes live in memory for the page session only (Maps ToS).
+     Place and Stay names are owner-entered (EEA terms: no Places names shown with the map). Stays are fake. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trip map prototype</title>
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; font: 14px/1.4 Roboto, Arial, sans-serif; color: #202124; }
+  #app { position: fixed; inset: 0; display: flex; }
+  #map { flex: 1; min-width: 0; }
+  .panel { width: 380px; background: #fff; box-shadow: 0 0 8px rgb(0 0 0 / .2); z-index: 2; display: flex; flex-direction: column; overflow: hidden; }
+  .panel h1 { font-size: 18px; font-weight: 500; margin: 0; padding: 16px 16px 4px; }
+  .sub { color: #5f6368; font-size: 12px; padding: 0 16px 12px; }
+  .modes { display: flex; gap: 6px; padding: 0 16px 12px; flex-wrap: wrap; }
+  .chip { border: 1px solid #dadce0; background: #fff; border-radius: 16px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .chip.on { background: #e8f0fe; border-color: #1a73e8; color: #1967d2; }
+  .list { overflow: auto; flex: 1; border-top: 1px solid #e8eaed; }
+  .stay { padding: 12px 16px; border-bottom: 1px solid #e8eaed; cursor: pointer; display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; }
+  .stay:hover { background: #f8f9fa; }
+  .stay.on { background: #e8f0fe; }
+  .stay b { font-weight: 500; }
+  .stay small { color: #5f6368; grid-column: 1; }
+  .big { grid-row: 1 / 3; grid-column: 2; text-align: right; font-size: 22px; color: #1967d2; }
+  .big small { display: block; font-size: 11px; color: #5f6368; }
+  .bar { grid-column: 1 / 3; display: flex; height: 6px; border-radius: 3px; overflow: hidden; background: #f1f3f4; margin-top: 6px; }
+  .bar i { display: block; }
+  .warn { font-size: 11px; color: #5f6368; padding: 8px 16px; border-top: 1px solid #e8eaed; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+  .tag { background: #fff; border: 1px solid #dadce0; border-radius: 12px; padding: 2px 8px; font-size: 12px; font-weight: 500; box-shadow: 0 1px 3px rgb(0 0 0 / .25); white-space: nowrap; transform: translateY(-4px); }
+  .tag.best { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+  /* B: drawer */
+  .drawer { position: fixed; left: 0; right: 0; bottom: 0; max-height: 45vh; background: #fff; box-shadow: 0 -2px 8px rgb(0 0 0 / .2); z-index: 2; display: flex; flex-direction: column; border-radius: 12px 12px 0 0; }
+  .drawer .head { display: flex; align-items: center; gap: 12px; padding: 10px 16px; flex-wrap: wrap; }
+  .drawer .head b { font-size: 16px; font-weight: 500; }
+  .drawer .tbl { overflow: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { padding: 6px 10px; border-bottom: 1px solid #e8eaed; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { position: sticky; top: 0; background: #fff; font-weight: 500; color: #5f6368; }
+  td.best { color: #1967d2; font-weight: 700; }
+  tr.place:hover { background: #f8f9fa; cursor: pointer; }
+  tfoot td { font-weight: 500; background: #f8f9fa; }
+  /* C: chips over the map + info windows */
+  .float { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); z-index: 2; display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: calc(100% - 120px); }
+  .float .chip { box-shadow: 0 1px 4px rgb(0 0 0 / .3); }
+  .iw { font: 13px Roboto, Arial, sans-serif; min-width: 230px; }
+  .iw h3 { margin: 0 0 2px; font-size: 15px; font-weight: 500; }
+  .iw .muted { color: #5f6368; font-size: 12px; margin-bottom: 8px; }
+  .iw table td, .iw table th { padding: 4px 6px; }
+  .iw a { color: #1a73e8; text-decoration: none; }
+  .status { position: fixed; top: 10px; right: 60px; z-index: 3; background: #202124; color: #fff; padding: 6px 10px; border-radius: 4px; font-size: 12px; }
+  .switch { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); z-index: 10; background: #000; color: #fff; border-radius: 999px; padding: 8px 14px; display: flex; gap: 14px; align-items: center; font: 13px ui-monospace, monospace; box-shadow: 0 4px 14px rgb(0 0 0 / .4); }
+  .switch button { background: none; border: 0; color: #fff; font-size: 16px; cursor: pointer; }
+  body.v-B .switch { bottom: calc(45vh + 12px); }
+  @media (max-width: 760px) {
+    #app { flex-direction: column-reverse; }
+    .panel { width: 100%; height: 45vh; }
+    .float { max-width: calc(100% - 20px); top: 60px; }
+  }
+</style>
+</head>
+<body>
+<div id="app"><aside class="panel" id="panel" hidden></aside><div id="map"></div></div>
+<div class="drawer" id="drawer" hidden></div>
+<div class="float" id="float" hidden></div>
+<div class="status" id="status">Loading…</div>
+<nav class="switch" aria-label="Prototype variant"><button id="prev" aria-label="Previous variant">←</button><span id="vlabel"></span><button id="next" aria-label="Next variant">→</button></nav>
+
+<script src="config.js"></script>
+<script>
+// ---- Data (owner-entered). Place positions come live from Places search; Stays are fake, owner-typed positions.
+const INTERESTS = { "Coffeeshop": "#188038", "Smoker-friendly bar": "#a142f4" };
+const PLACES = [
+  ["The Rookies", "Coffeeshop", "The Rookies coffeeshop Korte Leidsedwarsstraat Amsterdam"],
+  ["Original Dampkring", "Coffeeshop", "Dampkring coffeeshop Handboogstraat Amsterdam"],
+  ["Siberië", "Coffeeshop", "Siberie coffeeshop Brouwersgracht Amsterdam"],
+  ["Abraxas", "Coffeeshop", "Abraxas coffeeshop Jonge Roelensteeg Amsterdam"],
+  ["Family First", "Coffeeshop", "Family First coffeeshop Amsterdam"],
+  ["Jolly Joker", "Coffeeshop", "Jolly Joker coffeeshop Amsterdam"],
+  ["Green Place", "Coffeeshop", "Green Place coffeeshop Amsterdam"],
+  ["Grey Area", "Coffeeshop", "Grey Area coffeeshop Oude Leliestraat Amsterdam"],
+  ["1e Hulp", "Coffeeshop", "1e Hulp coffeeshop Amsterdam"],
+  ["Boerejongens", "Coffeeshop", "Boerejongens coffeeshop Utrechtsestraat Amsterdam"],
+  ["Prix d'Ami", "Coffeeshop", "Prix d'Ami coffeeshop Haringpakkerssteeg Amsterdam"],
+  ["Barney's Coffeeshop", "Coffeeshop", "Barney's Coffeeshop Haarlemmerstraat Amsterdam"],
+  ["Barney's Uptown", "Smoker-friendly bar", "Barney's Uptown Haarlemmerstraat Amsterdam"],
+  ["Kashmir Lounge", "Smoker-friendly bar", "Kashmir Lounge Jan Pieter Heijestraat Amsterdam"],
+  ["Café Hill Street Blues", "Smoker-friendly bar", "Hill Street Blues Nieuwmarkt Amsterdam"],
+].map(([name, interest, query], i) => ({ i, name, interest, query }));
+const STAYS = [
+  { name: "Jordaan canal flat", source: "Airbnb", price: "€210/night", lat: 52.3760, lng: 4.8830, approx: true },
+  { name: "Hotel near Centraal", source: "Booking.com", price: "€185/night", lat: 52.3780, lng: 4.9000 },
+  { name: "Oud-West studio", source: "Booking.com", price: "€140/night", lat: 52.3660, lng: 4.8680 },
+  { name: "De Pijp loft", source: "Airbnb", price: "€160/night", lat: 52.3540, lng: 4.8930, approx: true },
+].map((s, i) => ({ ...s, i }));
+const MODES = { WALK: "🚶 Walk", BICYCLE: "🚲 Cycle", TRANSIT: "🚆 Transit" };
+const NEAR = 15; // minutes counted as "near"
+
+// ---- State
+const state = { mode: "WALK", stay: 0, variant: "A", interests: new Set(Object.keys(INTERESTS)) };
+const minutes = {}; // minutes[mode][stayIdx][placeIdx]
+let map, InfoWindow, AdvancedMarkerElement, PinElement, iw;
+const placeMarkers = [], stayMarkers = [], approxCircles = [];
+const $ = (id) => document.getElementById(id);
+const status = (t) => { $("status").textContent = t; $("status").hidden = !t; };
+const visible = () => PLACES.filter((p) => p.loc && state.interests.has(p.interest));
+const m = (mode, s, p) => minutes[mode]?.[s]?.[p];
+const fmt = (v) => (v == null ? "–" : v + "′");
+const gmapsLink = (p) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name)}&query_place_id=${p.id}`;
+
+// ---- Google loader (official inline bootstrap)
+(g=>{var h,a,k,p="The Google Maps JavaScript API",c="google",l="importLibrary",q="__ib__",m=document,b=window;b=b[c]||(b[c]={});var d=b.maps||(b.maps={}),r=new Set,e=new URLSearchParams,u=()=>h||(h=new Promise(async(f,n)=>{await (a=m.createElement("script"));e.set("libraries",[...r]+"");for(k in g)e.set(k.replace(/[A-Z]/g,t=>"_"+t[0].toLowerCase()),g[k]);e.set("callback",c+".maps."+q);a.src=`https://maps.${c}apis.com/maps/api/js?`+e;d[q]=f;a.onerror=()=>h=n(Error(p+" could not load."));a.nonce=m.querySelector("script[nonce]")?.nonce||"";m.head.append(a)}));d[l]?console.warn(p+" only loads once. Ignoring:",g):d[l]=(f,...n)=>r.add(f)&&u().then(()=>d[l](f,...n))})({ key: CONFIG.key, v: "weekly" });
+window.gm_authFailure = () => status("Maps rejected the key (gm_authFailure)");
+
+// ---- Live data
+async function resolvePlaces() {
+  await Promise.all(PLACES.map(async (p) => {
+    const r = await fetch("https://places.googleapis.com/v1/places:searchText", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Goog-Api-Key": CONFIG.key, "X-Goog-FieldMask": "places.id,places.location" },
+      body: JSON.stringify({ textQuery: p.query, locationBias: { circle: { center: { latitude: 52.372, longitude: 4.89 }, radius: 6000 } }, pageSize: 1 }),
+    }).then((r) => r.json());
+    const hit = r.places?.[0];
+    if (hit) { p.id = hit.id; p.loc = { lat: hit.location.latitude, lng: hit.location.longitude }; }
+    else console.warn("no match for", p.name, r);
+  }));
+}
+async function matrix(mode) {
+  const places = PLACES.filter((p) => p.loc);
+  const body = {
+    origins: STAYS.map((s) => ({ waypoint: { location: { latLng: { latitude: s.lat, longitude: s.lng } } } })),
+    destinations: places.map((p) => ({ waypoint: { placeId: p.id } })),
+    travelMode: mode,
+  };
+  const rows = await fetch("https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": CONFIG.key, "X-Goog-FieldMask": "originIndex,destinationIndex,duration,condition,status" },
+    body: JSON.stringify(body),
+  }).then((r) => r.json());
+  if (!Array.isArray(rows)) throw new Error(JSON.stringify(rows).slice(0, 200));
+  minutes[mode] = STAYS.map(() => ({}));
+  for (const e of rows) if (e.condition === "ROUTE_EXISTS")
+    minutes[mode][e.originIndex][places[e.destinationIndex].i] = Math.round(parseInt(e.duration) / 60);
+}
+
+// ---- Markers
+function pinFor(p) {
+  const pin = new PinElement({ background: INTERESTS[p.interest], borderColor: "#fff", glyphColor: "#fff", scale: 0.9 });
+  return pin;
+}
+function tagFor(p, s) {
+  const v = m(state.mode, s, p.i), best = Math.min(...STAYS.map((st) => m(state.mode, st.i, p.i) ?? 999)) === v;
+  const wrap = document.createElement("div"); wrap.style.cssText = "display:flex;flex-direction:column;align-items:center";
+  const tag = document.createElement("div"); tag.className = "tag" + (best && state.variant !== "A" ? " best" : ""); tag.textContent = fmt(v);
+  wrap.append(tag, pinFor(p)); return wrap;
+}
+function stayPin(s, on) {
+  const pin = new PinElement({ background: on ? "#d93025" : "#ea4335", borderColor: "#fff", glyphText: "🛏", scale: on ? 1.4 : 1.1 });
+  return pin;
+}
+function drawMarkers() {
+  placeMarkers.forEach((mk) => (mk.map = null)); placeMarkers.length = 0;
+  for (const p of visible()) {
+    const showTag = state.variant !== "C" || iw?.stay != null;
+    const mk = new AdvancedMarkerElement({ map, position: p.loc, title: p.name, content: showTag ? tagFor(p, state.stay) : pinFor(p), gmpClickable: true });
+    mk.addEventListener("gmp-click", () => onPlace(p));
+    placeMarkers.push(mk);
+  }
+  stayMarkers.forEach((mk) => (mk.map = null)); stayMarkers.length = 0;
+  approxCircles.forEach((c) => c.setMap(null)); approxCircles.length = 0;
+  for (const s of STAYS) {
+    const on = s.i === state.stay;
+    const mk = new AdvancedMarkerElement({ map, position: s, title: s.name, content: stayPin(s, on), zIndex: on ? 1000 : 900, gmpClickable: true });
+    mk.addEventListener("gmp-click", () => onStay(s));
+    stayMarkers.push(mk);
+    if (s.approx) approxCircles.push(new google.maps.Circle({ map, center: s, radius: 400, strokeColor: "#ea4335", strokeOpacity: .5, strokeWeight: 1, fillColor: "#ea4335", fillOpacity: on ? .12 : .05, clickable: false }));
+  }
+}
+
+// ---- Shared UI bits
+const modeChips = () => Object.entries(MODES).map(([k, v]) => `<button class="chip ${state.mode === k ? "on" : ""}" data-mode="${k}">${v}</button>`).join("");
+const interestChips = () => Object.entries(INTERESTS).map(([k, c]) => `<button class="chip ${state.interests.has(k) ? "on" : ""}" data-int="${k}"><span class="dot" style="background:${c}"></span>${k}</button>`).join("");
+const nearCount = (s) => visible().filter((p) => (m(state.mode, s.i, p.i) ?? 999) <= NEAR).length;
+const median = (s) => { const a = visible().map((p) => m(state.mode, s.i, p.i)).filter((v) => v != null).sort((x, y) => x - y); return a.length ? a[a.length >> 1] : null; };
+const warn = `<div class="warn">Walking and cycling routes are in beta and may be missing sidewalks or bike paths. Times are live from Google, not stored. Stays are fake.</div>`;
+function wire(root) {
+  root.querySelectorAll("[data-mode]").forEach((b) => (b.onclick = () => { state.mode = b.dataset.mode; render(); }));
+  root.querySelectorAll("[data-int]").forEach((b) => (b.onclick = () => { const k = b.dataset.int; state.interests.has(k) ? state.interests.delete(k) : state.interests.add(k); render(); }));
+  root.querySelectorAll("[data-stay]").forEach((b) => (b.onclick = () => { state.stay = +b.dataset.stay; render(); }));
+  root.querySelectorAll("[data-pan]").forEach((b) => (b.onclick = () => { const p = PLACES[+b.dataset.pan]; map.panTo(p.loc); map.setZoom(16); onPlace(p); }));
+}
+
+// ---- A: Google-Maps-style side panel. Stays ranked by how many Places are within 15′; selected Stay labels every pin with minutes.
+function renderA() {
+  const ranked = [...STAYS].sort((a, b) => nearCount(b) - nearCount(a) || (median(a) ?? 999) - (median(b) ?? 999));
+  const n = visible().length;
+  $("panel").innerHTML = `<h1>Amsterdam · Dec 2026</h1><div class="sub">Which Stay is best placed? Pick a mode, then a Stay.</div>
+    <div class="modes">${modeChips()}</div><div class="modes">${interestChips()}</div>
+    <div class="list">${ranked.map((s) => {
+      const vals = visible().map((p) => m(state.mode, s.i, p.i) ?? 999);
+      const b10 = vals.filter((v) => v <= 10).length, b20 = vals.filter((v) => v > 10 && v <= 20).length, b30 = vals.filter((v) => v > 20 && v <= 30).length;
+      return `<div class="stay ${s.i === state.stay ? "on" : ""}" data-stay="${s.i}">
+        <b>${s.name}</b><div class="big">${nearCount(s)}<small>of ${n} ≤${NEAR}′</small></div>
+        <small>${s.source} · ${s.price}${s.approx ? " · approx. location" : ""} · median ${fmt(median(s))}</small>
+        <div class="bar" title="≤10′ / ≤20′ / ≤30′"><i style="flex:${b10};background:#1a73e8"></i><i style="flex:${b20};background:#8ab4f8"></i><i style="flex:${b30};background:#d2e3fc"></i><i style="flex:${n - b10 - b20 - b30}"></i></div>
+      </div>`; }).join("")}</div>${warn}`;
+  wire($("panel"));
+}
+
+// ---- B: Full map, bottom drawer with Place × Stay matrix; best Stay per Place highlighted; click a row to fly there.
+function renderB() {
+  const ps = visible();
+  $("drawer").innerHTML = `<div class="head"><b>Minutes from each Stay</b>${modeChips()}${interestChips()}</div>
+    <div class="tbl"><table><thead><tr><th>Place</th>${STAYS.map((s) => `<th data-stay="${s.i}" style="cursor:pointer;${s.i === state.stay ? "color:#1967d2" : ""}">🛏 ${s.name}<br><small>${s.price}${s.approx ? " · ≈" : ""}</small></th>`).join("")}</tr></thead>
+    <tbody>${ps.map((p) => { const vs = STAYS.map((s) => m(state.mode, s.i, p.i)); const best = Math.min(...vs.map((v) => v ?? 999));
+      return `<tr class="place" data-pan="${p.i}"><td><span class="dot" style="background:${INTERESTS[p.interest]}"></span> ${p.name}</td>${vs.map((v) => `<td class="${v === best ? "best" : ""}">${fmt(v)}</td>`).join("")}</tr>`; }).join("")}</tbody>
+    <tfoot><tr><td>Within ${NEAR}′</td>${STAYS.map((s) => `<td>${nearCount(s)}/${ps.length}</td>`).join("")}</tr><tr><td>Median</td>${STAYS.map((s) => `<td>${fmt(median(s))}</td>`).join("")}</tr></tfoot></table></div>`;
+  wire($("drawer"));
+}
+
+// ---- C: Map only. Chips on top; tap a Stay for its summary card, tap a Place for minutes from every Stay in all three modes.
+function renderC() {
+  $("float").innerHTML = modeChips() + interestChips();
+  wire($("float"));
+}
+function onPlace(p) {
+  if (state.variant !== "C") { iw.close(); }
+  const rows = STAYS.map((s) => `<tr${s.i === state.stay ? ' style="color:#1967d2"' : ""}><td>🛏 ${s.name}</td>${Object.keys(MODES).map((k) => `<td>${fmt(m(k, s.i, p.i))}</td>`).join("")}</tr>`).join("");
+  iw.setContent(`<div class="iw"><h3>${p.name}</h3><div class="muted">${p.interest}</div>
+    <table><tr><th></th>${Object.values(MODES).map((v) => `<th>${v.split(" ")[0]}</th>`).join("")}</tr>${rows}</table>
+    <p><a href="${gmapsLink(p)}" target="_blank" rel="noopener">Open in Google Maps ↗</a></p></div>`);
+  iw.stay = null; iw.open({ map, anchor: placeMarkers.find((mk) => mk.title === p.name) });
+}
+function onStay(s) {
+  state.stay = s.i;
+  if (state.variant === "C") {
+    const near = visible().map((p) => [p, m(state.mode, s.i, p.i)]).sort((a, b) => (a[1] ?? 999) - (b[1] ?? 999));
+    iw.setContent(`<div class="iw"><h3>🛏 ${s.name}</h3><div class="muted">${s.source} · ${s.price}${s.approx ? " · approx. location (±400 m)" : ""}</div>
+      <b>${nearCount(s)}</b> of ${near.length} Places within ${NEAR}′ by ${MODES[state.mode]} · median ${fmt(median(s))}
+      <table>${near.slice(0, 6).map(([p, v]) => `<tr><td>${p.name}</td><td>${fmt(v)}</td></tr>`).join("")}</table></div>`);
+    iw.stay = s.i; render(); iw.open({ map, anchor: stayMarkers[s.i] }); // render first: it redraws the anchor marker
+    return;
+  }
+  render();
+}
+
+// ---- Variant switching
+const VARIANTS = { A: "Side panel ranking", B: "Matrix drawer", C: "Map + info cards" };
+function render() {
+  const v = state.variant;
+  document.body.className = "v-" + v;
+  $("panel").hidden = v !== "A"; $("drawer").hidden = v !== "B"; $("float").hidden = v !== "C";
+  $("vlabel").textContent = `${v} (${VARIANTS[v]})`;
+  ({ A: renderA, B: renderB, C: renderC })[v]();
+  drawMarkers();
+  google.maps.event.trigger(map, "resize");
+}
+function go(d) {
+  const keys = Object.keys(VARIANTS); state.variant = keys[(keys.indexOf(state.variant) + d + keys.length) % keys.length];
+  history.replaceState(null, "", "?variant=" + state.variant); iw.close(); iw.stay = null; render();
+}
+$("prev").onclick = () => go(-1); $("next").onclick = () => go(1);
+addEventListener("keydown", (e) => { if (e.target.closest("input,textarea,[contenteditable]")) return; if (e.key === "ArrowLeft") go(-1); if (e.key === "ArrowRight") go(1); });
+
+// ---- Boot
+(async () => {
+  const v = new URLSearchParams(location.search).get("variant"); if (VARIANTS[v]) state.variant = v;
+  ({ InfoWindow } = await google.maps.importLibrary("maps"));
+  ({ AdvancedMarkerElement, PinElement } = await google.maps.importLibrary("marker"));
+  map = new google.maps.Map($("map"), { center: { lat: 52.370, lng: 4.890 }, zoom: 14, mapId: CONFIG.mapId, clickableIcons: true, mapTypeControl: false, streetViewControl: true, fullscreenControl: false });
+  new google.maps.TransitLayer().setMap(map);
+  iw = new InfoWindow();
+  status("Finding Places…"); await resolvePlaces();
+  status("Getting walk / cycle / transit minutes…");
+  const errs = [];
+  await Promise.all(Object.keys(MODES).map((k) => matrix(k).catch((e) => errs.push(k + ": " + e.message))));
+  const missing = PLACES.filter((p) => !p.loc).map((p) => p.name);
+  status([errs.join(" | "), missing.length ? "Not found: " + missing.join(", ") : ""].filter(Boolean).join(" · "));
+  render();
+})().catch((e) => status("Error: " + e.message));
+</script>
+</body>
+</html>
