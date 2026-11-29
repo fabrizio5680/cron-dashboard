@@ -28,5 +28,5 @@ _Avoid_: tag (a Place has one Interest, not many).
 **Stay**: a candidate accommodation on a Trip, compared against others by distance to Places. A candidate, not a booking.
 _Avoid_: hotel, accommodation, booking.
 
-**Member**: a signed-in person with access to a Trip. The creator is the first Member and invites others by email. All Members are equal; only the creator can delete the Trip.
+**Member**: a signed-in person with access to a Trip. The creator is the first Member. Any Member adds others by email address, and the Trip appears for them at their next sign-in. Any Member except the creator can leave. All Members are equal, except that only the creator removes Members or deletes the Trip. Items a former Member added stay in the Trip.
 _Avoid_: collaborator, guest, owner (owner means the dashboard's single owner).

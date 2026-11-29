@@ -34,13 +34,11 @@ A handoff-ready spec at `.scratch/trip-map/spec.md` for a standalone trip map ap
 - [How the seed Places get in](issues/08-how-the-seed-places-get-in.md): a one-off Admin SDK script `trip/scripts/seed-amsterdam.mjs`, run as the owner, writes the Trip, both Interests, the 15 Places and the allowlist entry; Places Text Search with a Places-only server key, with y/n review of each match before writing; emulator by default, `--prod` asks to confirm; Interest colours follow How an Interest gets its colour.
 - [How an Interest gets its colour](issues/09-how-an-interest-gets-its-colour.md): auto-picked from an 8-colour palette (green, purple, blue, orange, teal, magenta, brown, indigo; no red or grey), changeable by any Member; every pin shows the initials of up to 2 words (Cannabis café → CC); the auto-pick avoids a same-colour, same-initials clash and otherwise takes the least-used colour; `trip/src/interests/colour.ts` is shared by the app and the seed; rules allow only palette hexes; copies keep their colour.
 - [How Google positions are refreshed and corrected](issues/10-how-google-positions-are-refreshed-and-corrected.md): when a Trip opens, Google-sourced positions older than 25 days are refreshed with a Place Details request for `id,location`; past 30 days the pin is hidden, and if the refresh fails the position is deleted and the item shows as unplaced (no server sweep, and a Trip nobody opens keeps stale values until its next open); a wrong match is fixed with Change place, a drag nudges the pin to `'member'` and keeps `googlePlaceId`, and "Not on Google" removes it.
+- [How Membership works over a Trip's life](issues/11-membership-lifecycle.md): adding an email is the invite (no mail; the Trip appears at next sign-in, plus Copy invite link); any non-creator Member can Leave Trip (removing only their own email); a departed Member's items stay and show "added by ana (left)"; a non-Member sees a no-access screen with their email and Switch Google account, and it reveals nothing about the Trip; only the creator removes emails, typos included; all of this sits in a Members sheet in the Trip menu.
 
 ## Not yet specified
 
-- A time-of-day picker for transit minutes (the default is 20:00 on the first evening, per How the Stay paste works).
-- Membership lifecycle: what an invite looks like (an email sent, or the Trip just appears at next sign-in), whether a Member can leave a Trip, and what happens to a removed Member's "added by" items. (Rules so far: any Member adds, only the creator removes; see Data model and Firestore rules.)
-- Edit history ("last edited by") on Places and Stays.
-- Marking one Stay as booked and what changes when one is.
+<!-- empty: the last fog graduated on 2026-11-29 into How Membership works over a Trip's life, How a Member picks the transit departure time, What edit history Places and Stays keep, and What changes when a Stay is booked -->
 
 ## Out of scope
 
