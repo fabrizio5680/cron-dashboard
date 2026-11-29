@@ -157,6 +157,17 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
         />{" "}
         Approximate location (±400 m)
       </label>
+      {/* Stored as true, or absent when not booked. */}
+      <label>
+        <input
+          type="checkbox"
+          checked={!!stay.booked}
+          onChange={(e) =>
+            editChild(db, tripId, "stays", stay.id, email, { booked: e.target.checked || deleteField() }).catch(failed("save"))
+          }
+        />{" "}
+        Booked
+      </label>
       {stay.note && <p>{stay.note}</p>}
       {error && <p role="alert">{error}</p>}
       <div>

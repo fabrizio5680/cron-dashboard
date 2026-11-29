@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { rankStays } from "./ranking";
+import { groupStays, rankStays } from "./ranking";
 
 const stays = [{ id: "far" }, { id: "canal" }, { id: "dam" }];
 // minutes[stayId][placeId]; null is no route, a missing pair is not computed yet.
@@ -39,4 +39,25 @@ test("the median of an even count is the mean of the middle two; no route is lef
 test("a Stay with no minutes yet ranks last with no median, and an equal tie keeps the given order", () => {
   const ranked = rankStays([{ id: "new" }, { id: "x" }, { id: "y" }], ["a"], { x: { a: 20 }, y: { a: 20 } });
   expect(ranked.map((r) => [r.stay.id, r.median])).toEqual([["x", 20], ["y", 20], ["new", null]]);
+});
+
+test("booked Stays come first by check-in, undated last; only the not-booked group is ranked", () => {
+  const all = [
+    { id: "far", booked: true, checkIn: "2027-05-03" },
+    { id: "canal" },
+    { id: "undated", booked: true },
+    { id: "dam", booked: true, checkIn: "2027-05-01" },
+    { id: "east" },
+  ];
+  const groups = groupStays(all, ["a", "b", "c"], { ...minutes, east: { a: 1, b: 2, c: 3 } });
+  expect(groups.booked.map((r) => r.stay.id)).toEqual(["dam", "far", "undated"]);
+  expect(groups.notBooked.map((r) => r.stay.id)).toEqual(["east", "canal"]);
+  // Booked rows keep their score for the row text and the bar.
+  expect(groups.booked[0].near).toBe(3);
+});
+
+test("with nothing booked there is one ranked group", () => {
+  const groups = groupStays(stays, ["a", "b", "c"], minutes);
+  expect(groups.booked).toEqual([]);
+  expect(groups.notBooked.map((r) => r.stay.id)).toEqual(["dam", "canal", "far"]);
 });

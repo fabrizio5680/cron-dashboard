@@ -233,6 +233,19 @@ body {
   background: #e8f0fe;
   font-weight: bold;
 }
+/* Once any Stay is booked, the rest are dimmed but kept. */
+.not-booked .stay-row,
+.minutes .unbooked {
+  color: #80868b;
+}
+.not-booked summary {
+  cursor: pointer;
+  color: #5f6368;
+}
+.stay-row .booked {
+  color: #188038;
+  font-weight: bold;
+}
 /* Phone: the side panel becomes a bottom sheet, so the map stays usable. */
 @media (max-width: 640px) {
   .trip-panel {

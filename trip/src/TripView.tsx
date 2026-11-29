@@ -3,7 +3,8 @@ import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore"
 import { readChild } from "./children";
 import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
-import { rankStays } from "./comparison/ranking";
+import { groupStays } from "./comparison/ranking";
+import { defaultStay, todayIn } from "./comparison/selection";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
@@ -13,7 +14,7 @@ import { AddPlace, errorText, InterestChips, PlaceCard, type Draft } from "./pla
 import { freshness } from "./positions/freshness";
 import { FixPosition, type Fixing } from "./positions/FixPosition";
 import { changePlace, movePin, refreshPosition, type PositionKind } from "./positions/positions";
-import { STAY_RED, type Stay } from "./stays/stays";
+import { STAY_GREY, STAY_RED, type Stay } from "./stays/stays";
 import { AddStay, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
@@ -46,7 +47,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const refreshing = useRef(new Set<string>());
   const camera = useRef<Camera | null>(null);
   const onCamera = useCallback((c: Camera) => (camera.current = c), []);
-  // The comparison: the chosen mode, the Stay the pins are labelled from (unset: the top-ranked), and one matrix per mode.
+  // The comparison: the chosen mode, the Stay the pins are labelled from (unset: defaultStay's pick), and one matrix per mode.
   // The matrices span every placed Place, so the Interest chips re-rank without a new Google call.
   const [mode, setMode] = useState<Mode>("WALK");
   const [selectedId, setSelectedId] = useState<string>();
@@ -137,8 +138,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // No Interest Places stay visible whatever the chips say, so they can be spotted and fixed.
   const pinned = placedPlaces.filter((p) => !hidden.includes(p.interestId));
   const open = pinned.find((p) => p.id === openId);
-  const scores = rankStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
-  const selected = placedStays.find((s) => s.id === selectedId) ?? scores[0]?.stay;
+  const groups = groupStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
+  const anyBooked = groups.booked.length > 0;
+  const panelOrder = [...groups.booked, ...groups.notBooked].map((s) => s.stay);
+  const selected = placedStays.find((s) => s.id === selectedId) ?? defaultStay(groups, todayIn(trip.timeZone, now));
   const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
   // Items whose refresh failed lost their position: they are listed for a Member to place again.
   const unplaced = [
@@ -168,8 +171,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         onCamera={onCamera}
         pins={[
           ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id) })),
+          // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
           ...placedStays.map((s) => ({
-            id: `stays/${s.id}`, name: s.name, position: s.position, color: STAY_RED, glyph: "🛏", approximate: s.precision === "approximate",
+            id: `stays/${s.id}`, name: s.name, position: s.position, approximate: s.precision === "approximate",
+            ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75 } : { color: STAY_RED, glyph: "🛏" }),
           })),
         ]}
         onPin={setOpenId}
@@ -214,7 +219,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                   onDeleted={() => setOpenId(null)}
                   onFix={(mode) => fix("places", open.id, open.name, mode)}
                 />
-                <MinutesTable placeId={open.id} stays={scores.map((s) => s.stay)} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+                <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
               </>
             ),
           }
@@ -253,7 +258,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           <ComparisonPanel
             mode={mode}
             onMode={setMode}
-            scores={scores}
+            groups={groups}
             visibleCount={pinned.length}
             selectedId={selected?.id}
             onSelect={setSelectedId}
