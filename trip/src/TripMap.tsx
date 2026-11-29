@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { AdvancedMarker, APIProvider, Circle, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
-import { FAKE_TAP } from "./google/e2e-fixtures";
+import { FAKE_DRAG, FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
@@ -12,13 +12,15 @@ type Props = {
   onCamera: (camera: Camera) => void;
   pins: MapPin[];
   onPin: (id: string) => void;
+  // A pin dragged to a new position.
+  onDrag: (id: string, at: LatLng) => void;
   // Set only while a tap places something; a tap then doesn't open Google's own place card.
   onTap?: (at: LatLng) => void;
   card?: { at: LatLng; content: ReactNode; onClose: () => void };
 };
 
 // A real Google Map: the Trip's Map ID (vector, no tilt or rotation), Google's POIs and the transit layer.
-function GoogleTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
+function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Props) {
   return (
     <APIProvider apiKey={import.meta.env.VITE_MAPS_KEY}>
       <Map
@@ -38,7 +40,13 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
         }}
       >
         {pins.map((p) => (
-          <AdvancedMarker key={p.id} position={p.position} title={p.name} onClick={() => onPin(p.id)}>
+          <AdvancedMarker
+            key={p.id}
+            position={p.position}
+            title={p.name}
+            onClick={() => onPin(p.id)}
+            onDragEnd={(e) => e.latLng && onDrag(p.id, e.latLng.toJSON())}
+          >
             <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} />
           </AdvancedMarker>
         ))}
@@ -89,9 +97,9 @@ function TransitLayer() {
 }
 
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
-// buttons ("Pin: <name>", text = glyph), labels as "Label on <name>" and approximate circles as "±400 m around <name>",
-// so no Google call is made.
-function FakeTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
+// buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", draws labels as
+// "Label on <name>" and approximate circles as "±400 m around <name>", so no Google call is made.
+function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
   useEffect(() => {
     if (camera) onCamera(camera);
@@ -108,6 +116,11 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
         {pins.map((p) => (
           <button key={p.id} className="glyph" style={{ background: p.color }} aria-label={`Pin: ${p.name}`} onClick={() => onPin(p.id)}>
             {p.glyph}
+          </button>
+        ))}
+        {pins.map((p) => (
+          <button key={`drag-${p.id}`} onClick={() => onDrag(p.id, FAKE_DRAG)}>
+            Drag {p.name}
           </button>
         ))}
         {pins

@@ -19,6 +19,7 @@ export type Stay = Authorship & {
   googlePlaceId?: string;
   position?: LatLng;
   positionSource: "google" | "member";
+  positionFetchedAt?: Date;
 };
 
 export type StayLink = { source: string | null; checkIn?: string; checkOut?: string; guests?: number; precision: Precision };

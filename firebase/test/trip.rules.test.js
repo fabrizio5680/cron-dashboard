@@ -2,7 +2,7 @@ import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { PALETTE } from '../../trip/src/interests/colour.ts';
-import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
+import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, query, where, serverTimestamp } from 'firebase/firestore';
 
 // The trip app's rules live in the named database `trip-map`, but rules-unit-testing only addresses (default).
 // So they run against the default database of a separate project ID; the rules never name the database.
@@ -272,4 +272,50 @@ test('Stay Member edit: the shared edit path applies, and the date check still h
   await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { checkIn: '2027-05-04' })));
   await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { guests: 1.5 })));
   await assertFails(updateDoc(doc(as(EVE), STAY), edit('eve@example.com', { name: 'x' })));
+});
+
+// --- Ticket 24: the background position refresh is not a Member edit: it writes no editedBy/editedAt.
+const MOVED = { lat: 52.364, lng: 4.883 };
+const seedPair = async (placeSource, staySource) => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  const own = (source) => (source === 'google' ? { googlePlaceId: 'g1', positionSource: 'google', positionFetchedAt: new Date(0) } : { positionSource: 'member' });
+  await seed(PLACE, { ...tapped('ana@example.com'), ...own(placeSource), addedAt: new Date(0) });
+  await seed(STAY, { ...stay('ana@example.com'), ...own(staySource), addedAt: new Date(0) });
+};
+
+test('refresh: a Google-sourced Place or Stay gets a new position, fetch time and place ID, with no edit fields', async () => {
+  await seedPair('google', 'google');
+  const db = as(MARCO);
+  for (const path of [PLACE, STAY]) {
+    await assertSucceeds(updateDoc(doc(db, path), { position: MOVED, positionFetchedAt: serverTimestamp() }));
+    await assertSucceeds(updateDoc(doc(db, path), { position: AT, positionFetchedAt: serverTimestamp(), googlePlaceId: 'g2' }));
+  }
+});
+
+test('refresh: removing the position and its fetch time is allowed, keeping the Google source', async () => {
+  await seedPair('google', 'google');
+  for (const path of [PLACE, STAY]) await assertSucceeds(updateDoc(doc(as(MARCO), path), { position: deleteField(), positionFetchedAt: deleteField() }));
+});
+
+test('refresh: denied for another field, a source flip, a Member-placed item, a made-up fetch time, or a non-Member', async () => {
+  await seedPair('google', 'member');
+  const db = as(MARCO);
+  await assertFails(updateDoc(doc(db, PLACE), { position: MOVED, positionFetchedAt: serverTimestamp(), name: 'Renamed' }));
+  await assertFails(updateDoc(doc(db, PLACE), { position: MOVED, positionSource: 'member', positionFetchedAt: deleteField() }));
+  await assertFails(updateDoc(doc(db, PLACE), { position: MOVED, positionFetchedAt: new Date('2099-01-01') }));
+  await assertFails(updateDoc(doc(db, STAY), { position: MOVED }));
+  await assertFails(updateDoc(doc(db, STAY), { position: MOVED, positionSource: 'google', positionFetchedAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(as(EVE), PLACE), { position: MOVED, positionFetchedAt: serverTimestamp() }));
+});
+
+test('Member corrections: a drag drops the fetch time with the source flip; Not on Google drops the place ID too', async () => {
+  await seedPair('google', 'google');
+  const db = as(MARCO);
+  await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { position: MOVED, positionSource: 'member' })));
+  await assertSucceeds(updateDoc(doc(db, PLACE), edit('marco@example.com', { position: MOVED, positionSource: 'member', positionFetchedAt: deleteField() })));
+  await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', {
+    position: MOVED, positionSource: 'member', positionFetchedAt: deleteField(), googlePlaceId: deleteField(),
+  })));
+  // Change place: back to a Google match.
+  await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', { position: AT, positionSource: 'google', positionFetchedAt: serverTimestamp(), googlePlaceId: 'g3' })));
 });

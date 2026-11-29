@@ -5,18 +5,21 @@ import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./compari
 import { defaultDeparture, resolveDeparture } from "./comparison/departure";
 import { rankStays } from "./comparison/ranking";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
-import type { LatLng, Mode } from "./google/adapter";
+import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
-import { AddPlace, InterestChips, PlaceCard, type Draft } from "./places/PlacesPanel";
+import { AddPlace, errorText, InterestChips, PlaceCard, type Draft } from "./places/PlacesPanel";
+import { freshness } from "./positions/freshness";
+import { FixPosition, type Fixing } from "./positions/FixPosition";
+import { changePlace, movePin, refreshPosition, type PositionKind } from "./positions/positions";
 import { STAY_RED, type Stay } from "./stays/stays";
 import { AddStay, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
-type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace" | "addStay";
+type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace" | "addStay" | "fix";
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
   db: Firestore;
@@ -37,14 +40,21 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [hidden, setHidden] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
+  const [fixing, setFixing] = useState<Fixing | null>(null);
+  const google = useGoogle();
+  // Items whose refresh this open of the Trip already started, so a snapshot doesn't start it again.
+  const refreshing = useRef(new Set<string>());
   const camera = useRef<Camera | null>(null);
   const onCamera = useCallback((c: Camera) => (camera.current = c), []);
   // The comparison: the chosen mode, the Stay the pins are labelled from (unset: the top-ranked), and one matrix per mode.
   // The matrices span every placed Place, so the Interest chips re-rank without a new Google call.
   const [mode, setMode] = useState<Mode>("WALK");
   const [selectedId, setSelectedId] = useState<string>();
-  const placedPlaces = trip ? (places ?? []).filter((p): p is Place & { position: LatLng } => !!p.position) : [];
-  const placedStays = trip ? stays.filter((s): s is Stay & { position: LatLng } => !!s.position) : [];
+  // A Google position over 30 days old is never shown (nor sent to Routes): its pin hides while the refresh runs.
+  const now = new Date();
+  const shown = (i: Place | Stay) => !!i.position && freshness(i, now) !== "expired";
+  const placedPlaces = trip ? (places ?? []).filter((p): p is Place & { position: LatLng } => shown(p)) : [];
+  const placedStays = trip ? stays.filter((s): s is Stay & { position: LatLng } => shown(s)) : [];
   const departure = trip ? resolveDeparture(defaultDeparture(trip.startDate), { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
   const matrices: Record<Mode, MatrixState> = {
     WALK: useMatrix("WALK", placedStays, placedPlaces),
@@ -90,6 +100,19 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     [db, id],
   );
 
+  // Google positions over 25 days old are refreshed as soon as the Trip's items load, in any Member's client.
+  useEffect(() => {
+    const now = new Date();
+    const items = [...(places ?? []).map((p) => ["places", p] as const), ...stays.map((s) => ["stays", s] as const)];
+    for (const [kind, item] of items) {
+      const state = freshness(item, now);
+      const key = `${kind}/${item.id}`;
+      if ((state !== "due" && state !== "expired") || refreshing.current.has(key)) continue;
+      refreshing.current.add(key);
+      refreshPosition(db, google, id, kind, item, state === "expired").catch((e) => setNotice(`Could not refresh ${item.name}: ${errorText(e)}`));
+    }
+  }, [db, google, id, places, stays]);
+
   if (deleting) return <main className="center">Deleting…</main>;
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
@@ -109,6 +132,21 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const scores = rankStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
   const selected = placedStays.find((s) => s.id === selectedId) ?? scores[0]?.stay;
   const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
+  // Items whose refresh failed lost their position: they are listed for a Member to place again.
+  const unplaced = [
+    ...places.filter((p) => !p.position).map((p) => ({ kind: "places" as const, id: p.id, name: p.name })),
+    ...stays.filter((s) => !s.position).map((s) => ({ kind: "stays" as const, id: s.id, name: s.name })),
+  ];
+  const fix = (kind: PositionKind, itemId: string, name: string, mode: Fixing["mode"]) => {
+    setOpenId(null);
+    setFixing({ kind, id: itemId, name, mode });
+    setPanel("fix");
+  };
+  const placed = (f: Fixing, d: Draft) => {
+    setPanel(null);
+    setFixing(null);
+    run(() => (f.mode === "move" ? movePin(db, id, f.kind, f.id, email, d.position) : changePlace(db, id, f.kind, f.id, email, d)), `${f.name} placed`);
+  };
   const openStay = placedStays.find((s) => `stays/${s.id}` === openId);
   const closeAdd = () => {
     setPanel(null);
@@ -127,7 +165,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           })),
         ]}
         onPin={setOpenId}
-        onTap={panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position }) : undefined}
+        onDrag={(pinId, at) => {
+          const [kind, itemId] = pinId.startsWith("stays/") ? (["stays", pinId.slice(6)] as const) : (["places", pinId] as const);
+          run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
+        }}
+        onTap={
+          panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position })
+          : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
+          : undefined
+        }
         card={
           openStay ? {
             at: openStay.position,
@@ -141,6 +187,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                 memberEmails={trip.memberEmails}
                 stay={openStay}
                 onDeleted={() => setOpenId(null)}
+                onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
               />
             ),
           } : open && {
@@ -157,6 +204,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                   place={open}
                   interests={interests}
                   onDeleted={() => setOpenId(null)}
+                  onFix={(mode) => fix("places", open.id, open.name, mode)}
                 />
                 <MinutesTable placeId={open.id} stays={scores.map((s) => s.stay)} matrices={matrices} selectedId={selected?.id} />
               </>
@@ -181,6 +229,16 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               hidden={hidden}
               onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
             />
+            {unplaced.length > 0 && (
+              <div aria-label="Not on the map">
+                Not on the map:{" "}
+                {unplaced.map((u) => (
+                  <button key={`${u.kind}/${u.id}`} onClick={() => fix(u.kind, u.id, u.name, "change")}>
+                    Place again: {u.name}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {!panel && placedStays.length > 0 && (
@@ -192,6 +250,19 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             selectedId={selected?.id}
             onSelect={setSelectedId}
             matrix={matrices[mode]}
+          />
+        )}
+        {panel === "fix" && fixing && (
+          <FixPosition
+            key={fixing.mode}
+            fixing={fixing}
+            near={camera.current?.center}
+            onMode={(mode) => setFixing({ ...fixing, mode })}
+            onDraft={(d) => placed(fixing, d)}
+            onCancel={() => {
+              setPanel(null);
+              setFixing(null);
+            }}
           />
         )}
         {notice && <p role="status">{notice}</p>}

@@ -45,10 +45,13 @@ body {
   align-items: flex-start;
   gap: 0.5rem;
 }
+/* Content sits right of the side panel (up to 22rem wide), so the panel never covers the fake pins. */
 .fake-map {
   height: 100%;
   display: grid;
   place-content: center;
+  padding-left: 23rem;
+  box-sizing: border-box;
   background: #e8eaed;
 }
 .glyph {

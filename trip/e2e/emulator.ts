@@ -35,10 +35,11 @@ export async function seedTrip(id: string, name: string, memberEmails: string[])
   expect(res.ok).toBe(true);
 }
 
-// Plain JS values to and from Firestore REST values (strings, numbers, booleans, arrays, maps).
+// Plain JS values to and from Firestore REST values (strings, numbers, booleans, Dates, arrays, maps).
 type Value = Record<string, any>;
 const toValue = (v: unknown): Value =>
   typeof v === "string" ? { stringValue: v }
+  : v instanceof Date ? { timestampValue: v.toISOString() }
   : typeof v === "boolean" ? { booleanValue: v }
   : typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
   : Array.isArray(v) ? { arrayValue: { values: v.map(toValue) } }
