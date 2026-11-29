@@ -10,8 +10,15 @@ export type FakeFixtures = {
 
 const key = (p: LatLng) => `${p.lat},${p.lng}`;
 
-export function createFakeGoogle(fixtures: FakeFixtures): GoogleAdapter {
+// calls: matrix calls made per mode; failing: modes whose next matrix calls reject (e2e drives both through window.fakeGoogle).
+export type FakeGoogle = GoogleAdapter & { calls: Record<Mode, number>; failing: Set<Mode> };
+
+export function createFakeGoogle(fixtures: FakeFixtures): FakeGoogle {
+  const calls = { WALK: 0, BICYCLE: 0, TRANSIT: 0 };
+  const failing = new Set<Mode>();
   return {
+    calls,
+    failing,
     async searchPlaces(query) {
       const q = query.toLowerCase();
       return fixtures.places.filter((p) => p.label.toLowerCase().includes(q)).map(({ id, label }) => ({ id, label }));
@@ -21,6 +28,8 @@ export function createFakeGoogle(fixtures: FakeFixtures): GoogleAdapter {
       return hit ? { id: hit.id, location: hit.location } : null;
     },
     async computeMatrix(mode, origins, destinations) {
+      calls[mode]++;
+      if (failing.has(mode)) throw new Error(`Fake ${mode} matrix failed`);
       return origins.map((o) => destinations.map((d) => fixtures.minutes[mode][`${key(o)}>${key(d)}`] ?? null));
     },
   };

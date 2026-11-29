@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { defaultDeparture, resolveDeparture } from "./departure";
+import { defaultDeparture, departureText, resolveDeparture } from "./departure";
 
 const AMS = "Europe/Amsterdam";
 const at = (iso: string) => new Date(iso);
@@ -27,4 +27,9 @@ test.each([
 test("the time is wall-clock time in the Trip's own time zone", () => {
   const d = resolveDeparture({ weekday: 6, time: "20:00" }, { startDate: "2027-05-01", timeZone: "America/New_York", now: at("2026-11-29T12:00:00Z") });
   expect(d.toISOString()).toBe("2027-05-02T00:00:00.000Z");
+});
+
+test("a departure reads as its short weekday and time", () => {
+  expect(departureText({ weekday: 6, time: "20:00" })).toBe("Sat 20:00");
+  expect(departureText({ weekday: 0, time: "07:45" })).toBe("Sun 07:45");
 });

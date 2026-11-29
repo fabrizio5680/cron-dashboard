@@ -86,7 +86,7 @@ test("the Place card lists minutes from every Stay in all three modes, the selec
   await open(page);
   await page.getByRole("button", { name: "Pin: Siberië" }).click();
   const table = page.getByRole("table");
-  await expect(table.getByRole("columnheader")).toHaveText(["Stay", "🚶 Walk", "🚲 Cycle", "🚆 Transit"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Stay", "🚶 Walk", "🚲 Cycle", "🚆 Transit · Sat 20:00"]);
   const cells = (name: string) => table.getByRole("row", { name: new RegExp(`^${name}`) }).getByRole("cell");
   await expect(cells("The Savoy")).toHaveText(["9′", "6′", "20′"]);
   await expect(cells("Canal flat")).toHaveText(["25′", "9′", "—"]);

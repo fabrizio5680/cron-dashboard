@@ -1,0 +1,110 @@
+import { expect, test, type Page } from "@playwright/test";
+import type { Mode } from "../src/google/adapter";
+import { COMPARE } from "../src/google/e2e-fixtures";
+import { readDoc, seedDoc, signIn, wipe } from "./emulator";
+
+// Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
+// The fake Google (window.fakeGoogle, see src/main.tsx) counts matrix calls per mode and fails a mode on demand.
+test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
+
+const ANA = "ana@example.com";
+const added = { addedBy: ANA, note: "", positionSource: "member" };
+
+test.beforeEach(async () => {
+  await wipe();
+  // 2027-05-01 is a Saturday, so the default departure is Sat 20:00.
+  await seedDoc("trips/ams", {
+    name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-04", timeZone: "Europe/Amsterdam",
+    memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
+  });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
+  await seedDoc("trips/ams/places/rookies", { ...added, name: "Rookies", interestId: "coffee", position: COMPARE.places.rookies });
+  await seedDoc("trips/ams/stays/east", { ...added, name: "Aunt's place", precision: "exact", position: COMPARE.stays.east });
+});
+
+type Fake = { calls: Record<Mode, number>; failing: Set<Mode> };
+const calls = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { fakeGoogle: Fake }).fakeGoogle.calls }));
+const failTransit = (page: Page, on: boolean) =>
+  page.evaluate((on) => {
+    const { failing } = (window as unknown as { fakeGoogle: Fake }).fakeGoogle;
+    if (on) failing.add("TRANSIT");
+    else failing.delete("TRANSIT");
+  }, on);
+
+const panel = (page: Page) => page.getByRole("region", { name: "Compare Stays" });
+const chip = (page: Page) => panel(page).getByRole("button", { name: /🚆 Transit/ });
+const picker = (page: Page) => page.getByRole("dialog", { name: "Transit departure" });
+const label = (page: Page) => page.getByRole("img", { name: "Label on Rookies" });
+
+async function openTransit(page: Page) {
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await chip(page).click();
+  await expect(chip(page)).toHaveText("🚆 Transit · Sat 20:00 ▾");
+  await expect(label(page)).toHaveText("10′");
+}
+
+async function pick(page: Page, weekday: string, time: string) {
+  await chip(page).click();
+  await picker(page).getByRole("button", { name: weekday, exact: true }).click();
+  await picker(page).getByLabel("Time").selectOption(time);
+}
+
+test("a new departure reruns only the transit matrix, once, when the picker closes", async ({ page }) => {
+  await openTransit(page);
+  const before = await calls(page);
+  expect(before.TRANSIT).toBe(1);
+
+  await pick(page, "Mon", "08:15");
+  await picker(page).getByLabel("Time").selectOption("08:30");
+  expect(await calls(page)).toEqual(before); // nothing runs while the picker is open
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await expect(chip(page)).toHaveText("🚆 Transit · Mon 08:30 ▾");
+  await expect(label(page)).toHaveText("10′");
+  expect(await calls(page)).toEqual({ ...before, TRANSIT: 2 });
+
+  // The Place card's transit column names the same departure.
+  await page.getByRole("button", { name: "Pin: Rookies" }).click();
+  await expect(page.getByRole("table").getByRole("columnheader", { name: /Transit/ })).toHaveText("🚆 Transit · Mon 08:30");
+  await page.getByRole("button", { name: "Close" }).click();
+
+  // Kept on this device across a reload, and never written to the Trip.
+  await page.reload();
+  await chip(page).click();
+  await expect(chip(page)).toHaveText("🚆 Transit · Mon 08:30 ▾");
+  expect(Object.keys((await readDoc("trips/ams"))!)).not.toContain("departure");
+
+  // A fresh session: the saved Mon 08:30 runs once, Reset to default runs Sat 20:00 once, and going back to
+  // either departure answers from the session memo.
+  await chip(page).click();
+  await picker(page).getByRole("button", { name: "Reset to default" }).click();
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await expect(chip(page)).toHaveText("🚆 Transit · Sat 20:00 ▾");
+  await expect.poll(async () => (await calls(page)).TRANSIT).toBe(2);
+  await pick(page, "Mon", "08:30");
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await pick(page, "Sat", "20:00");
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await expect(label(page)).toHaveText("10′");
+  expect((await calls(page)).TRANSIT).toBe(2);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("departure")))).toHaveLength(1);
+  await chip(page).click();
+  await picker(page).getByRole("button", { name: "Reset to default" }).click();
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("departure")))).toHaveLength(0);
+});
+
+test("a failed transit matrix keeps the old minutes with a retry note", async ({ page }) => {
+  await openTransit(page);
+  await failTransit(page, true);
+  await pick(page, "Tue", "09:00");
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await expect(panel(page).getByRole("alert")).toContainText("Transit times failed, retry");
+  await expect(label(page)).toHaveText("10′");
+
+  await failTransit(page, false);
+  const before = await calls(page);
+  await panel(page).getByRole("button", { name: "retry" }).click();
+  await expect(panel(page).getByRole("alert")).toHaveCount(0);
+  expect((await calls(page)).TRANSIT).toBe(before.TRANSIT + 1);
+});

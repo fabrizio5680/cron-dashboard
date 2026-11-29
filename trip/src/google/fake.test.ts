@@ -29,3 +29,11 @@ test("the matrix reads minutes per origin and destination from the table, null w
   expect(await google.computeMatrix("WALK", [STAY], [DAM, STAY])).toEqual([[18, null]]);
   expect(await google.computeMatrix("BICYCLE", [STAY], [DAM])).toEqual([[null]]);
 });
+
+test("the fake counts matrix calls per mode and fails a mode on demand", async () => {
+  const fake = createFakeGoogle({ places: [], minutes: { WALK: {}, BICYCLE: {}, TRANSIT: {} } });
+  await fake.computeMatrix("TRANSIT", [STAY], [DAM]);
+  fake.failing.add("TRANSIT");
+  await expect(fake.computeMatrix("TRANSIT", [STAY], [DAM])).rejects.toThrow("Fake TRANSIT matrix failed");
+  expect(fake.calls).toEqual({ WALK: 0, BICYCLE: 0, TRANSIT: 2 });
+});

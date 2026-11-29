@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild } from "./children";
 import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./comparison/ComparisonPanel";
-import { defaultDeparture, resolveDeparture } from "./comparison/departure";
+import { defaultDeparture, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { rankStays } from "./comparison/ranking";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
@@ -55,7 +55,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const shown = (i: Place | Stay) => !!i.position && freshness(i, now) !== "expired";
   const placedPlaces = trip ? (places ?? []).filter((p): p is Place & { position: LatLng } => shown(p)) : [];
   const placedStays = trip ? stays.filter((s): s is Stay & { position: LatLng } => shown(s)) : [];
-  const departure = trip ? resolveDeparture(defaultDeparture(trip.startDate), { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
+  // The transit departure a Member picked on this device (null: the Trip's default). Never written to Firestore.
+  const [chosen, setChosen] = useState<Departure | null>(() => savedDeparture(id));
+  const choose = (d: Departure | null) => {
+    setChosen(d);
+    saveDeparture(id, d);
+  };
+  const fallback = defaultDeparture(trip?.startDate);
+  const picked = chosen ?? fallback;
+  const departure = trip ? resolveDeparture(picked, { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
   const matrices: Record<Mode, MatrixState> = {
     WALK: useMatrix("WALK", placedStays, placedPlaces),
     BICYCLE: useMatrix("BICYCLE", placedStays, placedPlaces),
@@ -206,7 +214,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                   onDeleted={() => setOpenId(null)}
                   onFix={(mode) => fix("places", open.id, open.name, mode)}
                 />
-                <MinutesTable placeId={open.id} stays={scores.map((s) => s.stay)} matrices={matrices} selectedId={selected?.id} />
+                <MinutesTable placeId={open.id} stays={scores.map((s) => s.stay)} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
               </>
             ),
           }
@@ -250,6 +258,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             selectedId={selected?.id}
             onSelect={setSelectedId}
             matrix={matrices[mode]}
+            departure={chosen}
+            fallback={fallback}
+            onDeparture={choose}
           />
         )}
         {panel === "fix" && fixing && (
