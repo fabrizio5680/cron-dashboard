@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, collection, getDoc, getDocs, setDoc, query, where } from 'firebase/firestore';
+import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
 
 // The trip app's rules live in the named database `trip-map`, but rules-unit-testing only addresses (default).
 // So they run against the default database of a separate project ID; the rules never name the database.
@@ -51,5 +51,68 @@ test('a verified non-Member is denied the Trip', async () => {
 test('everything else is denied by default, including client writes', async () => {
   const db = env.authenticatedContext('ana', ANA).firestore();
   await assertFails(setDoc(doc(db, TRIP), { name: 'x' }));
-  await assertFails(getDoc(doc(db, 'config/tripCreators')));
+  await assertFails(getDoc(doc(db, 'config/tripCreators'))); // no allowlist doc
+});
+
+// --- Ticket 16: allowlist, create, settings edit, delete, and children reachable for the delete.
+const MARCO = { email: 'marco@example.com', email_verified: true };
+const EVE = { email: 'eve@example.com', email_verified: true };
+const as = (who) => env.authenticatedContext(who.email, who).firestore();
+const seed = (path, data) => env.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), path), data));
+const newTrip = (email) => ({
+  name: 'Lisbon', startDate: '2027-05-01', endDate: '2027-05-05', timeZone: 'Europe/Lisbon',
+  memberEmails: [email], createdBy: email, createdAt: serverTimestamp(),
+});
+
+test('the allowlist is readable only by those on it, and never writable by a client', async () => {
+  await seed('config/tripCreators', { emails: ['ana@example.com'] });
+  await assertSucceeds(getDoc(doc(as(ANA), 'config/tripCreators')));
+  await assertFails(getDoc(doc(as(MARCO), 'config/tripCreators')));
+  await assertFails(setDoc(doc(as(ANA), 'config/tripCreators'), { emails: ['ana@example.com', 'marco@example.com'] }));
+});
+
+test('Trip create: only the allowlisted, with exactly the known fields and the creator as the only Member', async () => {
+  await seed('config/tripCreators', { emails: ['ana@example.com'] });
+  const db = as(ANA);
+  await assertSucceeds(setDoc(doc(db, 'trips/t1'), newTrip('ana@example.com')));
+  await assertFails(setDoc(doc(as(MARCO), 'trips/t2'), newTrip('marco@example.com')));
+  await assertFails(setDoc(doc(db, 'trips/t3'), { ...newTrip('ana@example.com'), memberEmails: ['ana@example.com', 'marco@example.com'] }));
+  await assertFails(setDoc(doc(db, 'trips/t4'), { ...newTrip('ana@example.com'), createdBy: 'marco@example.com' }));
+  await assertFails(setDoc(doc(db, 'trips/t5'), { ...newTrip('ana@example.com'), createdAt: new Date(0) }));
+  await assertFails(setDoc(doc(db, 'trips/t6'), { ...newTrip('ana@example.com'), extra: 1 }));
+  const { timeZone, ...noZone } = newTrip('ana@example.com');
+  await assertFails(setDoc(doc(db, 'trips/t7'), noZone));
+});
+
+test('Trip create: denied when there is no allowlist at all', async () => {
+  await assertFails(setDoc(doc(as(ANA), 'trips/t1'), newTrip('ana@example.com')));
+});
+
+test('a Member edits settings and saves the view; createdBy, createdAt and memberEmails stay fixed', async () => {
+  await seed(TRIP, { ...newTrip('ana@example.com'), createdAt: new Date(0), memberEmails: ['ana@example.com', 'marco@example.com'] });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, TRIP), { name: 'Amsterdam!', startDate: '2027-06-01', endDate: '2027-06-04', timeZone: 'Europe/Amsterdam' }));
+  await assertSucceeds(updateDoc(doc(db, TRIP), { mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14 }));
+  await assertFails(updateDoc(doc(db, TRIP), { createdBy: 'marco@example.com' }));
+  await assertFails(updateDoc(doc(db, TRIP), { createdAt: serverTimestamp() }));
+  await assertFails(updateDoc(doc(db, TRIP), { memberEmails: ['ana@example.com', 'marco@example.com', 'eve@example.com'] }));
+  await assertFails(updateDoc(doc(db, TRIP), { extra: true }));
+  await assertFails(updateDoc(doc(as(EVE), TRIP), { name: 'x' }));
+});
+
+test('Trip delete is creator-only; Members reach the children, so the creator can delete them first', async () => {
+  await seed(TRIP, { ...newTrip('ana@example.com'), memberEmails: ['ana@example.com', 'marco@example.com'] });
+  for (const c of ['places', 'stays', 'interests']) {
+    await seed(`${TRIP}/${c}/x`, { name: 'x' });
+    await assertFails(getDocs(collection(as(EVE), `${TRIP}/${c}`)));
+    await assertFails(deleteDoc(doc(as(EVE), `${TRIP}/${c}/x`)));
+    await assertSucceeds(getDocs(collection(as(MARCO), `${TRIP}/${c}`)));
+    await assertSucceeds(deleteDoc(doc(as(ANA), `${TRIP}/${c}/x`)));
+  }
+  await assertFails(deleteDoc(doc(as(MARCO), TRIP)));
+  await assertSucceeds(deleteDoc(doc(as(ANA), TRIP)));
+});
+
+test('a missing Trip is denied just like a Trip you are not on', async () => {
+  await assertFails(getDoc(doc(as(ANA), 'trips/missing')));
 });
