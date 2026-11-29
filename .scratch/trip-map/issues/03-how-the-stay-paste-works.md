@@ -23,6 +23,6 @@ Decided with the owner on 2026-11-29.
    - **total price in €** (typed, optional; the per-night price is worked out from the dates, never stored)
    - position, exact/approximate flag
    - note (optional)
-5. **Transit time**: the departure is the Stay's first evening at **20:00 Amsterdam time**, or the Trip's start date at 20:00 if the Stay has no dates. Walking and cycling ignore dates. During the build, make one live check that Routes returns TRANSIT for a date weeks ahead; if not, fall back to the next matching weekday at 20:00.
+5. **Transit time** (superseded by How a Member picks the transit departure time, issues/12-transit-departure-time.md: the default is now the Trip start date's weekday at 20:00 for every Stay, and a Member can pick a weekday and time): the departure is the Stay's first evening at **20:00 Amsterdam time**, or the Trip's start date at 20:00 if the Stay has no dates. Walking and cycling ignore dates. During the build, make one live check that Routes returns TRANSIT for a date weeks ahead; if not, fall back to the next matching weekday at 20:00.
 
 Rejected: accepting only full Booking.com and Airbnb links; deciding precision by how the pin was placed; always using "now" for transit.
