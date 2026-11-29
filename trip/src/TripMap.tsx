@@ -5,7 +5,8 @@ import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
-export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean };
+// label: text shown above the pin (a Place's minutes from the selected Stay).
+export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string };
 type Props = {
   initial: MapView;
   onCamera: (camera: Camera) => void;
@@ -49,6 +50,14 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: 
             <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} />
           </AdvancedMarker>
         ))}
+        {/* A Pin replaces its marker's whole content, so a label is its own marker, lifted above the pin by CSS. */}
+        {pins
+          .filter((p) => p.label)
+          .map((p) => (
+            <AdvancedMarker key={`label-${p.id}`} position={p.position} zIndex={1}>
+              <span className="pin-label">{p.label}</span>
+            </AdvancedMarker>
+          ))}
         {pins
           .filter((p) => p.approximate)
           .map((p) => (
@@ -88,8 +97,8 @@ function TransitLayer() {
 }
 
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
-// buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", and draws approximate circles
-// as "±400 m around <name>", so no Google call is made.
+// buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", draws labels as
+// "Label on <name>" and approximate circles as "±400 m around <name>", so no Google call is made.
 function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
   useEffect(() => {
@@ -114,6 +123,13 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Pr
             Drag {p.name}
           </button>
         ))}
+        {pins
+          .filter((p) => p.label)
+          .map((p) => (
+            <span key={`label-${p.id}`} className="pin-label" role="img" aria-label={`Label on ${p.name}`}>
+              {p.label}
+            </span>
+          ))}
         {pins
           .filter((p) => p.approximate)
           .map((p) => (

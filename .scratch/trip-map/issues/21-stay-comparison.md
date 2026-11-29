@@ -1,15 +1,30 @@
 # 21: Stay comparison
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: 20
 Spec: `.scratch/trip-map/spec.md`
 
 **What to build:** the side panel compares Stays. 🚶 Walk, 🚲 Cycle and 🚆 Transit chips pick the mode. Stays are ranked by how many visible Places are within 15′, with ties broken by median minutes. Each row shows source, price, an "approx. location" flag, the median and a ≤10′/≤20′/≤30′ bar. Selecting a Stay labels every Place pin with its minutes, above the pin. The Place card gains a table of minutes from every Stay in all three modes, with the selected Stay highlighted. The walk and cycle beta warning sits in the panel footer. On a phone the panel is a bottom sheet. Transit uses the default departure (the weekday of the Trip's start date at 20:00, or Friday 20:00 with no start date); the picker comes in ticket 22.
 
-- [ ] One `computeRouteMatrix` per mode (Stays × Places) through the Google adapter; results are held in memory only, never in Firestore or storage
-- [ ] The adapter splits a matrix that exceeds the per-request element limit (100 for transit, 625 otherwise)
-- [ ] A pure ranking module and its Vitest: count ≤15′, median tie-break, buckets, Interest filter applied
-- [ ] A pure transit-departure module and its Vitest: the default from `startDate`'s weekday at 20:00, or Friday 20:00; the next matching date on or after the later of today and `startDate`, in the Trip's time zone
-- [ ] The default selected Stay is the top-ranked one; selection drives the pin labels
-- [ ] The bottom-sheet layout below a phone breakpoint (verified on a real device in ticket 26)
-- [ ] e2e with a fake matrix: the ranking order, pin labels for the selected Stay, the Place card table, and the beta footer present
+- [x] One `computeRouteMatrix` per mode (Stays × Places) through the Google adapter; results are held in memory only, never in Firestore or storage
+- [x] The adapter splits a matrix that exceeds the per-request element limit (100 for transit, 625 otherwise)
+- [x] A pure ranking module and its Vitest: count ≤15′, median tie-break, buckets, Interest filter applied
+- [x] A pure transit-departure module and its Vitest: the default from `startDate`'s weekday at 20:00, or Friday 20:00; the next matching date on or after the later of today and `startDate`, in the Trip's time zone
+- [x] The default selected Stay is the top-ranked one; selection drives the pin labels
+- [x] The bottom-sheet layout below a phone breakpoint (verified on a real device in ticket 26)
+- [x] e2e with a fake matrix: the ranking order, pin labels for the selected Stay, the Place card table, and the beta footer present
+
+## Comments
+
+Built on branch `trip/21-comparison`. Everything lives in `trip/src/comparison/`.
+
+- **Live matrix** (`computeMatrix` in `trip/src/google/live.ts`): `POST routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix`, field mask `originIndex,destinationIndex,duration,condition`, lat/lng waypoints, and `departureTime` (RFC 3339) only for TRANSIT. Minutes are `round(seconds / 60)`. Anything but `ROUTE_EXISTS` is `null`. Split: up to `limit` origins per block (100 TRANSIT, 625 otherwise), then `floor(limit / rows)` destinations per block, all blocks in parallel. One refused block rejects the whole matrix with Google's message. An empty side makes no request. Vitest stubs `fetch`. It has not been run against real Google yet (ticket 26).
+- **`useMatrix(mode, stays, places, departure?)`** (`useMatrix.ts`) runs one matrix per mode and returns `{ minutes, pending, error }`, with `minutes[stayId][placeId]`. It reruns only when the mode, the departure ISO or a position changes. TripView calls it once per mode, so a new transit departure reruns only TRANSIT. Results are memoised per TripView mount by `mode + departure + positions` (a `useRef` Map). That memo already gives ticket 22 "back to an earlier weekday and time makes no call". A failed run is dropped from the memo, so the next try asks again: ticket 22's retry only needs to bump something in the key or re-mount. The old `minutes` are kept while `pending` and after an `error`, which is what ticket 22's greyed and retry states need. The list sets `aria-busy` while pending, and an error shows "Travel times failed: …". The matrices cover every placed Place (not only the visible ones), so the Interest chips re-rank without a call. Ticket 22's call counting is not in the fake yet.
+- **Ranking** (`ranking.ts`): `rankStays(stays, visiblePlaceIds, minutes)` returns `StayScore { stay, near, median, buckets: [≤10, 10–20, 20–30] }`. It sorts by `near` (≤15′) descending, then by median ascending (null last), and keeps the given order on a full tie. The median of an even count is the mean of the middle two, and it can be x.5: the row rounds it. No-route pairs are left out of the median and the buckets. Ticket 23 should wrap it: the booked group sorted by `checkIn`, plus `rankStays` on the not-booked group.
+- **Departure** (`departure.ts`): `Departure = { weekday (0 = Sun), time: 'HH:MM' }`. `defaultDeparture(startDate)` and `resolveDeparture(departure, { startDate, timeZone, now })` return a `Date` and use Intl only (no library). Today is taken in the Trip's time zone. A matching today is used even after the time has passed. Ticket 22's picker state can be a `Departure` passed in place of `defaultDeparture(...)` in TripView.
+- **Selection:** TripView's `selectedId` starts unset, which means "the top-ranked Stay in the current mode". So the default follows a mode change until a Member taps a row. Ticket 23 should replace that fallback (`?? scores[0]?.stay`) with the default-selection module.
+- **UI** (`ComparisonPanel.tsx`): the panel shows below the Add/Interest bar when no sheet is open and at least one Stay is placed. Each row is a button with `aria-pressed`. The text reads "source · price · approx. location", then "n of m within 15′ · median x′", then a bar (`role="img"`, named "a within 10′, b within 20′, c within 30′"). The price is per night when there are dates and a total, else the total. The Place card's `MinutesTable` is rendered by TripView next to `PlaceCard`, so `PlacesPanel.tsx` is unchanged. Its rows follow the current ranking and the selected one has `aria-current`. `—` means no route and an empty cell means not computed. The transit header is plain "🚆 Transit", and ticket 22 adds the time.
+- **Map:** `MapPin.label` puts the minutes above a Place pin. On Google it is a second `AdvancedMarker` (a `Pin` replaces its marker's whole content) lifted by `.pin-label { translateY(-44px) }`. The offset is a guess until ticket 26 checks it on a real map. On the fake map it is `role="img"`, named `Label on <name>`.
+- **Bottom sheet:** `@media (max-width: 640px)` pins `.trip-panel` to the bottom at up to 45vh, scrolling.
+- **Merged with ticket 24:** the matrices use the same `shown` filter as the pins, so expired Google positions are never sent to Routes. The fake map pads its content 23rem from the left, so the side panel never covers fake pins: without it, ticket 24's Drag buttons pushed pins under the panel.
+- **e2e** (`trip/e2e/comparison.spec.ts`): `COMPARE` in `trip/src/google/e2e-fixtures.ts` holds the seeded positions of the Stays and Places and the minutes per mode. The fake's matrix table is built from it.
