@@ -6,14 +6,15 @@ import { defaultDeparture, departureText, resolveDeparture, saveDeparture, saved
 import { groupStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
+import { errorText } from "./errorText";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
-import { AddPlace, errorText, InterestChips, PlaceCard, type Draft } from "./places/PlacesPanel";
+import { AddPlace, InterestChips, PlaceCard } from "./places/PlacesPanel";
 import { freshness } from "./positions/freshness";
 import { FixPosition, type Fixing } from "./positions/FixPosition";
-import { changePlace, movePin, refreshPosition, type PositionKind } from "./positions/positions";
+import { changePlace, movePin, refreshPosition, pinId, pinRef, type Draft, type PinRef, type PositionKind } from "./positions/positions";
 import { STAY_GREY, STAY_RED, type Stay } from "./stays/stays";
 import { AddStay, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
@@ -37,9 +38,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Interest ids whose Places the chips hide; the pin whose card is open (a Place id, or stays/<id>); where a new Place or Stay goes.
+  // Interest ids whose Places the chips hide; the pin whose card is open; where a new Place or Stay goes.
   const [hidden, setHidden] = useState<string[]>([]);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openPin, setOpenPin] = useState<PinRef | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [fixing, setFixing] = useState<Fixing | null>(null);
   const google = useGoogle();
@@ -115,7 +116,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     const items = [...(places ?? []).map((p) => ["places", p] as const), ...stays.map((s) => ["stays", s] as const)];
     for (const [kind, item] of items) {
       const state = freshness(item, now);
-      const key = `${kind}/${item.id}`;
+      const key = pinId({ kind, id: item.id });
       if ((state !== "due" && state !== "expired") || refreshing.current.has(key)) continue;
       refreshing.current.add(key);
       refreshPosition(db, google, id, kind, item, state === "expired").catch((e) => setNotice(`Could not refresh ${item.name}: ${errorText(e)}`));
@@ -137,7 +138,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
 
   // No Interest Places stay visible whatever the chips say, so they can be spotted and fixed.
   const pinned = placedPlaces.filter((p) => !hidden.includes(p.interestId));
-  const open = pinned.find((p) => p.id === openId);
+  const open = openPin?.kind === "places" ? pinned.find((p) => p.id === openPin.id) : undefined;
   const groups = groupStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
   const anyBooked = groups.booked.length > 0;
   const panelOrder = [...groups.booked, ...groups.notBooked].map((s) => s.stay);
@@ -149,7 +150,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     ...stays.filter((s) => !s.position).map((s) => ({ kind: "stays" as const, id: s.id, name: s.name })),
   ];
   const fix = (kind: PositionKind, itemId: string, name: string, mode: Fixing["mode"]) => {
-    setOpenId(null);
+    setOpenPin(null);
     setFixing({ kind, id: itemId, name, mode });
     setPanel("fix");
   };
@@ -158,7 +159,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     setFixing(null);
     run(() => (f.mode === "move" ? movePin(db, id, f.kind, f.id, email, d.position) : changePlace(db, id, f.kind, f.id, email, d)), `${f.name} placed`);
   };
-  const openStay = placedStays.find((s) => `stays/${s.id}` === openId);
+  const openStay = openPin?.kind === "stays" ? placedStays.find((s) => s.id === openPin.id) : undefined;
   const closeAdd = () => {
     setPanel(null);
     setDraft(null);
@@ -170,16 +171,16 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
         onCamera={onCamera}
         pins={[
-          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
+          ...pinned.map((p) => ({ id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
           // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
           ...placedStays.map((s) => ({
-            id: `stays/${s.id}`, name: s.name, position: s.position, approximate: s.precision === "approximate",
+            id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
             ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75 } : { color: STAY_RED, glyph: "🛏" }),
           })),
         ]}
-        onPin={setOpenId}
-        onDrag={(pinId, at) => {
-          const [kind, itemId] = pinId.startsWith("stays/") ? (["stays", pinId.slice(6)] as const) : (["places", pinId] as const);
+        onPin={(pin) => setOpenPin(pinRef(pin))}
+        onDrag={(pin, at) => {
+          const { kind, id: itemId } = pinRef(pin);
           run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
         }}
         onTap={
@@ -190,7 +191,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         card={
           openStay ? {
             at: openStay.position,
-            onClose: () => setOpenId(null),
+            onClose: () => setOpenPin(null),
             content: (
               <StayCard
                 key={openStay.id}
@@ -199,13 +200,13 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                 email={email}
                 memberEmails={trip.memberEmails}
                 stay={openStay}
-                onDeleted={() => setOpenId(null)}
+                onDeleted={() => setOpenPin(null)}
                 onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
               />
             ),
           } : open && {
             at: open.position,
-            onClose: () => setOpenId(null),
+            onClose: () => setOpenPin(null),
             content: (
               <>
                 <PlaceCard
@@ -216,7 +217,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                   memberEmails={trip.memberEmails}
                   place={open}
                   interests={interests}
-                  onDeleted={() => setOpenId(null)}
+                  onDeleted={() => setOpenPin(null)}
                   onFix={(mode) => fix("places", open.id, open.name, mode)}
                 />
                 <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
@@ -246,7 +247,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               <div aria-label="Not on the map">
                 Not on the map:{" "}
                 {unplaced.map((u) => (
-                  <button key={`${u.kind}/${u.id}`} onClick={() => fix(u.kind, u.id, u.name, "change")}>
+                  <button key={pinId(u)} onClick={() => fix(u.kind, u.id, u.name, "change")}>
                     Place again: {u.name}
                   </button>
                 ))}
@@ -294,7 +295,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             onCancel={closeAdd}
             onAdded={(placeId) => {
               closeAdd();
-              setOpenId(placeId);
+              setOpenPin({ kind: "places", id: placeId });
             }}
           />
         )}
@@ -309,7 +310,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             onCancel={closeAdd}
             onAdded={(stayId) => {
               closeAdd();
-              setOpenId(`stays/${stayId}`);
+              setOpenPin({ kind: "stays", id: stayId });
             }}
           />
         )}

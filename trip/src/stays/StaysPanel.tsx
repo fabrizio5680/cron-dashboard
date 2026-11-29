@@ -2,8 +2,10 @@ import { useState } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter } from "../editFooter";
+import { errorText } from "../errorText";
 import type { LatLng } from "../google/adapter";
-import { errorText, FixButtons, PickPosition, positionFields, type Draft, type FixMode } from "../places/PlacesPanel";
+import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition";
+import { positionFields, type Draft } from "../positions/positions";
 import { euros, nights, parseStayLink, perNightCents, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.

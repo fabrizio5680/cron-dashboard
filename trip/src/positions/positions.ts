@@ -1,12 +1,27 @@
 import { deleteField, doc, serverTimestamp, updateDoc, type Firestore } from "firebase/firestore";
 import { editChild } from "../children";
 import type { GoogleAdapter, LatLng } from "../google/adapter";
-import { positionFields, type Draft } from "../places/PlacesPanel";
 import type { Positioned } from "./freshness";
 
 // Places and Stays store the same position fields, so every write here works on both.
 export type PositionKind = "places" | "stays";
+// The item a map pin stands for. pinId and pinRef are the only encode and decode of a pin's string id ("<kind>/<id>").
+export type PinRef = { kind: PositionKind; id: string };
+export const pinId = ({ kind, id }: PinRef) => `${kind}/${id}`;
+export const pinRef = (pin: string): PinRef => {
+  const at = pin.indexOf("/");
+  return { kind: pin.slice(0, at) as PositionKind, id: pin.slice(at + 1) };
+};
 type Item = Positioned & { id: string; googlePlaceId?: string };
+
+// Where a new Place goes: a picked search hit (Google's ID and position) or a map tap (the Member's own position).
+export type Draft = { position: LatLng; googlePlaceId?: string };
+
+// The Google fields for a searched position, or the Member's own for a tap. Places and Stays store the same ones.
+export const positionFields = (d: Draft) =>
+  d.googlePlaceId
+    ? { googlePlaceId: d.googlePlaceId, position: d.position, positionSource: "google", positionFetchedAt: serverTimestamp() }
+    : { position: d.position, positionSource: "member" };
 
 // The background refresh: a plain updateDoc, not editChild, because it is not a Member edit (positionRefresh() in trip.rules).
 // Google answering "no such place" removes the position and its fetch time, keeping the place ID and the Google source,
