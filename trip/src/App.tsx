@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type Auth, type User } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
 import { copyInterests } from "./children";
@@ -62,6 +62,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
   const [copyFrom, setCopyFrom] = useState("");
+  const createdId = useRef<string | null>(null);
   useEffect(
     () =>
       onSnapshot(
@@ -86,8 +87,15 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
           initial={{ name: "", startDate: "", endDate: "", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }}
           submitLabel="Create Trip"
           onSubmit={async (s) => {
-            const id = await createTrip(db, email, s);
-            if (copyFrom) await copyInterests(db, copyFrom, id, email);
+            // A resubmit after a failed copy retries only the copy (one batch, so all or nothing) against the Trip already made.
+            const id = (createdId.current ??= await createTrip(db, email, s));
+            if (copyFrom) {
+              try {
+                await copyInterests(db, copyFrom, id, email);
+              } catch (e) {
+                throw new Error(`the Trip was created, but copying Interests failed (${(e as Error).message}). Submit again to retry the copy.`);
+              }
+            }
             location.assign(tripPath(id));
           }}
           onCancel={() => setCreating(false)}
