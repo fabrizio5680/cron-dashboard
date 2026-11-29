@@ -13,6 +13,23 @@ service cloud.firestore {
       return verified() && me() in get(/databases/$(database)/documents/trips/$(tripId)).data.memberEmails;
     }
 
+    // Child create, for every kind: `fields` are the kind's own (required ones are checked by its valid*()).
+    // addedBy/addedAt are fixed to the caller and server time; the edit fields come only with a Member edit.
+    function childCreate(fields) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(fields.concat(['addedBy', 'addedAt']))
+        && d.addedBy == me()
+        && d.addedAt == request.time;
+    }
+    // Child Member edit, for every kind: stamps editedBy/editedAt with the caller and server time.
+    function memberEdit(fields) {
+      let d = request.resource.data;
+      return d.keys().hasOnly(fields.concat(['addedBy', 'addedAt', 'editedBy', 'editedAt']))
+        && d.editedBy == me()
+        && d.editedAt == request.time
+        && !d.diff(resource.data).affectedKeys().hasAny(['addedBy', 'addedAt']);
+    }
+
     // Who may create Trips. Edited in the console only.
     match /config/tripCreators {
       allow get: if verified() && me() in resource.data.emails;
@@ -37,9 +54,19 @@ service cloud.firestore {
       // The client deletes the children first, because their rules read this doc.
       allow delete: if verified() && resource.data.createdBy == me();
 
-      // Children: Members read and delete. Creates and edits arrive with tickets 17, 18 and 20.
+      // Children: Members read and delete. Each kind below adds create and update with its own fields.
       match /{kind}/{id} {
         allow read, delete: if kind in ['places', 'stays', 'interests'] && isMember(tripId);
+      }
+
+      // Duplicated from PALETTE in trip/src/interests/colour.ts (rules can't import); the rules test catches drift.
+      function validInterest() {
+        return request.resource.data.name is string
+          && request.resource.data.color in ['#188038', '#8430ce', '#1967d2', '#c26401', '#007b83', '#b80672', '#795548', '#3949ab'];
+      }
+      match /interests/{id} {
+        allow create: if isMember(tripId) && childCreate(['name', 'color']) && validInterest();
+        allow update: if isMember(tripId) && memberEdit(['name', 'color']) && validInterest();
       }
     }
   }

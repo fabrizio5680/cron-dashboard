@@ -65,6 +65,16 @@ export async function readDoc(path: string): Promise<Record<string, any> | null>
   return fromFields((await res.json()).fields ?? {});
 }
 
+// Every document of a collection as the owner, each with its `id`. `path` is e.g. "trips/t1/interests".
+export async function readDocs(path: string): Promise<Record<string, any>[]> {
+  const res = await fetch(`${FS}/${path}`, { headers: OWNER });
+  expect(res.ok).toBe(true);
+  return ((await res.json()).documents ?? []).map((d: { name: string; fields?: Record<string, Value> }) => ({
+    id: d.name.split("/").pop(),
+    ...fromFields(d.fields ?? {}),
+  }));
+}
+
 // The Trip ids a query over `trips` returns, as the owner.
 export async function tripIds(): Promise<string[]> {
   const res = await fetch(`${FS}/trips`, { headers: OWNER });
