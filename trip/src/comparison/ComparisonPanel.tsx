@@ -1,5 +1,7 @@
+import { useState } from "react";
 import type { Mode } from "../google/adapter";
 import { euros, parseStayLink, perNightCents, type Stay } from "../stays/stays";
+import { departureText, WEEKDAYS, type Departure } from "./departure";
 import type { Minutes, StayGroups, StayScore } from "./ranking";
 import type { MatrixState } from "./useMatrix";
 
@@ -19,9 +21,42 @@ function price(stay: Stay) {
   return stay.totalPriceCents !== undefined ? `${euros(stay.totalPriceCents)} total` : null;
 }
 
+// Every 15 minutes of the day, 'HH:MM'.
+const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+// Picks the transit departure. Changes stay in a draft until Done, so only closing it starts a new transit matrix.
+// departure: the saved choice, null for the Trip's default (`fallback`).
+function DeparturePicker({ departure, fallback, onDone }: {
+  departure: Departure | null;
+  fallback: Departure;
+  onDone: (d: Departure | null) => void;
+}) {
+  const [draft, setDraft] = useState(departure);
+  const shown = draft ?? fallback;
+  return (
+    <div className="picker" role="dialog" aria-label="Transit departure">
+      <div className="chips" aria-label="Weekday">
+        {MONDAY_FIRST.map((day) => (
+          <button key={day} className="chip" aria-pressed={day === shown.weekday} onClick={() => setDraft({ ...shown, weekday: day })}>
+            {WEEKDAYS[day]}
+          </button>
+        ))}
+      </div>
+      <label>
+        Time{" "}
+        <select value={shown.time} onChange={(e) => setDraft({ ...shown, time: e.target.value })}>
+          {TIMES.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </label>{" "}
+      <button onClick={() => setDraft(null)}>Reset to default</button> <button onClick={() => onDone(draft)}>Done</button>
+    </div>
+  );
+}
+
 // Mode chips, the Stay list, and Google's required beta warning for walking and cycling.
 // Once any Stay is booked, the booked ones come first and the ranked rest fold into a collapsed, dimmed "Not booked (n)".
-export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, onSelect, matrix }: {
+export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, onSelect, matrix, departure, fallback, onDeparture }: {
   mode: Mode;
   onMode: (m: Mode) => void;
   groups: StayGroups<Stay>;
@@ -29,7 +64,11 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
   selectedId?: string;
   onSelect: (stayId: string) => void;
   matrix: MatrixState;
+  departure: Departure | null;
+  fallback: Departure;
+  onDeparture: (d: Departure | null) => void;
 }) {
+  const [picking, setPicking] = useState(false);
   const share = (n: number) => `${visibleCount ? (100 * n) / visibleCount : 0}%`;
   const list = (scores: StayScore<Stay>[]) => (
     <ol className="stay-list" aria-busy={matrix.pending}>
@@ -55,13 +94,29 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
   return (
     <section className="comparison" aria-label="Compare Stays">
       <div className="chips" aria-label="Travel mode">
-        {MODES.map((m) => (
-          <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} onClick={() => onMode(m.mode)}>
-            {m.label}
-          </button>
-        ))}
+        {MODES.map((m) => {
+          const transit = m.mode === "TRANSIT" && mode === "TRANSIT";
+          return (
+            <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
+              onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
+              {transit ? `${m.label} · ${departureText(departure ?? fallback)} ▾` : m.label}
+            </button>
+          );
+        })}
       </div>
-      {matrix.error && <p role="alert">Travel times failed: {matrix.error}</p>}
+      {picking && mode === "TRANSIT" && (
+        <DeparturePicker departure={departure} fallback={fallback} onDone={(d) => {
+          setPicking(false);
+          onDeparture(d);
+        }} />
+      )}
+      {matrix.pending && <span className="spinner" role="status" aria-label="Updating travel times" />}
+      {matrix.error && (
+        <p role="alert">
+          {mode === "TRANSIT" ? "Transit" : "Travel"} times failed, <button className="link" onClick={matrix.retry}>retry</button>{" "}
+          <small>{matrix.error}</small>
+        </p>
+      )}
       {!groups.booked.length ? list(groups.notBooked) : (
         <>
           {list(groups.booked)}
@@ -82,11 +137,12 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
 
 // The Place card's minutes from every Stay in all three modes, in panel order (booked first), with the selected Stay
 // highlighted and, once any Stay is booked, the unbooked ones greyed.
-export function MinutesTable({ placeId, stays, matrices, selectedId }: {
+export function MinutesTable({ placeId, stays, matrices, selectedId, departure }: {
   placeId: string;
   stays: Stay[];
   matrices: Record<Mode, MatrixState>;
   selectedId?: string;
+  departure: string; // "Sat 20:00", the departure the transit minutes are for
 }) {
   if (!stays.length) return null;
   const anyBooked = stays.some((s) => s.booked);
@@ -96,7 +152,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId }: {
       <thead>
         <tr>
           <th scope="col">Stay</th>
-          {MODES.map((m) => <th key={m.mode} scope="col">{m.label}</th>)}
+          {MODES.map((m) => <th key={m.mode} scope="col">{m.mode === "TRANSIT" ? `${m.label} · ${departure}` : m.label}</th>)}
         </tr>
       </thead>
       <tbody>

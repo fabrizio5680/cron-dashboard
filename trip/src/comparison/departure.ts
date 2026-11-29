@@ -10,6 +10,21 @@ export function defaultDeparture(startDate: string | undefined): Departure {
   return { weekday: startDate ? dayOf(startDate) : 5, time: "20:00" };
 }
 
+export const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// "Sat 20:00": what the Transit chip and the Place card's transit header show.
+export const departureText = (d: Departure) => `${WEEKDAYS[d.weekday]} ${d.time}`;
+
+// A Member's chosen departure is kept on this device only, per Trip; null clears it back to the default.
+const storeKey = (tripId: string) => `trip-map:departure:${tripId}`;
+export function savedDeparture(tripId: string): Departure | null {
+  const raw = localStorage.getItem(storeKey(tripId));
+  return raw ? (JSON.parse(raw) as Departure) : null;
+}
+export function saveDeparture(tripId: string, d: Departure | null) {
+  if (d) localStorage.setItem(storeKey(tripId), JSON.stringify(d));
+  else localStorage.removeItem(storeKey(tripId));
+}
+
 // How far `timeZone`'s wall clock is ahead of UTC at instant `t`, in ms.
 function offset(t: number, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-US", {
