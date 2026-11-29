@@ -96,7 +96,8 @@ test('a Member edits settings and saves the view; createdBy, createdAt and membe
   await assertSucceeds(updateDoc(doc(db, TRIP), { mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14 }));
   await assertFails(updateDoc(doc(db, TRIP), { createdBy: 'marco@example.com' }));
   await assertFails(updateDoc(doc(db, TRIP), { createdAt: serverTimestamp() }));
-  await assertFails(updateDoc(doc(db, TRIP), { memberEmails: ['ana@example.com', 'marco@example.com', 'eve@example.com'] }));
+  // A settings edit can't carry a membership change along with it.
+  await assertFails(updateDoc(doc(db, TRIP), { name: 'x', memberEmails: ['ana@example.com', 'marco@example.com', 'eve@example.com'] }));
   await assertFails(updateDoc(doc(db, TRIP), { extra: true }));
   await assertFails(updateDoc(doc(as(EVE), TRIP), { name: 'x' }));
 });
@@ -190,4 +191,35 @@ test('Place Member edit: the shared edit path applies', async () => {
   await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { rating: 5 })));
   await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { positionSource: 'member' })));
   await assertFails(updateDoc(doc(as(EVE), PLACE), edit('eve@example.com', { name: 'x' })));
+});
+
+// --- Ticket 25: membership. Ana created the Trip; Marco and Bea are Members.
+const members = (...emails) => ({ memberEmails: emails });
+const seedCrew = () => seed(TRIP, { ...newTrip('ana@example.com'), createdAt: new Date(0), memberEmails: ['ana@example.com', 'marco@example.com', 'bea@example.com'] });
+
+test('any Member adds emails, keeping every existing entry', async () => {
+  await seedCrew();
+  await assertSucceeds(updateDoc(doc(as(MARCO), TRIP), members('ana@example.com', 'marco@example.com', 'bea@example.com', 'eve@example.com')));
+  await assertSucceeds(updateDoc(doc(as(ANA), TRIP), members('ana@example.com', 'marco@example.com', 'bea@example.com', 'eve@example.com', 'zoe@example.com')));
+  // Dropping someone while adding is a removal, which a non-creator can't do.
+  await assertFails(updateDoc(doc(as(MARCO), TRIP), members('ana@example.com', 'marco@example.com', 'eve@example.com', 'zoe@example.com', 'yan@example.com')));
+  await assertFails(updateDoc(doc(as({ email: 'kim@example.com', email_verified: true }), TRIP), members('ana@example.com', 'marco@example.com', 'bea@example.com', 'eve@example.com', 'zoe@example.com', 'kim@example.com')));
+});
+
+test('only the creator removes a Member, and the creator stays in the list', async () => {
+  await seedCrew();
+  await assertFails(updateDoc(doc(as(MARCO), TRIP), members('ana@example.com', 'marco@example.com')));
+  await assertFails(updateDoc(doc(as(ANA), TRIP), members('marco@example.com', 'bea@example.com')));
+  await assertFails(updateDoc(doc(as(ANA), TRIP), members()));
+  await assertSucceeds(updateDoc(doc(as(ANA), TRIP), members('ana@example.com', 'marco@example.com')));
+});
+
+test('leave: a Member removes only themselves, with nothing else changed; the creator cannot leave', async () => {
+  await seedCrew();
+  await assertFails(updateDoc(doc(as(MARCO), TRIP), members('ana@example.com', 'marco@example.com')));
+  await assertFails(updateDoc(doc(as(MARCO), TRIP), { ...members('ana@example.com', 'bea@example.com'), name: 'Bye' }));
+  await assertFails(updateDoc(doc(as(ANA), TRIP), members('marco@example.com', 'bea@example.com')));
+  await assertSucceeds(updateDoc(doc(as({ ...MARCO, email: 'Marco@Example.com' }), TRIP), members('ana@example.com', 'bea@example.com')));
+  // Gone: no more reads.
+  await assertFails(getDoc(doc(as(MARCO), TRIP)));
 });
