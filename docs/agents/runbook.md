@@ -8,6 +8,8 @@ Facts an agent cannot discover from the code. Commands live in each `package.jso
 - Google sign-in provider is enabled (console-only; the API can't create its OAuth client).
 - Service account `hermes-writer@cron-dashboard-fb5680.iam.gserviceaccount.com`; key at `~/.hermes/secrets/cron-dashboard-sa.json`, outside the repo. Admin SDK writes bypass the rules, so the rules gate only the owner's verified email.
 - Emulator ports are non-default (8188 Firestore, 9198 Storage, 9399 Auth) because the defaults are taken by another emulator on this host. `firebase.json` is the source; a test asserts the web copy matches.
+- Firestore has two databases: `(default)` (dashboard, `firebase/firestore.rules`) and `trip-map` (trip app, `firebase/trip.rules`). With two entries in `firebase.json` the emulator loads no rules (allow-all), so each e2e suite's Playwright `globalSetup` PUTs its rules file onto its database and fails if rules aren't enforced. `trip-map` must be created in prod before its rules deploy (ticket 26).
+- Hosting has two targets in `.firebaserc`: `dashboard` (site `cron-dashboard-fb5680`) and `trip` (site `trip-map-fb5680`). Deploy only one with `--only hosting:<target>`; a bare `--only hosting` deploys both.
 - Deploy web with `npm run deploy --prefix web`. A build made with `NEXT_PUBLIC_EMULATORS=1` points the live site at localhost; it is for e2e only.
 
 ## Hermes crons

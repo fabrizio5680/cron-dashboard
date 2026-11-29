@@ -1,20 +1,29 @@
 {
-  "firestore": {
-    "rules": "firebase/firestore.rules",
-    "indexes": "firebase/firestore.indexes.json"
-  },
+  "firestore": [
+    { "database": "(default)", "rules": "firebase/firestore.rules", "indexes": "firebase/firestore.indexes.json" },
+    { "database": "trip-map", "rules": "firebase/trip.rules" }
+  ],
   "storage": { "rules": "firebase/storage.rules" },
-  "hosting": {
-    "public": "web/out",
-    "ignore": ["firebase.json", "**/.*"],
-    "headers": [
-      { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
-    ],
-    "rewrites": [
-      { "source": "/admin/**", "destination": "/admin/index.html" },
-      { "source": "**", "destination": "/index.html" }
-    ]
-  },
+  "hosting": [
+    {
+      "target": "dashboard",
+      "public": "web/out",
+      "ignore": ["firebase.json", "**/.*"],
+      "headers": [
+        { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }
+      ],
+      "rewrites": [
+        { "source": "/admin/**", "destination": "/admin/index.html" },
+        { "source": "**", "destination": "/index.html" }
+      ]
+    },
+    {
+      "target": "trip",
+      "public": "trip/dist",
+      "ignore": ["firebase.json", "**/.*"],
+      "rewrites": [{ "source": "**", "destination": "/index.html" }]
+    }
+  ],
   "emulators": {
     "firestore": { "port": 8188 },
     "storage": { "port": 9198 },

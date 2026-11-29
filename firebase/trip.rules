@@ -1,0 +1,16 @@
+rules_version = '2';
+// Trip map app, named database `trip-map`. Deny by default: only what is matched below is allowed.
+// Members are gated by verified Google email; memberEmails holds lowercased emails.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function me() {
+      return request.auth.token.email.lower();
+    }
+    match /trips/{tripId} {
+      allow read: if verified() && me() in resource.data.memberEmails;
+    }
+  }
+}
