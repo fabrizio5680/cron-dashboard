@@ -1,10 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { AdvancedMarker, APIProvider, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, APIProvider, Circle, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
-export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string };
+// An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
+export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean };
 type Props = {
   initial: MapView;
   onCamera: (camera: Camera) => void;
@@ -40,6 +41,21 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
             <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} />
           </AdvancedMarker>
         ))}
+        {pins
+          .filter((p) => p.approximate)
+          .map((p) => (
+            <Circle
+              key={`circle-${p.id}`}
+              center={p.position}
+              radius={400}
+              strokeColor={p.color}
+              strokeOpacity={0.5}
+              strokeWeight={1}
+              fillColor={p.color}
+              fillOpacity={0.05}
+              clickable={false}
+            />
+          ))}
         {card && (
           <InfoWindow position={card.at} pixelOffset={[0, -40]} onClose={card.onClose}>
             {card.content}
@@ -64,7 +80,7 @@ function TransitLayer() {
 }
 
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
-// buttons ("Pin: <name>", text = glyph), so no Google call is made.
+// buttons ("Pin: <name>", text = glyph) and approximate circles as "±400 m around <name>", so no Google call is made.
 function FakeTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
   useEffect(() => {
@@ -84,6 +100,13 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
             {p.glyph}
           </button>
         ))}
+        {pins
+          .filter((p) => p.approximate)
+          .map((p) => (
+            <span key={`circle-${p.id}`} role="img" aria-label={`±400 m around ${p.name}`}>
+              ◯
+            </span>
+          ))}
       </div>
       {card && (
         <div className="sheet fake-card">
