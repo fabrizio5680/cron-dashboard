@@ -9,7 +9,10 @@ import { createLiveGoogle } from "./google/live";
 import "./index.css";
 
 const { auth, db } = connectFirebase();
-const google = import.meta.env.VITE_FAKE_GOOGLE === "1" ? createFakeGoogle(E2E_FIXTURES) : createLiveGoogle(import.meta.env.VITE_MAPS_KEY);
+const fake = import.meta.env.VITE_FAKE_GOOGLE === "1" ? createFakeGoogle(E2E_FIXTURES) : undefined;
+// e2e reads the fake's matrix call counts and makes a mode fail through this handle.
+if (fake) (window as unknown as { fakeGoogle: typeof fake }).fakeGoogle = fake;
+const google = fake ?? createLiveGoogle(import.meta.env.VITE_MAPS_KEY);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
