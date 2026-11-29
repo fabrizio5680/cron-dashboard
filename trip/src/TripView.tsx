@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild } from "./children";
-import type { LatLng } from "./google/adapter";
+import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./comparison/ComparisonPanel";
+import { defaultDeparture, resolveDeparture } from "./comparison/departure";
+import { rankStays } from "./comparison/ranking";
+import { useMatrix, type MatrixState } from "./comparison/useMatrix";
+import type { LatLng, Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
@@ -35,6 +39,18 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const camera = useRef<Camera | null>(null);
   const onCamera = useCallback((c: Camera) => (camera.current = c), []);
+  // The comparison: the chosen mode, the Stay the pins are labelled from (unset: the top-ranked), and one matrix per mode.
+  // The matrices span every placed Place, so the Interest chips re-rank without a new Google call.
+  const [mode, setMode] = useState<Mode>("WALK");
+  const [selectedId, setSelectedId] = useState<string>();
+  const placedPlaces = trip ? (places ?? []).filter((p): p is Place & { position: LatLng } => !!p.position) : [];
+  const placedStays = trip ? stays.filter((s): s is Stay & { position: LatLng } => !!s.position) : [];
+  const departure = trip ? resolveDeparture(defaultDeparture(trip.startDate), { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
+  const matrices: Record<Mode, MatrixState> = {
+    WALK: useMatrix("WALK", placedStays, placedPlaces),
+    BICYCLE: useMatrix("BICYCLE", placedStays, placedPlaces),
+    TRANSIT: useMatrix("TRANSIT", placedStays, placedPlaces, departure),
+  };
 
   useEffect(
     () =>
@@ -88,9 +104,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   };
 
   // No Interest Places stay visible whatever the chips say, so they can be spotted and fixed.
-  const pinned = places.filter((p): p is Place & { position: LatLng } => !!p.position && !hidden.includes(p.interestId));
+  const pinned = placedPlaces.filter((p) => !hidden.includes(p.interestId));
   const open = pinned.find((p) => p.id === openId);
-  const placedStays = stays.filter((s): s is Stay & { position: LatLng } => !!s.position);
+  const scores = rankStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
+  const selected = placedStays.find((s) => s.id === selectedId) ?? scores[0]?.stay;
+  const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
   const openStay = placedStays.find((s) => `stays/${s.id}` === openId);
   const closeAdd = () => {
     setPanel(null);
@@ -103,7 +121,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
         onCamera={onCamera}
         pins={[
-          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests) })),
+          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id) })),
           ...placedStays.map((s) => ({
             id: `stays/${s.id}`, name: s.name, position: s.position, color: STAY_RED, glyph: "🛏", approximate: s.precision === "approximate",
           })),
@@ -129,16 +147,19 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             at: open.position,
             onClose: () => setOpenId(null),
             content: (
-              <PlaceCard
-                key={open.id}
-                db={db}
-                tripId={id}
-                email={email}
-                memberEmails={trip.memberEmails}
-                place={open}
-                interests={interests}
-                onDeleted={() => setOpenId(null)}
-              />
+              <>
+                <PlaceCard
+                  key={open.id}
+                  db={db}
+                  tripId={id}
+                  email={email}
+                  memberEmails={trip.memberEmails}
+                  place={open}
+                  interests={interests}
+                  onDeleted={() => setOpenId(null)}
+                />
+                <MinutesTable placeId={open.id} stays={scores.map((s) => s.stay)} matrices={matrices} selectedId={selected?.id} />
+              </>
             ),
           }
         }
@@ -161,6 +182,17 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
             />
           </div>
+        )}
+        {!panel && placedStays.length > 0 && (
+          <ComparisonPanel
+            mode={mode}
+            onMode={setMode}
+            scores={scores}
+            visibleCount={pinned.length}
+            selectedId={selected?.id}
+            onSelect={setSelectedId}
+            matrix={matrices[mode]}
+          />
         )}
         {notice && <p role="status">{notice}</p>}
         {panel === "addPlace" && (

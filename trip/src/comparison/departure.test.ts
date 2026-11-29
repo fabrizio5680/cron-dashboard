@@ -1,0 +1,30 @@
+import { expect, test } from "vitest";
+import { defaultDeparture, resolveDeparture } from "./departure";
+
+const AMS = "Europe/Amsterdam";
+const at = (iso: string) => new Date(iso);
+
+test("the default is the start date's weekday at 20:00, or Friday 20:00 with no start date", () => {
+  expect(defaultDeparture("2027-05-01")).toEqual({ weekday: 6, time: "20:00" }); // a Saturday
+  expect(defaultDeparture("2027-05-03")).toEqual({ weekday: 1, time: "20:00" }); // a Monday
+  expect(defaultDeparture(undefined)).toEqual({ weekday: 5, time: "20:00" });
+  expect(defaultDeparture("")).toEqual({ weekday: 5, time: "20:00" });
+});
+
+test.each([
+  // [what, departure, startDate, now, expected UTC]
+  ["the start date itself, in summer time", { weekday: 6, time: "20:00" }, "2027-05-01", "2026-11-29T12:00:00Z", "2027-05-01T18:00:00.000Z"],
+  ["the start date itself, in winter time", { weekday: 5, time: "20:00" }, "2027-03-26", "2026-11-29T12:00:00Z", "2027-03-26T19:00:00.000Z"],
+  ["the next matching day after the start date", { weekday: 1, time: "21:15" }, "2027-05-01", "2026-11-29T12:00:00Z", "2027-05-03T19:15:00.000Z"],
+  ["the next matching day from today once the trip has begun", { weekday: 6, time: "20:00" }, "2027-05-01", "2027-05-03T10:00:00Z", "2027-05-08T18:00:00.000Z"],
+  ["today when today matches, even past the time", { weekday: 5, time: "20:00" }, undefined, "2027-05-07T21:30:00Z", "2027-05-07T18:00:00.000Z"],
+  // 23:30 UTC on Thursday is already Friday in Amsterdam.
+  ["today in the Trip's time zone, not in UTC", { weekday: 5, time: "20:00" }, undefined, "2027-05-06T23:30:00Z", "2027-05-07T18:00:00.000Z"],
+])("resolves to %s", (_, departure, startDate, now, expected) => {
+  expect(resolveDeparture(departure, { startDate, timeZone: AMS, now: at(now) }).toISOString()).toBe(expected);
+});
+
+test("the time is wall-clock time in the Trip's own time zone", () => {
+  const d = resolveDeparture({ weekday: 6, time: "20:00" }, { startDate: "2027-05-01", timeZone: "America/New_York", now: at("2026-11-29T12:00:00Z") });
+  expect(d.toISOString()).toBe("2027-05-02T00:00:00.000Z");
+});
