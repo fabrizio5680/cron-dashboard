@@ -1,0 +1,135 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
+import type { LatLng } from "./google/adapter";
+import { TripForm } from "./TripForm";
+import { TripMap } from "./TripMap";
+import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
+
+type Panel = null | "menu" | "settings" | "delete";
+
+export function TripView({ db, id, email, onSignOut, noAccess }: {
+  db: Firestore;
+  id: string;
+  email: string;
+  onSignOut: () => void;
+  noAccess: ReactNode;
+}) {
+  // undefined: loading; null: no access (not a Member, or no such Trip: the rules deny both alike).
+  const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
+  const [points, setPoints] = useState<LatLng[] | undefined>(undefined);
+  const [panel, setPanel] = useState<Panel>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const camera = useRef<Camera | null>(null);
+  const onCamera = useCallback((c: Camera) => (camera.current = c), []);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, "trips", id),
+        (snap) => setTrip(snap.exists() ? ({ id, ...snap.data() } as Trip) : null),
+        () => setTrip(null),
+      ),
+    [db, id],
+  );
+  // Place positions, only to frame the map on open (ticket 18 draws the pins).
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "trips", id, "places"),
+        (snap) => setPoints(snap.docs.flatMap((d) => d.get("position") ?? [])),
+        () => setPoints([]),
+      ),
+    [db, id],
+  );
+
+  if (deleting) return <main className="center">Deleting…</main>;
+  if (trip === null) return noAccess;
+  if (!trip || !points) return null;
+
+  const run = async (what: () => Promise<unknown>, done: string) => {
+    try {
+      await what();
+      setNotice(done);
+    } catch (e) {
+      setNotice(`Failed: ${(e as Error).message}`);
+    }
+  };
+
+  return (
+    <div className="trip">
+      <TripMap initial={initialView(trip, points)} onCamera={onCamera} />
+      <header className="trip-bar">
+        <a href="/">Trips</a>
+        <h1>{trip.name}</h1>
+        <button aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>
+          Trip menu
+        </button>
+      </header>
+      <div className="trip-panel">
+        {notice && <p role="status">{notice}</p>}
+        {panel === "menu" && (
+          <nav className="sheet">
+            <button
+              onClick={() => {
+                setPanel(null);
+                if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
+              }}
+            >
+              Save this view
+            </button>
+            <button onClick={() => setPanel("settings")}>Trip settings</button>
+            {trip.createdBy === email && <button onClick={() => setPanel("delete")}>Delete Trip</button>}
+            <button onClick={onSignOut}>Sign out</button>
+          </nav>
+        )}
+        {panel === "settings" && (
+          <TripForm
+            initial={{ name: trip.name, startDate: trip.startDate, endDate: trip.endDate, timeZone: trip.timeZone }}
+            submitLabel="Save"
+            onSubmit={async (s) => {
+              await updateTrip(db, id, s);
+              setPanel(null);
+            }}
+            onCancel={() => setPanel(null)}
+          />
+        )}
+        {panel === "delete" && (
+          <DeleteTrip
+            name={trip.name}
+            onCancel={() => setPanel(null)}
+            onDelete={async () => {
+              setDeleting(true);
+              try {
+                await deleteTrip(db, id);
+                location.assign("/");
+              } catch (e) {
+                // The Trip doc is deleted last, so a rerun finishes what a stopped delete left.
+                setDeleting(false);
+                setNotice(`Delete stopped: ${(e as Error).message}. Run it again to finish.`);
+              }
+            }}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DeleteTrip({ name, onDelete, onCancel }: { name: string; onDelete: () => void; onCancel: () => void }) {
+  const [typed, setTyped] = useState("");
+  return (
+    <div className="sheet">
+      <p>This deletes the Trip and all its Places, Stays and Interests for every Member.</p>
+      <label>
+        Type the Trip name <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={name} />
+      </label>
+      <div>
+        <button disabled={typed !== name} onClick={onDelete}>
+          Delete this Trip
+        </button>{" "}
+        <button onClick={onCancel}>Cancel</button>
+      </div>
+    </div>
+  );
+}

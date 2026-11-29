@@ -35,6 +35,42 @@ export async function seedTrip(id: string, name: string, memberEmails: string[])
   expect(res.ok).toBe(true);
 }
 
+// Plain JS values to and from Firestore REST values (strings, numbers, booleans, arrays, maps).
+type Value = Record<string, any>;
+const toValue = (v: unknown): Value =>
+  typeof v === "string" ? { stringValue: v }
+  : typeof v === "boolean" ? { booleanValue: v }
+  : typeof v === "number" ? (Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v })
+  : Array.isArray(v) ? { arrayValue: { values: v.map(toValue) } }
+  : { mapValue: { fields: toFields(v as object) } };
+const toFields = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, toValue(v)]));
+const fromValue = (v: Value): unknown =>
+  "mapValue" in v ? fromFields(v.mapValue.fields ?? {})
+  : "arrayValue" in v ? (v.arrayValue.values ?? []).map(fromValue)
+  : "integerValue" in v ? Number(v.integerValue)
+  : Object.values(v)[0];
+const fromFields = (f: Record<string, Value>) => Object.fromEntries(Object.entries(f).map(([k, v]) => [k, fromValue(v)]));
+
+// Writes a document as the owner (rules bypassed). `path` is e.g. "trips/t1/places/p1".
+export async function seedDoc(path: string, data: object) {
+  const res = await fetch(`${FS}/${path}`, { method: "PATCH", headers: OWNER, body: JSON.stringify({ fields: toFields(data) }) });
+  expect(res.ok, await res.clone().text()).toBe(true);
+}
+
+// Reads a document back as the owner; null when it does not exist. Timestamps come back as ISO strings.
+export async function readDoc(path: string): Promise<Record<string, any> | null> {
+  const res = await fetch(`${FS}/${path}`, { headers: OWNER });
+  if (res.status === 404) return null;
+  expect(res.ok).toBe(true);
+  return fromFields((await res.json()).fields ?? {});
+}
+
+// The Trip ids a query over `trips` returns, as the owner.
+export async function tripIds(): Promise<string[]> {
+  const res = await fetch(`${FS}/trips`, { headers: OWNER });
+  return ((await res.json()).documents ?? []).map((d: { name: string }) => d.name.split("/").pop());
+}
+
 export async function signIn(page: Page, email: string) {
   const popupPromise = page.waitForEvent("popup");
   await page.getByRole("button", { name: /google/i }).click();
