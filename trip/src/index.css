@@ -88,3 +88,41 @@ body {
   color: #b06000;
   margin: 0;
 }
+.places-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  border: 1px solid #dadce0;
+  border-radius: 999px;
+  background: #fff;
+  padding: 0.15rem 0.6rem 0.15rem 0.15rem;
+}
+.chip[aria-pressed="false"] {
+  opacity: 0.5;
+}
+.hits {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.place-card h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+.place-card p {
+  margin: 0;
+}
+.fake-card {
+  background: #fff;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+}

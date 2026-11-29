@@ -154,3 +154,40 @@ test('Member edit: editedBy is the caller and editedAt server time; addedBy and 
   await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { glyph: 'C' })));
   await assertFails(updateDoc(doc(as(EVE), INTEREST), edit('eve@example.com', { name: 'x' })));
 });
+
+// --- Ticket 18: Places.
+const PLACE = `${TRIP}/places/p1`;
+const AT = { lat: 52.363, lng: 4.882 };
+const tapped = (by, extra = {}) => ({ name: 'Rookies', note: '', interestId: 'i1', position: AT, positionSource: 'member', addedBy: by, addedAt: serverTimestamp(), ...extra });
+const searched = (by, extra = {}) => tapped(by, { googlePlaceId: 'g1', positionSource: 'google', positionFetchedAt: serverTimestamp(), ...extra });
+
+test('Place create: by search or by tap, with name and interestId required and only the known fields', async () => {
+  const db = as(ANA);
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/places/s`), searched('ana@example.com')));
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/places/t`), tapped('ana@example.com')));
+  const { name, ...noName } = tapped('ana@example.com');
+  const { interestId, ...noInterest } = tapped('ana@example.com');
+  await assertFails(setDoc(doc(db, `${TRIP}/places/x1`), noName));
+  await assertFails(setDoc(doc(db, `${TRIP}/places/x2`), noInterest));
+  await assertFails(setDoc(doc(db, `${TRIP}/places/x3`), tapped('ana@example.com', { displayName: 'Rookies' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/places/x4`), tapped('ana@example.com', { positionSource: 'guess' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/places/x5`), tapped('marco@example.com')));
+  await assertFails(setDoc(doc(as(EVE), `${TRIP}/places/x6`), tapped('eve@example.com')));
+});
+
+test('Place: positionFetchedAt only comes with a Google position', async () => {
+  await assertFails(setDoc(doc(as(ANA), PLACE), tapped('ana@example.com', { positionFetchedAt: serverTimestamp() })));
+});
+
+test('Place Member edit: the shared edit path applies', async () => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await seed(PLACE, { ...searched('ana@example.com'), addedAt: new Date(0), positionFetchedAt: new Date(0) });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, PLACE), edit('marco@example.com', { name: 'Rookies 2', note: 'Reconfirm smoking', interestId: 'i2' })));
+  await assertFails(updateDoc(doc(db, PLACE), edit('ana@example.com', { name: 'Spoofed' })));
+  await assertFails(updateDoc(doc(db, PLACE), { name: 'No edit fields' }));
+  await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { addedBy: 'marco@example.com' })));
+  await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { rating: 5 })));
+  await assertFails(updateDoc(doc(db, PLACE), edit('marco@example.com', { positionSource: 'member' })));
+  await assertFails(updateDoc(doc(as(EVE), PLACE), edit('eve@example.com', { name: 'x' })));
+});

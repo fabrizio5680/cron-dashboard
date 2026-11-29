@@ -68,6 +68,19 @@ service cloud.firestore {
         allow create: if isMember(tripId) && childCreate(['name', 'color']) && validInterest();
         allow update: if isMember(tripId) && memberEdit(['name', 'color']) && validInterest();
       }
+
+      // Google names, addresses and ratings are never stored (EEA terms): only the place ID and the position.
+      function validPlace() {
+        let d = request.resource.data;
+        return d.name is string
+          && d.interestId is string
+          && d.positionSource in ['google', 'member']
+          && (!('positionFetchedAt' in d) || d.positionSource == 'google');
+      }
+      match /places/{id} {
+        allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
+        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
+      }
     }
   }
 }

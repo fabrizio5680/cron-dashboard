@@ -1,11 +1,22 @@
-import { useEffect, useState } from "react";
-import { APIProvider, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { useEffect, useState, type ReactNode } from "react";
+import { AdvancedMarker, APIProvider, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { FAKE_TAP } from "./google/e2e-fixtures";
+import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
-type Props = { initial: MapView; onCamera: (camera: Camera) => void };
+export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string };
+type Props = {
+  initial: MapView;
+  onCamera: (camera: Camera) => void;
+  pins: MapPin[];
+  onPin: (id: string) => void;
+  // Set only while a tap places something; a tap then doesn't open Google's own place card.
+  onTap?: (at: LatLng) => void;
+  card?: { at: LatLng; content: ReactNode; onClose: () => void };
+};
 
 // A real Google Map: the Trip's Map ID (vector, no tilt or rotation), Google's POIs and the transit layer.
-function GoogleTripMap({ initial, onCamera }: Props) {
+function GoogleTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
   return (
     <APIProvider apiKey={import.meta.env.VITE_MAPS_KEY}>
       <Map
@@ -18,7 +29,23 @@ function GoogleTripMap({ initial, onCamera }: Props) {
         fullscreenControl={false}
         {...("bounds" in initial ? { defaultBounds: { ...initial.bounds, padding: 48 } } : { defaultCenter: initial.center, defaultZoom: initial.zoom })}
         onCameraChanged={(e) => onCamera({ center: e.detail.center, zoom: e.detail.zoom })}
-      />
+        onClick={(e) => {
+          if (!onTap || !e.detail.latLng) return;
+          e.stop();
+          onTap(e.detail.latLng);
+        }}
+      >
+        {pins.map((p) => (
+          <AdvancedMarker key={p.id} position={p.position} title={p.name} onClick={() => onPin(p.id)}>
+            <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} />
+          </AdvancedMarker>
+        ))}
+        {card && (
+          <InfoWindow position={card.at} pixelOffset={[0, -40]} onClose={card.onClose}>
+            {card.content}
+          </InfoWindow>
+        )}
+      </Map>
       <TransitLayer />
     </APIProvider>
   );
@@ -36,8 +63,9 @@ function TransitLayer() {
   return null;
 }
 
-// E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given and can zoom, so no Google call is made.
-function FakeTripMap({ initial, onCamera }: Props) {
+// E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
+// buttons ("Pin: <name>", text = glyph), so no Google call is made.
+function FakeTripMap({ initial, onCamera, pins, onPin, onTap, card }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
   useEffect(() => {
     if (camera) onCamera(camera);
@@ -49,6 +77,20 @@ function FakeTripMap({ initial, onCamera }: Props) {
     <div className="fake-map">
       <span data-testid="map">{text}</span>
       {camera && <button onClick={() => setCamera({ ...camera, zoom: camera.zoom + 1 })}>Zoom in</button>}
+      {onTap && <button onClick={() => onTap(FAKE_TAP)}>Tap the map</button>}
+      <div>
+        {pins.map((p) => (
+          <button key={p.id} className="glyph" style={{ background: p.color }} aria-label={`Pin: ${p.name}`} onClick={() => onPin(p.id)}>
+            {p.glyph}
+          </button>
+        ))}
+      </div>
+      {card && (
+        <div className="sheet fake-card">
+          {card.content}
+          <button onClick={card.onClose}>Close</button>
+        </div>
+      )}
     </div>
   );
 }
