@@ -170,7 +170,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
         onCamera={onCamera}
         pins={[
-          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id) })),
+          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
           // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
           ...placedStays.map((s) => ({
             id: `stays/${s.id}`, name: s.name, position: s.position, approximate: s.precision === "approximate",
