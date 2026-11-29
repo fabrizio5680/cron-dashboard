@@ -46,7 +46,16 @@ service cloud.firestore {
         && request.resource.data.memberEmails == [me()]
         && request.resource.data.createdBy == me()
         && request.resource.data.createdAt == request.time;
-      // Member edit: settings and the saved view. Adding emails and Leave Trip are ticket 25.
+      // Membership: memberEmails is the only change, and the creator stays in it.
+      // Any Member adds (every existing entry kept); only the creator removes; a non-creator may drop exactly themselves (Leave).
+      allow update: if verified() && me() in resource.data.memberEmails
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberEmails'])
+        && request.resource.data.memberEmails is list
+        && resource.data.createdBy in request.resource.data.memberEmails
+        && (request.resource.data.memberEmails.hasAll(resource.data.memberEmails)
+          || me() == resource.data.createdBy
+          || request.resource.data.memberEmails == resource.data.memberEmails.removeAll([me()]));
+      // Member edit: settings and the saved view.
       allow update: if verified() && me() in resource.data.memberEmails
         && request.resource.data.keys().hasOnly(['name', 'startDate', 'endDate', 'timeZone', 'mapCenter', 'mapZoom', 'memberEmails', 'createdBy', 'createdAt'])
         && request.resource.data.name is string
