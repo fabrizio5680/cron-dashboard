@@ -6,8 +6,9 @@ import { createContext, useContext } from "react";
 
 export type LatLng = { lat: number; lng: number };
 export type Mode = "WALK" | "BICYCLE" | "TRANSIT";
-// `label` is the search prediction text: it may pre-fill the Member-typed name, never be stored or shown on the map.
-export type PlaceHit = { id: string; label: string; location: LatLng };
+// `label` is the search prediction text, shown only in the search results: it is never stored or shown on the map.
+// A hit has no position: picking one calls getPlaceLocation, which also ends the billing session.
+export type PlaceHit = { id: string; label: string };
 
 export interface GoogleAdapter {
   searchPlaces(query: string, near?: LatLng): Promise<PlaceHit[]>;

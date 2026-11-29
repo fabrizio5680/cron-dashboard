@@ -4,12 +4,13 @@ import { readChild } from "./children";
 import type { LatLng } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
+import { pinLook, type Place } from "./places/places";
+import { AddPlace, InterestChips, PlaceCard, type Draft } from "./places/PlacesPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
-type Panel = null | "menu" | "settings" | "delete" | "interests" | "members";
-type Place = { id: string; interestId?: string; position?: LatLng };
+type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace";
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
   db: Firestore;
@@ -25,6 +26,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
+  // Interest ids whose Places the chips hide; the Place whose card is open; where a Place being added goes.
+  const [hidden, setHidden] = useState<string[]>([]);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(null);
   const camera = useRef<Camera | null>(null);
   const onCamera = useCallback((c: Camera) => (camera.current = c), []);
 
@@ -37,12 +42,12 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
       ),
     [db, id],
   );
-  // Places frame the map on open and block deleting an Interest they use (ticket 18 draws the pins).
+  // Places are the pins; they also frame the map on open and block deleting an Interest they use.
   useEffect(
     () =>
       onSnapshot(
         collection(db, "trips", id, "places"),
-        (snap) => setPlaces(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Place)),
+        (snap) => setPlaces(snap.docs.map((d) => readChild<Place>(d))),
         () => setPlaces([]),
       ),
     [db, id],
@@ -70,9 +75,41 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     }
   };
 
+  // No Interest Places stay visible whatever the chips say, so they can be spotted and fixed.
+  const pinned = places.filter((p): p is Place & { position: LatLng } => !!p.position && !hidden.includes(p.interestId));
+  const open = pinned.find((p) => p.id === openId);
+  const closeAdd = () => {
+    setPanel(null);
+    setDraft(null);
+  };
+
   return (
     <div className="trip">
-      <TripMap initial={initialView(trip, places.flatMap((p) => p.position ?? []))} onCamera={onCamera} />
+      <TripMap
+        initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
+        onCamera={onCamera}
+        pins={pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests) }))}
+        onPin={setOpenId}
+        onTap={panel === "addPlace" ? (position) => setDraft({ position }) : undefined}
+        card={
+          open && {
+            at: open.position,
+            onClose: () => setOpenId(null),
+            content: (
+              <PlaceCard
+                key={open.id}
+                db={db}
+                tripId={id}
+                email={email}
+                memberEmails={trip.memberEmails}
+                place={open}
+                interests={interests}
+                onDeleted={() => setOpenId(null)}
+              />
+            ),
+          }
+        }
+      />
       <header className="trip-bar">
         <a href="/">Trips</a>
         <h1>{trip.name}</h1>
@@ -81,7 +118,33 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         </button>
       </header>
       <div className="trip-panel">
+        {!panel && (
+          <div className="places-bar">
+            <button onClick={() => setPanel("addPlace")}>Add Place</button>
+            <InterestChips
+              interests={interests}
+              hidden={hidden}
+              onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
+            />
+          </div>
+        )}
         {notice && <p role="status">{notice}</p>}
+        {panel === "addPlace" && (
+          <AddPlace
+            db={db}
+            tripId={id}
+            email={email}
+            interests={interests}
+            near={camera.current?.center}
+            draft={draft}
+            onDraft={setDraft}
+            onCancel={closeAdd}
+            onAdded={(placeId) => {
+              closeAdd();
+              setOpenId(placeId);
+            }}
+          />
+        )}
         {panel === "menu" && (
           <nav className="sheet">
             <button
