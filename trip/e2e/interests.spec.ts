@@ -109,3 +109,26 @@ test("creating a Trip copies Interests from an earlier Trip as fresh docs, keepi
   expect(copies[0]).not.toHaveProperty("editedBy");
   expect(await interests("ams")).toHaveLength(2);
 });
+
+test("when copying Interests fails after the Trip is created, a resubmit retries the copy without a second Trip", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page, ANA);
+  await page.getByRole("button", { name: "New Trip" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Utrecht");
+  await page.getByLabel("Start date").fill("2027-08-01");
+  await page.getByLabel("End date").fill("2027-08-03");
+  await page.getByLabel("Copy Interests from").selectOption("Amsterdam");
+  // Ana loses the source Trip, so the copy's read is denied after the create succeeds.
+  await seedDoc("trips/ams", trip("Amsterdam", "2027-05-01", [MARCO]));
+  await page.getByRole("button", { name: "Create Trip" }).click();
+  await expect(page.getByRole("alert")).toContainText("copying Interests failed");
+  const utrechts = async () => (await readDocs("trips")).filter((t) => t.name === "Utrecht");
+  await expect.poll(async () => (await utrechts()).length).toBe(1);
+
+  await seedDoc("trips/ams", trip("Amsterdam", "2027-05-01", [ANA, MARCO]));
+  await page.getByRole("button", { name: "Create Trip" }).click();
+  await expect(page.getByRole("heading", { name: "Utrecht" })).toBeVisible();
+  const created = await utrechts();
+  expect(created.map((t) => t.id)).toEqual([page.url().split("/").pop()]);
+  expect(await interests(created[0].id)).toMatchObject([{ name: "Coffeeshop", color: GREEN, addedBy: ANA }]);
+});

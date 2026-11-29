@@ -212,6 +212,12 @@ body {
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
   font: bold 0.75rem Roboto, Arial, sans-serif;
 }
+.pin-label[aria-busy="true"] {
+  color: #80868b;
+}
+.pin-label[aria-busy="true"]::after {
+  content: " …";
+}
 .fake-map .pin-label {
   transform: none;
 }

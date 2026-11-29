@@ -22,7 +22,7 @@ test.beforeEach(async () => {
   await seedDoc("trips/ams/stays/east", { ...added, name: "Aunt's place", precision: "exact", position: COMPARE.stays.east });
 });
 
-type Fake = { calls: Record<Mode, number>; failing: Set<Mode> };
+type Fake = { calls: Record<Mode, number>; failing: Set<Mode>; paused: Set<Mode>; resume: () => void };
 const calls = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { fakeGoogle: Fake }).fakeGoogle.calls }));
 const failTransit = (page: Page, on: boolean) =>
   page.evaluate((on) => {
@@ -92,6 +92,21 @@ test("a new departure reruns only the transit matrix, once, when the picker clos
   await picker(page).getByRole("button", { name: "Reset to default" }).click();
   await picker(page).getByRole("button", { name: "Done" }).click();
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => k.includes("departure")))).toHaveLength(0);
+});
+
+test("while the transit matrix recomputes, the pin labels keep the old minutes, greyed as pending", async ({ page }) => {
+  await openTransit(page);
+  await expect(label(page)).not.toHaveAttribute("aria-busy", "true");
+  await page.evaluate(() => (window as unknown as { fakeGoogle: Fake }).fakeGoogle.paused.add("TRANSIT"));
+  await pick(page, "Tue", "09:00");
+  await picker(page).getByRole("button", { name: "Done" }).click();
+  await expect(label(page)).toHaveAttribute("aria-busy", "true");
+  await expect(label(page)).toHaveText("10′");
+  await expect(panel(page).getByRole("list")).toHaveAttribute("aria-busy", "true");
+
+  await page.evaluate(() => (window as unknown as { fakeGoogle: Fake }).fakeGoogle.resume());
+  await expect(label(page)).not.toHaveAttribute("aria-busy", "true");
+  await expect(label(page)).toHaveText("10′");
 });
 
 test("a failed transit matrix keeps the old minutes with a retry note", async ({ page }) => {

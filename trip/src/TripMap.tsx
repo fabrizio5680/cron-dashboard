@@ -5,9 +5,10 @@ import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
-// label: text shown above the pin (a Place's minutes from the selected Stay). scale: below 1 for a dimmed (not booked) Stay.
+// label: text shown above the pin (a Place's minutes from the selected Stay), greyed with a pending mark while `pending`
+// (its matrix recomputes). scale: below 1 for a dimmed (not booked) Stay.
 export type MapPin = {
-  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; scale?: number;
+  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean; scale?: number;
 };
 type Props = {
   initial: MapView;
@@ -57,7 +58,7 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: 
           .filter((p) => p.label)
           .map((p) => (
             <AdvancedMarker key={`label-${p.id}`} position={p.position} zIndex={1}>
-              <span className="pin-label">{p.label}</span>
+              <span className="pin-label" aria-busy={p.pending}>{p.label}</span>
             </AdvancedMarker>
           ))}
         {pins
@@ -128,7 +129,7 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Pr
         {pins
           .filter((p) => p.label)
           .map((p) => (
-            <span key={`label-${p.id}`} className="pin-label" role="img" aria-label={`Label on ${p.name}`}>
+            <span key={`label-${p.id}`} className="pin-label" role="img" aria-label={`Label on ${p.name}`} aria-busy={p.pending}>
               {p.label}
             </span>
           ))}
