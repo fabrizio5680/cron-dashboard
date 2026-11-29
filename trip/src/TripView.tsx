@@ -3,11 +3,12 @@ import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore"
 import { readChild } from "./children";
 import type { LatLng } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
+import { MembersPanel } from "./members/MembersPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
-type Panel = null | "menu" | "settings" | "delete" | "interests";
+type Panel = null | "menu" | "settings" | "delete" | "interests" | "members";
 type Place = { id: string; interestId?: string; position?: LatLng };
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
@@ -91,11 +92,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             >
               Save this view
             </button>
+            <button onClick={() => setPanel("members")}>Members</button>
             <button onClick={() => setPanel("interests")}>Interests</button>
             <button onClick={() => setPanel("settings")}>Trip settings</button>
             {trip.createdBy === email && <button onClick={() => setPanel("delete")}>Delete Trip</button>}
             <button onClick={onSignOut}>Sign out</button>
           </nav>
+        )}
+        {panel === "members" && (
+          <MembersPanel db={db} tripId={id} tripName={trip.name} email={email} memberEmails={trip.memberEmails} createdBy={trip.createdBy} />
         )}
         {panel === "interests" && (
           <InterestsPanel
