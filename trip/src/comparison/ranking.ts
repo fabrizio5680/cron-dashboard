@@ -20,3 +20,18 @@ export function rankStays<S extends { id: string }>(stays: S[], visiblePlaceIds:
   });
   return scores.sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9));
 }
+
+export type StayGroups<S> = { booked: StayScore<S>[]; notBooked: StayScore<S>[] };
+
+// Booked Stays first, by check-in with undated ones last; the 15′ ranking applies only to the rest.
+// With nothing booked, notBooked holds every Stay, ranked.
+export function groupStays<S extends { id: string; booked?: boolean; checkIn?: string }>(
+  stays: S[],
+  visiblePlaceIds: string[],
+  minutes: Minutes,
+): StayGroups<S> {
+  const booked = rankStays(stays.filter((s) => s.booked), visiblePlaceIds, minutes);
+  const key = (s: S) => s.checkIn ?? "9999-12-31";
+  booked.sort((a, b) => (key(a.stay) < key(b.stay) ? -1 : key(a.stay) > key(b.stay) ? 1 : 0));
+  return { booked, notBooked: rankStays(stays.filter((s) => !s.booked), visiblePlaceIds, minutes) };
+}

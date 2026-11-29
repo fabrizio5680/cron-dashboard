@@ -5,8 +5,10 @@ import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
-// label: text shown above the pin (a Place's minutes from the selected Stay).
-export type MapPin = { id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string };
+// label: text shown above the pin (a Place's minutes from the selected Stay). scale: below 1 for a dimmed (not booked) Stay.
+export type MapPin = {
+  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; scale?: number;
+};
 type Props = {
   initial: MapView;
   onCamera: (camera: Camera) => void;
@@ -47,7 +49,7 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: 
             onClick={() => onPin(p.id)}
             onDragEnd={(e) => e.latLng && onDrag(p.id, e.latLng.toJSON())}
           >
-            <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} />
+            <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} scale={p.scale} />
           </AdvancedMarker>
         ))}
         {/* A Pin replaces its marker's whole content, so a label is its own marker, lifted above the pin by CSS. */}
@@ -114,7 +116,7 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Pr
       {onTap && <button onClick={() => onTap(FAKE_TAP)}>Tap the map</button>}
       <div>
         {pins.map((p) => (
-          <button key={p.id} className="glyph" style={{ background: p.color }} aria-label={`Pin: ${p.name}`} onClick={() => onPin(p.id)}>
+          <button key={p.id} className="glyph" style={{ background: p.color, scale: p.scale }} aria-label={`Pin: ${p.name}`} onClick={() => onPin(p.id)}>
             {p.glyph}
           </button>
         ))}

@@ -66,3 +66,5 @@ const EUR = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" 
 export const euros = (cents: number) => EUR.format(cents / 100);
 
 export const STAY_RED = "#ea4335";
+// A not-booked Stay's pin once any Stay is booked.
+export const STAY_GREY = "#9aa0a6";

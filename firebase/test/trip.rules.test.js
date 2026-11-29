@@ -274,6 +274,19 @@ test('Stay Member edit: the shared edit path applies, and the date check still h
   await assertFails(updateDoc(doc(as(EVE), STAY), edit('eve@example.com', { name: 'x' })));
 });
 
+// --- Ticket 23: booked is a normal Member edit, stored as true or absent.
+test('Stay booked: set and cleared through the Member-edit path, and only as a bool', async () => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await seed(STAY, { ...stay('ana@example.com'), addedAt: new Date(0) });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', { booked: true })));
+  await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', { booked: deleteField() })));
+  await assertFails(updateDoc(doc(db, STAY), { booked: true }));
+  await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { booked: 'yes' })));
+  await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { booked: 1 })));
+  await assertFails(updateDoc(doc(as(EVE), STAY), edit('eve@example.com', { booked: true })));
+});
+
 // --- Ticket 24: the background position refresh is not a Member edit: it writes no editedBy/editedAt.
 const MOVED = { lat: 52.364, lng: 4.883 };
 const seedPair = async (placeSource, staySource) => {
