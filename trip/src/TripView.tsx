@@ -6,11 +6,13 @@ import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
 import { AddPlace, InterestChips, PlaceCard, type Draft } from "./places/PlacesPanel";
+import { STAY_RED, type Stay } from "./stays/stays";
+import { AddStay, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
-type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace";
+type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace" | "addStay";
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
   db: Firestore;
@@ -23,10 +25,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
   const [places, setPlaces] = useState<Place[] | undefined>(undefined);
   const [interests, setInterests] = useState<Interest[]>([]);
+  const [stays, setStays] = useState<Stay[]>([]);
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
-  // Interest ids whose Places the chips hide; the Place whose card is open; where a Place being added goes.
+  // Interest ids whose Places the chips hide; the pin whose card is open (a Place id, or stays/<id>); where a new Place or Stay goes.
   const [hidden, setHidden] = useState<string[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -49,6 +52,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         collection(db, "trips", id, "places"),
         (snap) => setPlaces(snap.docs.map((d) => readChild<Place>(d))),
         () => setPlaces([]),
+      ),
+    [db, id],
+  );
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "trips", id, "stays"),
+        (snap) => setStays(snap.docs.map((d) => readChild<Stay>(d))),
+        () => setStays([]),
       ),
     [db, id],
   );
@@ -78,6 +90,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // No Interest Places stay visible whatever the chips say, so they can be spotted and fixed.
   const pinned = places.filter((p): p is Place & { position: LatLng } => !!p.position && !hidden.includes(p.interestId));
   const open = pinned.find((p) => p.id === openId);
+  const placedStays = stays.filter((s): s is Stay & { position: LatLng } => !!s.position);
+  const openStay = placedStays.find((s) => `stays/${s.id}` === openId);
   const closeAdd = () => {
     setPanel(null);
     setDraft(null);
@@ -88,11 +102,30 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
       <TripMap
         initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
         onCamera={onCamera}
-        pins={pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests) }))}
+        pins={[
+          ...pinned.map((p) => ({ id: p.id, name: p.name, position: p.position, ...pinLook(p, interests) })),
+          ...placedStays.map((s) => ({
+            id: `stays/${s.id}`, name: s.name, position: s.position, color: STAY_RED, glyph: "🛏", approximate: s.precision === "approximate",
+          })),
+        ]}
         onPin={setOpenId}
-        onTap={panel === "addPlace" ? (position) => setDraft({ position }) : undefined}
+        onTap={panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position }) : undefined}
         card={
-          open && {
+          openStay ? {
+            at: openStay.position,
+            onClose: () => setOpenId(null),
+            content: (
+              <StayCard
+                key={openStay.id}
+                db={db}
+                tripId={id}
+                email={email}
+                memberEmails={trip.memberEmails}
+                stay={openStay}
+                onDeleted={() => setOpenId(null)}
+              />
+            ),
+          } : open && {
             at: open.position,
             onClose: () => setOpenId(null),
             content: (
@@ -121,6 +154,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         {!panel && (
           <div className="places-bar">
             <button onClick={() => setPanel("addPlace")}>Add Place</button>
+            <button onClick={() => setPanel("addStay")}>Add Stay</button>
             <InterestChips
               interests={interests}
               hidden={hidden}
@@ -142,6 +176,21 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             onAdded={(placeId) => {
               closeAdd();
               setOpenId(placeId);
+            }}
+          />
+        )}
+        {panel === "addStay" && (
+          <AddStay
+            db={db}
+            tripId={id}
+            email={email}
+            near={camera.current?.center}
+            draft={draft}
+            onDraft={setDraft}
+            onCancel={closeAdd}
+            onAdded={(stayId) => {
+              closeAdd();
+              setOpenId(`stays/${stayId}`);
             }}
           />
         )}

@@ -10,7 +10,7 @@ import { mapsLink, pinLook, type Place } from "./places";
 export type Draft = { position: LatLng; googlePlaceId?: string };
 type Fields = { name: string; interestId: string; note: string };
 
-const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
 export function InterestChips({ interests, hidden, onToggle }: {
@@ -41,12 +41,6 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
   onAdded: (id: string) => void;
   onCancel: () => void;
 }) {
-  const google = useGoogle();
-  const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<PlaceHit[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const attempt = (what: () => Promise<unknown>) => what().then(() => setError(null), (e) => setError(errorText(e)));
-
   if (draft)
     return (
       <PlaceForm
@@ -54,17 +48,34 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
         interests={interests}
         initial={{ name: "", interestId: "", note: "" }}
         onCancel={onCancel}
-        onSave={async (fields) => {
-          const position = draft.googlePlaceId
-            ? { googlePlaceId: draft.googlePlaceId, position: draft.position, positionSource: "google", positionFetchedAt: serverTimestamp() }
-            : { position: draft.position, positionSource: "member" };
-          onAdded((await addChild(db, tripId, "places", email, { ...fields, ...position })).id);
-        }}
+        onSave={async (fields) => onAdded((await addChild(db, tripId, "places", email, { ...fields, ...positionFields(draft) })).id)}
       />
     );
+  return <PickPosition label="Add Place" what="Place" near={near} onDraft={onDraft} onCancel={onCancel} />;
+}
+
+// The Google fields for a searched position, or the Member's own for a tap. Places and Stays store the same ones.
+export const positionFields = (d: Draft) =>
+  d.googlePlaceId
+    ? { googlePlaceId: d.googlePlaceId, position: d.position, positionSource: "google", positionFetchedAt: serverTimestamp() }
+    : { position: d.position, positionSource: "member" };
+
+// The first step of adding a Place or a Stay: pick a Google search hit, or tap the map (TripView passes the tap on).
+export function PickPosition({ label, what, near, onDraft, onCancel }: {
+  label: string;
+  what: string;
+  near?: LatLng;
+  onDraft: (d: Draft) => void;
+  onCancel: () => void;
+}) {
+  const google = useGoogle();
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<PlaceHit[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const attempt = (what: () => Promise<unknown>) => what().then(() => setError(null), (e) => setError(errorText(e)));
 
   return (
-    <section className="sheet" aria-label="Add Place">
+    <section className="sheet" aria-label={label}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -96,7 +107,7 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
           ))}
         </ul>
       )}
-      <p>Or tap the map where the Place is.</p>
+      <p>Or tap the map where the {what} is.</p>
       {error && <p role="alert">{error}</p>}
       <button onClick={onCancel}>Cancel</button>
     </section>

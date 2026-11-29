@@ -90,6 +90,25 @@ service cloud.firestore {
         allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
         allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
       }
+
+      // A Stay has a Place's position fields. Its source is derived from `link` in the app and never stored.
+      function validStay() {
+        let d = request.resource.data;
+        return d.name is string
+          && d.precision in ['exact', 'approximate']
+          && d.positionSource in ['google', 'member']
+          && (!('positionFetchedAt' in d) || d.positionSource == 'google')
+          && (!('checkIn' in d) || d.checkIn is string)
+          && (!('checkOut' in d) || d.checkOut is string)
+          && (!('checkIn' in d && 'checkOut' in d) || d.checkOut > d.checkIn)
+          && (!('guests' in d) || d.guests is int)
+          && (!('totalPriceCents' in d) || d.totalPriceCents is int)
+          && (!('booked' in d) || d.booked is bool);
+      }
+      match /stays/{id} {
+        allow create: if isMember(tripId) && childCreate(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
+        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
+      }
     }
   }
 }

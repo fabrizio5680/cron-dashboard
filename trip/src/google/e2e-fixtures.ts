@@ -5,6 +5,7 @@ export const E2E_FIXTURES: FakeFixtures = {
   places: [
     { id: "g-rookies", label: "Rookies, Korte Leidsedwarsstraat, Amsterdam", location: { lat: 52.3634, lng: 4.8828 } },
     { id: "g-dampkring", label: "Original Dampkring, Handboogstraat, Amsterdam", location: { lat: 52.3683, lng: 4.8908 } },
+    { id: "g-savoy", label: "The Savoy, Damrak, Amsterdam", location: { lat: 52.3765, lng: 4.8965 } },
   ],
   minutes: { WALK: {}, BICYCLE: {}, TRANSIT: {} },
 };

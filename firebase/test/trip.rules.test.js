@@ -223,3 +223,53 @@ test('leave: a Member removes only themselves, with nothing else changed; the cr
   // Gone: no more reads.
   await assertFails(getDoc(doc(as(MARCO), TRIP)));
 });
+
+// --- Ticket 20: Stays. Same position fields as a Place; the source is derived from `link`, never stored.
+const STAY = `${TRIP}/stays/s1`;
+const stay = (by, extra = {}) => ({
+  name: 'The Savoy', note: '', link: 'https://www.booking.com/hotel/nl/the-savoy.html', checkIn: '2027-05-01', checkOut: '2027-05-04',
+  guests: 2, totalPriceCents: 45000, precision: 'exact', position: AT, positionSource: 'member', addedBy: by, addedAt: serverTimestamp(), ...extra,
+});
+
+test('Stay create: only the known fields, a typed name, and a precision', async () => {
+  const db = as(ANA);
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/stays/a`), stay('ana@example.com')));
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/stays/b`), stay('ana@example.com', { googlePlaceId: 'g1', positionSource: 'google', positionFetchedAt: serverTimestamp(), booked: true })));
+  const { name, ...noName } = stay('ana@example.com');
+  const { link, checkIn, checkOut, guests, totalPriceCents, ...bare } = stay('ana@example.com', { precision: 'approximate' });
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/stays/c`), bare));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x1`), noName));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x2`), stay('ana@example.com', { source: 'Booking.com' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x3`), stay('ana@example.com', { precision: 'roughly' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x4`), stay('ana@example.com', { positionFetchedAt: serverTimestamp() })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x5`), stay('ana@example.com', { booked: 'yes' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x6`), stay('marco@example.com')));
+  await assertFails(setDoc(doc(as(EVE), `${TRIP}/stays/x7`), stay('eve@example.com')));
+});
+
+test('Stay: check-out must be after check-in when both are set', async () => {
+  const db = as(ANA);
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x1`), stay('ana@example.com', { checkOut: '2027-05-01' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x2`), stay('ana@example.com', { checkOut: '2027-04-30' })));
+  const { checkOut, ...inOnly } = stay('ana@example.com');
+  await assertSucceeds(setDoc(doc(db, `${TRIP}/stays/a`), inOnly));
+});
+
+test('Stay: guests and the total price are integers', async () => {
+  const db = as(ANA);
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x1`), stay('ana@example.com', { guests: 2.5 })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x2`), stay('ana@example.com', { guests: '2' })));
+  await assertFails(setDoc(doc(db, `${TRIP}/stays/x3`), stay('ana@example.com', { totalPriceCents: 450.5 })));
+});
+
+test('Stay Member edit: the shared edit path applies, and the date check still holds', async () => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await seed(STAY, { ...stay('ana@example.com'), addedAt: new Date(0) });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, STAY), edit('marco@example.com', { precision: 'approximate', guests: 3, note: 'Canal view' })));
+  await assertFails(updateDoc(doc(db, STAY), edit('ana@example.com', { name: 'Spoofed' })));
+  await assertFails(updateDoc(doc(db, STAY), { precision: 'exact' }));
+  await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { checkIn: '2027-05-04' })));
+  await assertFails(updateDoc(doc(db, STAY), edit('marco@example.com', { guests: 1.5 })));
+  await assertFails(updateDoc(doc(as(EVE), STAY), edit('eve@example.com', { name: 'x' })));
+});
