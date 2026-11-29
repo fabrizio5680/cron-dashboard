@@ -4,6 +4,9 @@ import { defineConfig } from "@playwright/test";
 const local = "http://127.0.0.1:4173";
 export default defineConfig({
   testDir: "e2e",
+  // Spec files share one emulator database and wipe it, so they must not run in parallel.
+  workers: 1,
+  globalSetup: "./e2e/global-setup.ts",
   use: { baseURL: process.env.BASE_URL ?? local },
   webServer: process.env.BASE_URL
     ? undefined

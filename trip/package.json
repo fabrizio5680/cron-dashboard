@@ -1,0 +1,27 @@
+{
+  "name": "trip-map",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "vitest run --dir src",
+    "deploy": "npm run build && cd .. && firebase deploy --only hosting:trip",
+    "test:e2e:emulators": "VITE_EMULATORS=1 VITE_FAKE_GOOGLE=1 npm run build && cd .. && firebase emulators:exec --only auth,firestore --project cron-dashboard-fb5680 'npx --prefix trip playwright test -c trip/playwright.config.ts'"
+  },
+  "dependencies": {
+    "firebase": "^12.19.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
