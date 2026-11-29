@@ -30,14 +30,12 @@ A handoff-ready spec at `.scratch/trip-map/spec.md` for a standalone trip map ap
 - [How a Stay comparison looks](issues/04-how-a-stay-comparison-looks.md): a Google Maps-style side panel ranks Stays by Places within 15′ (walk, cycle or transit), and the selected Stay labels the pins with minutes; tapping a Place opens a card with minutes from every Stay in all modes, plus Open in Google Maps. The matrix drawer was rejected.
 - [How the Stay paste works](issues/03-how-the-stay-paste-works.md): any link or none, with Booking.com and Airbnb dates and guests read from the URL; place by Places search or map tap; Airbnb defaults to approximate (±400 m) with a toggle; name required, total € optional; transit departs at 20:00 on the Stay's first evening.
 - [Where the standalone app lives](issues/07-where-the-standalone-app-lives.md): a `trip/` folder in this repo; Vite + React + TS with `@vis.gl/react-google-maps`; named Firestore database `trip-map` with `firebase/trip.rules`; Hosting site `trip-map-fb5680`; multiple Google users with shared Trips (equal Members, only the creator deletes, an allowlist for creating Trips, "added by" on everything); no admin screen.
+- [Data model and Firestore rules](issues/05-data-model-and-firestore-rules.md): `trips/{tripId}` with a lowercased `memberEmails` list and subcollections for Places, Stays and Interests; any Member adds emails, only the creator removes one or deletes the Trip (children first); allowlist at `config/tripCreators`, readable only by those on it; `addedBy` is fixed to the caller; Google-sourced positions carry `positionSource` and `positionFetchedAt`; Stay source is derived from the link; Interests in use can't be deleted.
 
 ## Not yet specified
 
-- How the 15 seed Places get in (one-off script vs. paste into the page), and how their place IDs are resolved.
-- How an Interest gets its colour (auto palette vs. owner-picked).
-- How resolved Place positions are refreshed (the 30-day latitude/longitude limit) and how a wrong text-search match is corrected (owner drags the pin, or picks another result).
 - A time-of-day picker for transit minutes (the default is 20:00 on the first evening, per How the Stay paste works).
-- Membership lifecycle: what an invite looks like (an email sent, or the Trip just appears at next sign-in), removing a Member, leaving a Trip, and what happens to their "added by" items.
+- Membership lifecycle: what an invite looks like (an email sent, or the Trip just appears at next sign-in), whether a Member can leave a Trip, and what happens to a removed Member's "added by" items. (Rules so far: any Member adds, only the creator removes; see Data model and Firestore rules.)
 - Edit history ("last edited by") on Places and Stays.
 - Marking one Stay as booked and what changes when one is.
 
