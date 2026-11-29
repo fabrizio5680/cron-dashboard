@@ -1,6 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
+import { PALETTE } from '../../trip/src/interests/colour.ts';
 import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, serverTimestamp } from 'firebase/firestore';
 
 // The trip app's rules live in the named database `trip-map`, but rules-unit-testing only addresses (default).
@@ -115,4 +116,41 @@ test('Trip delete is creator-only; Members reach the children, so the creator ca
 
 test('a missing Trip is denied just like a Trip you are not on', async () => {
   await assertFails(getDoc(doc(as(ANA), 'trips/missing')));
+});
+
+// --- Ticket 17: Interests, and the child authorship rules shared by Places and Stays.
+const INTEREST = `${TRIP}/interests/i1`;
+const interest = (by, extra = {}) => ({ name: 'Coffeeshop', color: PALETTE[0], addedBy: by, addedAt: serverTimestamp(), ...extra });
+const edit = (by, fields) => ({ ...fields, editedBy: by, editedAt: serverTimestamp() });
+
+test('Interest create: every palette colour is accepted and a hex outside it is rejected', async () => {
+  const db = as(ANA);
+  for (const [n, color] of PALETTE.entries()) await assertSucceeds(setDoc(doc(db, `${TRIP}/interests/c${n}`), interest('ana@example.com', { color })));
+  for (const color of ['#ff0000', PALETTE[1].toUpperCase(), '#5f6368']) await assertFails(setDoc(doc(db, INTEREST), interest('ana@example.com', { color })));
+});
+
+test('child create: addedBy is the caller, addedAt server time, no edit fields, no unknown fields', async () => {
+  const db = as({ ...ANA, email: 'Ana@Example.com' });
+  await assertSucceeds(setDoc(doc(db, INTEREST), interest('ana@example.com')));
+  await assertFails(setDoc(doc(db, `${TRIP}/interests/x1`), interest('marco@example.com')));
+  await assertFails(setDoc(doc(db, `${TRIP}/interests/x2`), interest('ana@example.com', { addedAt: new Date(0) })));
+  await assertFails(setDoc(doc(db, `${TRIP}/interests/x3`), interest('ana@example.com', { editedBy: 'ana@example.com', editedAt: serverTimestamp() })));
+  await assertFails(setDoc(doc(db, `${TRIP}/interests/x4`), interest('ana@example.com', { glyph: 'C' })));
+  const { name, ...noName } = interest('ana@example.com');
+  await assertFails(setDoc(doc(db, `${TRIP}/interests/x5`), noName));
+  await assertFails(setDoc(doc(as(EVE), `${TRIP}/interests/x6`), interest('eve@example.com')));
+});
+
+test('Member edit: editedBy is the caller and editedAt server time; addedBy and addedAt stay fixed', async () => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await seed(INTEREST, { name: 'Coffeeshop', color: PALETTE[0], addedBy: 'ana@example.com', addedAt: new Date(0) });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, INTEREST), edit('marco@example.com', { name: 'Coffee shop', color: PALETTE[3] })));
+  await assertFails(updateDoc(doc(db, INTEREST), edit('ana@example.com', { name: 'Spoofed' })));
+  await assertFails(updateDoc(doc(db, INTEREST), { name: 'No edit fields' }));
+  await assertFails(updateDoc(doc(db, INTEREST), { ...edit('marco@example.com', { name: 'Old' }), editedAt: new Date(0) }));
+  await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { addedBy: 'marco@example.com' })));
+  await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { color: '#ff0000' })));
+  await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { glyph: 'C' })));
+  await assertFails(updateDoc(doc(as(EVE), INTEREST), edit('eve@example.com', { name: 'x' })));
 });

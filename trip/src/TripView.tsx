@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
+import { readChild } from "./children";
 import type { LatLng } from "./google/adapter";
+import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
-type Panel = null | "menu" | "settings" | "delete";
+type Panel = null | "menu" | "settings" | "delete" | "interests";
+type Place = { id: string; interestId?: string; position?: LatLng };
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
   db: Firestore;
@@ -16,7 +19,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
 }) {
   // undefined: loading; null: no access (not a Member, or no such Trip: the rules deny both alike).
   const [trip, setTrip] = useState<Trip | null | undefined>(undefined);
-  const [points, setPoints] = useState<LatLng[] | undefined>(undefined);
+  const [places, setPlaces] = useState<Place[] | undefined>(undefined);
+  const [interests, setInterests] = useState<Interest[]>([]);
   const [panel, setPanel] = useState<Panel>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -32,20 +36,29 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
       ),
     [db, id],
   );
-  // Place positions, only to frame the map on open (ticket 18 draws the pins).
+  // Places frame the map on open and block deleting an Interest they use (ticket 18 draws the pins).
   useEffect(
     () =>
       onSnapshot(
         collection(db, "trips", id, "places"),
-        (snap) => setPoints(snap.docs.flatMap((d) => d.get("position") ?? [])),
-        () => setPoints([]),
+        (snap) => setPlaces(snap.docs.map((d) => ({ id: d.id, ...d.data() }) as Place)),
+        () => setPlaces([]),
+      ),
+    [db, id],
+  );
+  useEffect(
+    () =>
+      onSnapshot(
+        collection(db, "trips", id, "interests"),
+        (snap) => setInterests(snap.docs.map((d) => readChild<Interest>(d))),
+        () => setInterests([]),
       ),
     [db, id],
   );
 
   if (deleting) return <main className="center">Deleting…</main>;
   if (trip === null) return noAccess;
-  if (!trip || !points) return null;
+  if (!trip || !places) return null;
 
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {
@@ -58,7 +71,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
 
   return (
     <div className="trip">
-      <TripMap initial={initialView(trip, points)} onCamera={onCamera} />
+      <TripMap initial={initialView(trip, places.flatMap((p) => p.position ?? []))} onCamera={onCamera} />
       <header className="trip-bar">
         <a href="/">Trips</a>
         <h1>{trip.name}</h1>
@@ -78,10 +91,21 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             >
               Save this view
             </button>
+            <button onClick={() => setPanel("interests")}>Interests</button>
             <button onClick={() => setPanel("settings")}>Trip settings</button>
             {trip.createdBy === email && <button onClick={() => setPanel("delete")}>Delete Trip</button>}
             <button onClick={onSignOut}>Sign out</button>
           </nav>
+        )}
+        {panel === "interests" && (
+          <InterestsPanel
+            db={db}
+            tripId={id}
+            email={email}
+            memberEmails={trip.memberEmails}
+            interests={interests}
+            placeInterestIds={places.map((p) => p.interestId)}
+          />
         )}
         {panel === "settings" && (
           <TripForm

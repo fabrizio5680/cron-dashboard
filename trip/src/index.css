@@ -51,3 +51,40 @@ body {
   place-content: center;
   background: #e8eaed;
 }
+.glyph {
+  display: inline-grid;
+  place-content: center;
+  min-width: 1.6rem;
+  height: 1.6rem;
+  padding: 0 0.2rem;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
+  color: #fff;
+  font: bold 0.75rem Roboto, Arial, sans-serif;
+  vertical-align: middle;
+}
+.interests {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.swatches {
+  display: flex;
+  gap: 0.4rem;
+}
+.swatch {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  display: grid;
+  place-content: center;
+}
+.swatch:has(:checked) {
+  outline: 3px solid #202124;
+  outline-offset: 2px;
+}
+.warning {
+  color: #b06000;
+  margin: 0;
+}

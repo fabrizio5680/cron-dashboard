@@ -1,14 +1,15 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { TripSettings } from "./trips";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
 
-// Create and Trip settings share this form: name, start and end dates, IANA time zone.
-export function TripForm({ initial, submitLabel, onSubmit, onCancel }: {
+// Create and Trip settings share this form: name, start and end dates, IANA time zone. `children` adds fields (create: copy Interests).
+export function TripForm({ initial, submitLabel, onSubmit, onCancel, children }: {
   initial: TripSettings;
   submitLabel: string;
   onSubmit: (settings: TripSettings) => Promise<unknown>;
   onCancel: () => void;
+  children?: ReactNode;
 }) {
   const [s, setS] = useState(initial);
   const [error, setError] = useState<string | null>(null);
@@ -46,6 +47,7 @@ export function TripForm({ initial, submitLabel, onSubmit, onCancel }: {
           ))}
         </select>
       </label>
+      {children}
       {error && <p role="alert">Could not save: {error}</p>}
       <div>
         <button type="submit" disabled={busy}>

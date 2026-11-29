@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type Auth, type User } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
+import { copyInterests } from "./children";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
 import { byStartDate, createTrip, type Trip } from "./trips";
@@ -60,6 +61,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   const [error, setError] = useState<string | null>(null);
   const [canCreate, setCanCreate] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [copyFrom, setCopyFrom] = useState("");
   useEffect(
     () =>
       onSnapshot(
@@ -83,9 +85,27 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
         <TripForm
           initial={{ name: "", startDate: "", endDate: "", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }}
           submitLabel="Create Trip"
-          onSubmit={async (s) => location.assign(tripPath(await createTrip(db, email, s)))}
+          onSubmit={async (s) => {
+            const id = await createTrip(db, email, s);
+            if (copyFrom) await copyInterests(db, copyFrom, id, email);
+            location.assign(tripPath(id));
+          }}
           onCancel={() => setCreating(false)}
-        />
+        >
+          {trips.length > 0 && (
+            <label>
+              Copy Interests from
+              <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>
+                <option value="">None</option>
+                {trips.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </TripForm>
       )}
       {trips.length ? (
         <ul>
