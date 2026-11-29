@@ -3,7 +3,7 @@ import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter } from "../editFooter";
 import type { LatLng } from "../google/adapter";
-import { errorText, PickPosition, positionFields, type Draft } from "../places/PlacesPanel";
+import { errorText, FixButtons, PickPosition, positionFields, type Draft, type FixMode } from "../places/PlacesPanel";
 import { euros, nights, parseStayLink, perNightCents, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
@@ -98,13 +98,14 @@ function StayForm({ title, initial, onSave, onCancel }: {
 }
 
 // The Stay card, shown in the pin's info window. The source is derived from the link here, never stored.
-export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted }: {
+export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onFix }: {
   db: Firestore;
   tripId: string;
   email: string;
   memberEmails: string[];
   stay: Stay;
   onDeleted: () => void;
+  onFix: (mode: FixMode) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +161,8 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted }: {
       {error && <p role="alert">{error}</p>}
       <div>
         <button onClick={() => setEditing(true)}>Edit</button>{" "}
-        <button onClick={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))}>Delete</button>
+        <button onClick={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))}>Delete</button>{" "}
+        <FixButtons onFix={onFix} />
       </div>
       <small>{editFooter({ ...stay, memberEmails, now: new Date() })}</small>
     </article>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { serverTimestamp, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter } from "../editFooter";
@@ -61,15 +61,18 @@ export const positionFields = (d: Draft) =>
     : { position: d.position, positionSource: "member" };
 
 // The first step of adding a Place or a Stay: pick a Google search hit, or tap the map (TripView passes the tap on).
-export function PickPosition({ label, what, near, onDraft, onCancel }: {
+// Change place reuses it with the name as the query and `alternative` (Not on Google) in place of the tap hint.
+export function PickPosition({ label, what, near, onDraft, onCancel, initialQuery = "", alternative }: {
   label: string;
   what: string;
   near?: LatLng;
   onDraft: (d: Draft) => void;
   onCancel: () => void;
+  initialQuery?: string;
+  alternative?: ReactNode;
 }) {
   const google = useGoogle();
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [hits, setHits] = useState<PlaceHit[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const attempt = (what: () => Promise<unknown>) => what().then(() => setError(null), (e) => setError(errorText(e)));
@@ -107,12 +110,20 @@ export function PickPosition({ label, what, near, onDraft, onCancel }: {
           ))}
         </ul>
       )}
-      <p>Or tap the map where the {what} is.</p>
+      {alternative ?? <p>Or tap the map where the {what} is.</p>}
       {error && <p role="alert">{error}</p>}
       <button onClick={onCancel}>Cancel</button>
     </section>
   );
 }
+
+// Correcting a match from a Place or Stay card: search again (Change place), or tap a new position (Move pin).
+export type FixMode = "change" | "move";
+export const FixButtons = ({ onFix }: { onFix: (mode: FixMode) => void }) => (
+  <>
+    <button onClick={() => onFix("change")}>Change place</button> <button onClick={() => onFix("move")}>Move pin</button>
+  </>
+);
 
 function PlaceForm({ title, interests, initial, onSave, onCancel }: {
   title: string;
@@ -162,7 +173,7 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
 }
 
 // The Place card, shown in the pin's info window. Any Member edits or deletes the Place.
-export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted }: {
+export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted, onFix }: {
   db: Firestore;
   tripId: string;
   email: string;
@@ -170,6 +181,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
   place: Place & { position: LatLng };
   interests: Interest[];
   onDeleted: () => void;
+  onFix: (mode: FixMode) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +221,8 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
           }
         >
           Delete
-        </button>
+        </button>{" "}
+        <FixButtons onFix={onFix} />
       </div>
       <small>{editFooter({ ...place, memberEmails, now: new Date() })}</small>
     </article>

@@ -29,6 +29,15 @@ service cloud.firestore {
         && d.editedAt == request.time
         && !d.diff(resource.data).affectedKeys().hasAny(['addedBy', 'addedAt']);
     }
+    // The background refresh of a Google position (Places and Stays). Not an edit: no editedBy/editedAt.
+    // It sets a new position, fetch time and place ID, or removes the position and fetch time when Google fails.
+    function positionRefresh() {
+      let d = request.resource.data;
+      return resource.data.positionSource == 'google'
+        && d.positionSource == 'google'
+        && d.diff(resource.data).affectedKeys().hasOnly(['position', 'positionFetchedAt', 'googlePlaceId'])
+        && (!('positionFetchedAt' in d) || d.positionFetchedAt == request.time);
+    }
 
     // Who may create Trips. Edited in the console only.
     match /config/tripCreators {
@@ -89,6 +98,7 @@ service cloud.firestore {
       match /places/{id} {
         allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
         allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
+        allow update: if isMember(tripId) && positionRefresh();
       }
 
       // A Stay has a Place's position fields. Its source is derived from `link` in the app and never stored.
@@ -108,6 +118,7 @@ service cloud.firestore {
       match /stays/{id} {
         allow create: if isMember(tripId) && childCreate(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
         allow update: if isMember(tripId) && memberEdit(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
+        allow update: if isMember(tripId) && positionRefresh();
       }
     }
   }

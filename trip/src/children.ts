@@ -21,9 +21,10 @@ export const editChild = (db: Firestore, tripId: string, kind: ChildKind, id: st
 
 export const deleteChild = (db: Firestore, tripId: string, kind: ChildKind, id: string) => deleteDoc(doc(db, "trips", tripId, kind, id));
 
-// A listener doc as a plain object with its id; a pending server time reads as an estimate, editedAt as a Date.
+// A listener doc as a plain object with its id; a pending server time reads as an estimate, editedAt and positionFetchedAt as Dates.
+const date = (d: DocumentSnapshot, field: string): Date | undefined => d.get(field, { serverTimestamps: "estimate" })?.toDate();
 export const readChild = <T>(d: DocumentSnapshot) =>
-  ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id, editedAt: d.get("editedAt", { serverTimestamps: "estimate" })?.toDate() }) as T &
+  ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id, editedAt: date(d, "editedAt"), positionFetchedAt: date(d, "positionFetchedAt") }) as unknown as T &
     Authorship & { id: string };
 
 // Fresh Interest docs in `to`, added by the copier, keeping names and colours. One batch: a Trip has far fewer than 500.

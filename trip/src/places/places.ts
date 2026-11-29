@@ -11,6 +11,7 @@ export type Place = Authorship & {
   googlePlaceId?: string;
   position?: LatLng;
   positionSource: "google" | "member";
+  positionFetchedAt?: Date;
 };
 
 // query_place_id opens the matched Google place; query is the fallback Google uses when it can't find the ID.
