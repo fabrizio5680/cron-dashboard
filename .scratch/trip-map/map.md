@@ -16,7 +16,7 @@ A handoff-ready spec at `.scratch/trip-map/spec.md` for a standalone, owner-only
   - Places and Stays live in Firestore and are added through a Google Places search box in the app. (Whether FireCMS stays as the fallback editor is reopened by the standalone redraw.)
   - Interests are owner-created, one per Place, global across Trips.
   - "Relative distance" means walking, cycling and public-transport minutes (Google Routes), computed live (Google ToS bans caching durations, see ticket 01).
-  - A Stay is a pasted Booking.com/Airbnb link (name, price, link back, editable position), not an in-map listing search.
+  - A Stay is owner-entered (optional link from any site), not an in-map listing search; see How the Stay paste works.
   - Seed: 15 Amsterdam Places, each with a free-text note. Coffeeshop: Rookies, Original Dampkring, Siberië, Abraxas, Family First, Jolly Joker, Green Place, Grey Area, 1e Hulp, Boerejongens, Prix d'Ami, Barney's Coffeeshop. Smoker-friendly bar: Barney's Uptown, Kashmir Lounge, Café Hill Street Blues (note: reconfirm smoking). Unranked; owner endorses none.
   - Planning-first, usable on phone; each Place links "Open in Google Maps".
 
@@ -28,12 +28,14 @@ A handoff-ready spec at `.scratch/trip-map/spec.md` for a standalone, owner-only
 - [Google Maps Platform for a static page](issues/01-google-maps-platform-for-a-static-page.md): `@vis.gl/react-google-maps` with a Map ID; Routes matrix live in the browser (walk and cycle are beta and need a warning); travel times can't be cached, place IDs can, latitude/longitude for at most 30 days; under EEA billing, shown names must be owner-entered; about $0 a month.
 - [Provision a Maps key and Map ID](issues/06-provision-a-maps-key-and-map-id.md): the key and Map ID are in `cron-dashboard-fb5680`, stored in `~/.config/trip-map/maps.env`; Amsterdam walk, cycle and transit are confirmed; billing is EEA. An allowed-website pattern with `:*` gives a false `ACCESS_DENIED`, so use `http://localhost/*`.
 - [How a Stay comparison looks](issues/04-how-a-stay-comparison-looks.md): a Google Maps-style side panel ranks Stays by Places within 15′ (walk, cycle or transit), and the selected Stay labels the pins with minutes; tapping a Place opens a card with minutes from every Stay in all modes, plus Open in Google Maps. The matrix drawer was rejected.
+- [How the Stay paste works](issues/03-how-the-stay-paste-works.md): any link or none, with Booking.com and Airbnb dates and guests read from the URL; place by Places search or map tap; Airbnb defaults to approximate (±400 m) with a toggle; name required, total € optional; transit departs at 20:00 on the Stay's first evening.
 
 ## Not yet specified
 
 - How the 15 seed Places get in (one-off script vs. paste into the page), and how their place IDs are resolved.
 - How an Interest gets its colour (auto palette vs. owner-picked).
 - How resolved Place positions are refreshed (the 30-day latitude/longitude limit) and how a wrong text-search match is corrected (owner drags the pin, or picks another result).
+- A time-of-day picker for transit minutes (the default is 20:00 on the first evening, per How the Stay paste works).
 - Marking one Stay as booked and what changes when one is.
 
 ## Out of scope
