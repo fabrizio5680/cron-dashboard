@@ -16,7 +16,7 @@ When the owner pastes a Booking.com or Airbnb listing link, what can a private, 
 
 ## Answer
 
-Findings: branch `research/trip-map-booking-airbnb-links` (commit `62a9dd7`), file `research/trip-map-booking-airbnb-links.md`. Local only: the push was refused with HTTP 403, so the owner needs to push it.
+Findings: branch `research/trip-map-booking-airbnb-links` (commit `62a9dd7`), file `research/trip-map-booking-airbnb-links.md`. Pushed to origin.
 
 - **APIs**: neither is available to a private individual. Booking.com's Demand API needs Managed Affiliate Partner status and a contract. Airbnb's API is closed to new access requests.
 - **URL contents**: a Booking.com URL gives `/hotel/<cc>/<slug>`, `checkin`/`checkout`, `group_adults` and `selected_currency`. An Airbnb URL gives `/rooms/<id>`, `check_in`/`check_out`, `adults` and `currency`. Neither URL has a price or coordinates. Short share links can't be parsed offline.

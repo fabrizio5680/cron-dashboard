@@ -17,7 +17,7 @@ What Google Maps Platform pieces does an owner-only, static-export Next.js page 
 
 ## Answer
 
-Findings: branch `research/trip-map-google-maps-platform` (commit `688851c`), file `research/trip-map-google-maps-platform.md`. Local only: the push was refused with HTTP 403, so the owner needs to push it.
+Findings: branch `research/trip-map-google-maps-platform` (commit `688851c`), file `research/trip-map-google-maps-platform.md`. Pushed to origin.
 
 - **Travel times can't be cached.** ToS §3.2.3(b) and SST §20.3 let Routes results keep only latitude/longitude, for at most 30 days. So walk and cycle minutes must be computed live each time they're shown. This reverses the charting decision "cached per Stay–Place pair".
 - **What may be stored**: place IDs indefinitely (refresh after 12 months is recommended), Google-sourced latitude/longitude for at most 30 days, and owner-entered data (names, notes, Interest, coordinates the owner typed or dragged) with no limit.

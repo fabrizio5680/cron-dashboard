@@ -21,4 +21,4 @@ History: a first round on a schematic SVG map styled like the cron dashboard was
 - **Rejected**: B, the Place × Stay matrix drawer. It's readable on desktop but squeezes the map and doesn't work on a phone.
 - **Open, for the spec**: the phone layout (the panel turns into a bottom sheet) is unverified. Some Place matches from text search need checking.
 
-Prototype (primary source): branch `prototype/trip-stay-comparison`, commit `ef11433`, at `.scratch/trip-map/prototype/`. Run it with `bash .scratch/trip-map/prototype/run.sh`. Local only: pushing is still refused with 403.
+Prototype (primary source): branch `prototype/trip-stay-comparison`, commit `ef11433`, at `.scratch/trip-map/prototype/`. Run it with `bash .scratch/trip-map/prototype/run.sh`. Pushed to origin.
