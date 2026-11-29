@@ -25,7 +25,7 @@ _Avoid_: venue, location, POI.
 **Interest**: a Member-defined category of a Place within one Trip (e.g. Coffeeshop, Smoker-friendly bar). Exactly one per Place; shared by the Trip's Members; can be copied into a new Trip. Drives pin colour and filtering.
 _Avoid_: tag (a Place has one Interest, not many).
 
-**Stay**: a candidate accommodation on a Trip, compared against others by distance to Places. A candidate, not a booking.
+**Stay**: an accommodation on a Trip, compared against others by distance to Places. It starts as a candidate. A Member marks it **booked** once it's reserved, and a Trip can have several booked Stays (one per stretch of dates). Unbooked Stays stay on the Trip.
 _Avoid_: hotel, accommodation, booking.
 
 **Member**: a signed-in person with access to a Trip. The creator is the first Member. Any Member adds others by email address, and the Trip appears for them at their next sign-in. Any Member except the creator can leave. All Members are equal, except that only the creator removes Members or deletes the Trip. Items a former Member added stay in the Trip.
