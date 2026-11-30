@@ -46,11 +46,13 @@ export function MembersPanel({ db, tripId, tripName, email, memberEmails, create
 
   return (
     <section className="sheet" aria-label="Members">
-      <ul>
+      <ul className="member-list">
         {memberEmails.map((m) => (
-          <li key={m}>
-            {m}
-            {m === createdBy && " (creator)"}
+          <li key={m} data-initial={m[0].toUpperCase()}>
+            <span>
+              {m}
+              {m === createdBy && <small> (creator)</small>}
+            </span>
             {email === createdBy && m !== createdBy && (
               <>
                 {" "}
@@ -63,6 +65,7 @@ export function MembersPanel({ db, tripId, tripName, email, memberEmails, create
         ))}
       </ul>
       <form
+        className="add-member"
         onSubmit={(e) => {
           e.preventDefault();
           add();

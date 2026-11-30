@@ -395,6 +395,7 @@ input[type="checkbox"] {
 }
 .place-card small {
   color: var(--ink-3);
+  font-size: 12px;
 }
 .card-actions {
   display: flex;
@@ -649,7 +650,7 @@ input[type="checkbox"] {
   border-radius: 999px;
   background: var(--pin);
   color: #fff;
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
 }
 .minutes-pin::after {
@@ -719,6 +720,12 @@ input[type="checkbox"] {
 .minutes th[scope="row"] {
   text-align: left;
   font-weight: normal;
+}
+.minutes caption.table-note {
+  caption-side: bottom;
+  text-align: left;
+  padding-top: 6px;
+  color: var(--ink-2);
 }
 .minutes .selected {
   background: var(--selected);
@@ -826,4 +833,52 @@ input[type="checkbox"] {
   .trip-panel .chip {
     min-height: 40px;
   }
+}
+
+/* Members: one row per email with its initial, the creator marked, Remove at the end. */
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+.member-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.member-list li::before {
+  content: attr(data-initial);
+  display: grid;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tonal);
+  color: var(--on-tonal);
+  font-weight: 500;
+}
+.member-list li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.member-list small {
+  color: var(--ink-3);
+}
+.add-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+.add-member label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  color: var(--ink-2);
+  font-size: 12px;
 }

@@ -52,7 +52,8 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
       >
         {pins.map((p) => (
           <AdvancedMarker
-            key={`${p.id}:${resets[p.id] ?? 0}`}
+            // The form is in the key: swapping a <Pin> for the minutes pill in place leaves the Pin's glyph behind.
+            key={`${p.id}:${resets[p.id] ?? 0}:${p.label ? "pill" : "pin"}`}
             position={p.position}
             title={p.label ? `${p.name}, ${p.label}` : p.name}
             zIndex={p.rank}
@@ -70,7 +71,7 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
                 {p.label}
               </span>
             ) : (
-              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor="#fff" glyphText={p.glyph} scale={p.scale} />
+              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor={p.hollow ? p.color : "#fff"} glyphText={p.glyph} scale={p.scale} />
             )}
           </AdvancedMarker>
         ))}

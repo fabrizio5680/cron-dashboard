@@ -212,7 +212,6 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         at: open.position,
         onClose: () => setOpenPin(null),
         content: (
-          <>
             <PlaceCard
               key={open.id}
               db={db}
@@ -223,9 +222,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               interests={interests}
               onDeleted={() => setOpenPin(null)}
               onFix={(mode) => fix("places", open.id, open.name, mode)}
-            />
-            <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
-          </>
+            >
+              <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+            </PlaceCard>
         ),
       };
 
@@ -243,10 +242,12 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                 pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
               };
             }),
-            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above Places.
+            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
+            // Places, and the Stay the minutes are measured from is drawn larger.
             ...placedStays.map((s) => ({
-              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", rank: 2000,
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
               ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
+              ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),
           ]}
           onPin={(pin) => {
