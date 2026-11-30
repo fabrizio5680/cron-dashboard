@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Firestore } from "firebase/firestore";
+import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter } from "../editFooter";
 import { errorText } from "../errorText";
@@ -7,9 +7,17 @@ import type { LatLng } from "../google/adapter";
 import { Glyph, type Interest } from "../interests/InterestsPanel";
 import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition";
 import { positionFields, type Draft } from "../positions/positions";
-import { mapsLink, pinLook, type Place } from "./places";
+import type { PlaceSort } from "./placeOrder";
+import { mapsLink, pinLook, ratingText, type Place, type Rating } from "./places";
 
-type Fields = { name: string; interestId: string; note: string };
+// The Rating inputs are text while typed; a blank score means no Rating.
+type RatingFields = { score: string; count: string; source: string; takenOn: string };
+type Fields = { name: string; interestId: string; note: string } & RatingFields;
+type Saved = { name: string; interestId: string; note: string; rating?: Rating };
+
+const NO_RATING: RatingFields = { score: "", count: "", source: "", takenOn: "" };
+const ratingFields = (r?: Rating): RatingFields =>
+  r ? { score: String(r.score), count: String(r.count), source: r.source, takenOn: r.takenOn } : NO_RATING;
 
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name);
 
@@ -46,7 +54,7 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
       <PlaceForm
         title={draft.googlePlaceId ? "New Place from search" : "New Place from your tap"}
         interests={interests}
-        initial={{ name: "", interestId: "", note: "" }}
+        initial={{ name: "", interestId: "", note: "", ...NO_RATING }}
         onCancel={onCancel}
         onSave={async (fields) => onAdded((await addChild(db, tripId, "places", email, { ...fields, ...positionFields(draft) })).id)}
       />
@@ -58,10 +66,11 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
   title: string;
   interests: Interest[];
   initial: Fields;
-  onSave: (fields: Fields) => Promise<unknown>;
+  onSave: (fields: Saved) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const [f, setF] = useState(initial);
+  const rated = f.score.trim() !== "";
   const [error, setError] = useState<string | null>(null);
   return (
     <form
@@ -69,7 +78,9 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
-        onSave({ ...f, name: f.name.trim(), note: f.note.trim() }).catch((err) => setError(`Could not save: ${errorText(err)}`));
+        const { score, count, source, takenOn, ...rest } = f;
+        const rating = rated ? { score: Number(score), count: Number(count), source: source.trim(), takenOn } : undefined;
+        onSave({ ...rest, name: f.name.trim(), note: f.note.trim(), ...(rating && { rating }) }).catch((err) => setError(`Could not save: ${errorText(err)}`));
       }}
     >
       <strong>{title}</strong>
@@ -90,6 +101,21 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
       <label>
         Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </label>
+      <fieldset>
+        <legend>Rating (leave the score blank for none)</legend>
+        <label>
+          Score <input type="number" min="0" max="5" step="0.1" value={f.score} onChange={(e) => setF({ ...f, score: e.target.value })} />
+        </label>{" "}
+        <label>
+          Reviews <input type="number" min="0" step="1" value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} required={rated} />
+        </label>{" "}
+        <label>
+          Source <input value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="Google via Wanderlog" required={rated} />
+        </label>{" "}
+        <label>
+          Taken <input type="month" value={f.takenOn} onChange={(e) => setF({ ...f, takenOn: e.target.value })} required={rated} />
+        </label>
+      </fieldset>
       {error && <p role="alert">{error}</p>}
       <div>
         <button type="submit">Save</button>{" "}
@@ -122,9 +148,11 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
       <PlaceForm
         title={`Edit ${place.name}`}
         interests={interests}
-        initial={{ name: place.name, interestId: known ? place.interestId : "", note: place.note ?? "" }}
+        initial={{ name: place.name, interestId: known ? place.interestId : "", note: place.note ?? "", ...ratingFields(place.rating) }}
         onCancel={() => setEditing(false)}
-        onSave={(fields) => editChild(db, tripId, "places", place.id, email, fields).then(() => setEditing(false))}
+        onSave={(fields) =>
+          editChild(db, tripId, "places", place.id, email, { ...fields, rating: fields.rating ?? deleteField() }).then(() => setEditing(false))
+        }
       />
     );
 
@@ -137,6 +165,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
         </span>{" "}
         {look.interest}
       </p>
+      {place.rating && <p>{ratingText(place.rating)}</p>}
       {place.note && <p>{place.note}</p>}
       <a href={mapsLink(place)} target="_blank" rel="noreferrer">
         Open in Google Maps ↗
@@ -155,5 +184,53 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
       </div>
       <small>{editFooter({ ...place, memberEmails, now: new Date() })}</small>
     </article>
+  );
+}
+
+const SORTS: { sort: PlaceSort; label: string }[] = [
+  { sort: "name", label: "A–Z" },
+  { sort: "rating", label: "Rating" },
+  { sort: "minutes", label: "Minutes" },
+];
+
+// The Places whose pins are on the map, in `places` order. A row shows the Interest glyph, the name, the minutes from
+// the selected Stay (the pin label) and the Rating score. The row whose card is open is highlighted.
+export function PlaceList({ places, interests, minutes, sort, onSort, minutesDisabled, openId, onChoose }: {
+  places: Place[];
+  interests: Interest[];
+  minutes: (placeId: string) => string | undefined;
+  sort: PlaceSort;
+  onSort: (sort: PlaceSort) => void;
+  minutesDisabled: boolean;
+  openId?: string;
+  onChoose: (place: Place) => void;
+}) {
+  return (
+    <section className="place-list" aria-label="Places">
+      <div className="chips" aria-label="Sort Places">
+        {SORTS.map((s) => (
+          <button key={s.sort} className="chip" aria-pressed={s.sort === sort} disabled={s.sort === "minutes" && minutesDisabled} onClick={() => onSort(s.sort)}>
+            {s.label}
+          </button>
+        ))}
+      </div>
+      <ol className="stay-list">
+        {places.map((p) => {
+          const look = pinLook(p, interests);
+          return (
+            <li key={p.id}>
+              <button className="place-row" aria-current={p.id === openId || undefined} onClick={() => onChoose(p)}>
+                <span className="glyph" style={{ background: look.color }}>
+                  {look.glyph}
+                </span>
+                <strong>{p.name}</strong>
+                <small>{minutes(p.id)}</small>
+                <small>{p.rating?.score.toFixed(1)}</small>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
   );
 }

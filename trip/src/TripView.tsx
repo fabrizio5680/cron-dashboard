@@ -11,7 +11,8 @@ import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
-import { AddPlace, InterestChips, PlaceCard } from "./places/PlacesPanel";
+import { placeOrder, saveSort, savedSort, sortFor, type PlaceSort } from "./places/placeOrder";
+import { AddPlace, InterestChips, PlaceCard, PlaceList } from "./places/PlacesPanel";
 import { freshness } from "./positions/freshness";
 import { FixPosition, type Fixing } from "./positions/FixPosition";
 import { changePlace, movePin, refreshPosition, pinId, pinRef, type Draft, type PinRef, type PositionKind } from "./positions/positions";
@@ -43,6 +44,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [openPin, setOpenPin] = useState<PinRef | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [fixing, setFixing] = useState<Fixing | null>(null);
+  // Where a chosen list row moves the map; the phone sheet's height (a panel open raises it to half).
+  const [focus, setFocus] = useState<{ at: LatLng } | null>(null);
+  const [sheet, setSheet] = useState<"peek" | "half">("peek");
+  // The Place list sort a Member picked on this device (null: the default). Never written to Firestore.
+  const [placeSort, setPlaceSort] = useState<PlaceSort | null>(() => savedSort(id));
   const google = useGoogle();
   // Items whose refresh this open of the Trip already started, so a snapshot doesn't start it again.
   const refreshing = useRef(new Set<string>());
@@ -59,7 +65,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const placedStays = trip ? stays.filter((s): s is Stay & { position: LatLng } => shown(s)) : [];
   // The transit departure a Member picked on this device (null: the Trip's default). Never written to Firestore.
   const [chosen, setChosen] = useState<Departure | null>(() => savedDeparture(id));
-  const choose = (d: Departure | null) => {
+  const chooseDeparture = (d: Departure | null) => {
     setChosen(d);
     saveDeparture(id, d);
   };
@@ -123,6 +129,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     }
   }, [db, google, id, places, stays]);
 
+  // The row of the open card, whether opened from the row or a pin, scrolls into view.
+  useEffect(() => {
+    document.querySelector('.trip-panel [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+  }, [openPin]);
+
   if (deleting) return <main className="center">Deleting…</main>;
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
@@ -144,6 +155,14 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const panelOrder = [...groups.booked, ...groups.notBooked].map((s) => s.stay);
   const selected = placedStays.find((s) => s.id === selectedId) ?? defaultStay(groups, todayIn(trip.timeZone, now));
   const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
+  const sort = sortFor(placeSort, !!selected);
+  const listed = placeOrder(pinned, sort, (p) => selected && minutesOf(matrices[mode].minutes, selected.id, p.id));
+  // Choosing a list row centres its pin, opens its card, and drops the phone sheet to peek.
+  const choose = (pin: PinRef, at: LatLng) => {
+    setOpenPin(pin);
+    setFocus({ at });
+    setSheet("peek");
+  };
   // Items whose refresh failed lost their position: they are listed for a Member to place again.
   const unplaced = [
     ...places.filter((p) => !p.position).map((p) => ({ kind: "places" as const, id: p.id, name: p.name })),
@@ -167,65 +186,71 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
 
   return (
     <div className="trip">
-      <TripMap
-        initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
-        onCamera={onCamera}
-        pins={[
-          ...pinned.map((p) => ({ id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
-          // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
-          ...placedStays.map((s) => ({
-            id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
-            ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75 } : { color: STAY_RED, glyph: "🛏" }),
-          })),
-        ]}
-        onPin={(pin) => setOpenPin(pinRef(pin))}
-        onDrag={(pin, at) => {
-          const { kind, id: itemId } = pinRef(pin);
-          run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
-        }}
-        onTap={
-          panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position })
-          : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
-          : undefined
-        }
-        card={
-          openStay ? {
-            at: openStay.position,
-            onClose: () => setOpenPin(null),
-            content: (
-              <StayCard
-                key={openStay.id}
-                db={db}
-                tripId={id}
-                email={email}
-                memberEmails={trip.memberEmails}
-                stay={openStay}
-                onDeleted={() => setOpenPin(null)}
-                onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
-              />
-            ),
-          } : open && {
-            at: open.position,
-            onClose: () => setOpenPin(null),
-            content: (
-              <>
-                <PlaceCard
-                  key={open.id}
+      <div className="trip-map">
+        <TripMap
+          initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
+          onCamera={onCamera}
+          pins={[
+            ...pinned.map((p) => ({ id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
+            // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
+            ...placedStays.map((s) => ({
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
+              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75 } : { color: STAY_RED, glyph: "🛏" }),
+            })),
+          ]}
+          onPin={(pin) => {
+            setOpenPin(pinRef(pin));
+            setFocus(null);
+          }}
+          focus={focus}
+          onDrag={(pin, at) => {
+            const { kind, id: itemId } = pinRef(pin);
+            run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
+          }}
+          onTap={
+            panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position })
+            : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
+            : undefined
+          }
+          card={
+            openStay ? {
+              at: openStay.position,
+              onClose: () => setOpenPin(null),
+              content: (
+                <StayCard
+                  key={openStay.id}
                   db={db}
                   tripId={id}
                   email={email}
                   memberEmails={trip.memberEmails}
-                  place={open}
-                  interests={interests}
+                  stay={openStay}
                   onDeleted={() => setOpenPin(null)}
-                  onFix={(mode) => fix("places", open.id, open.name, mode)}
+                  onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
                 />
-                <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
-              </>
-            ),
+              ),
+            } : open && {
+              at: open.position,
+              onClose: () => setOpenPin(null),
+              content: (
+                <>
+                  <PlaceCard
+                    key={open.id}
+                    db={db}
+                    tripId={id}
+                    email={email}
+                    memberEmails={trip.memberEmails}
+                    place={open}
+                    interests={interests}
+                    onDeleted={() => setOpenPin(null)}
+                    onFix={(mode) => fix("places", open.id, open.name, mode)}
+                  />
+                  <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+                </>
+              ),
+            }
           }
-        }
-      />
+        />
+      </div>
       <header className="trip-bar">
         <a href="/">Trips</a>
         <h1>{trip.name}</h1>
@@ -233,7 +258,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           Trip menu
         </button>
       </header>
-      <div className="trip-panel">
+      <div className="trip-panel" data-sheet={panel ? "half" : sheet}>
+        <button className="sheet-handle" aria-label="Lists" aria-expanded={!!panel || sheet === "half"} onClick={() => setSheet(sheet === "half" ? "peek" : "half")} />
         {!panel && (
           <div className="places-bar">
             <button onClick={() => setPanel("addPlace")}>Add Place</button>
@@ -262,11 +288,31 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             groups={groups}
             visibleCount={pinned.length}
             selectedId={selected?.id}
-            onSelect={setSelectedId}
+            openId={openPin?.kind === "stays" ? openPin.id : undefined}
+            onSelect={(stayId) => {
+              setSelectedId(stayId);
+              const s = placedStays.find((x) => x.id === stayId);
+              if (s) choose({ kind: "stays", id: s.id }, s.position);
+            }}
             matrix={matrices[mode]}
             departure={chosen}
             fallback={fallback}
-            onDeparture={choose}
+            onDeparture={chooseDeparture}
+          />
+        )}
+        {!panel && pinned.length > 0 && (
+          <PlaceList
+            places={listed}
+            interests={interests}
+            minutes={label}
+            sort={sort}
+            onSort={(s) => {
+              setPlaceSort(s);
+              saveSort(id, s);
+            }}
+            minutesDisabled={!selected}
+            openId={open?.id}
+            onChoose={(p) => p.position && choose({ kind: "places", id: p.id }, p.position)}
           />
         )}
         {panel === "fix" && fixing && (

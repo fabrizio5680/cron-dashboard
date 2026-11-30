@@ -20,10 +20,14 @@ type Props = {
   // Set only while a tap places something; a tap then doesn't open Google's own place card.
   onTap?: (at: LatLng) => void;
   card?: { at: LatLng; content: ReactNode; onClose: () => void };
+  // Set by choosing a list row: the map centres on `at` and zooms to at least FOCUS_ZOOM. A new object refocuses.
+  focus?: { at: LatLng } | null;
 };
 
+const FOCUS_ZOOM = 16;
+
 // A real Google Map: the Trip's Map ID (vector, no tilt or rotation), Google's POIs and the transit layer.
-function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Props) {
+function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
   return (
     <APIProvider apiKey={import.meta.env.VITE_MAPS_KEY}>
       <Map
@@ -77,12 +81,14 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: 
             />
           ))}
         {card && (
-          <InfoWindow position={card.at} pixelOffset={[0, -40]} onClose={card.onClose}>
+          // A focused pin stays centred: the card opens where it is instead of panning the map.
+          <InfoWindow position={card.at} pixelOffset={[0, -40]} onClose={card.onClose} disableAutoPan={!!focus}>
             {card.content}
           </InfoWindow>
         )}
       </Map>
       <TransitLayer />
+      <Focus focus={focus} />
     </APIProvider>
   );
 }
@@ -99,14 +105,28 @@ function TransitLayer() {
   return null;
 }
 
+function Focus({ focus }: { focus: Props["focus"] }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map || !focus) return;
+    map.panTo(focus.at);
+    map.setZoom(Math.max(map.getZoom() ?? 0, FOCUS_ZOOM));
+  }, [map, focus]);
+  return null;
+}
+
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
 // buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", draws labels as
 // "Label on <name>" and approximate circles as "±400 m around <name>", so no Google call is made.
-function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card }: Props) {
+// A focus moves the printed centre to the pin, so e2e sees it centred.
+function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
   useEffect(() => {
     if (camera) onCamera(camera);
   }, [camera, onCamera]);
+  useEffect(() => {
+    if (focus) setCamera((c) => ({ center: focus.at, zoom: Math.max(c?.zoom ?? 0, FOCUS_ZOOM) }));
+  }, [focus]);
   const text = camera
     ? `center ${camera.center.lat},${camera.center.lng} zoom ${camera.zoom}`
     : "bounds" in initial && `bounds ${initial.bounds.south},${initial.bounds.west} ${initial.bounds.north},${initial.bounds.east}`;

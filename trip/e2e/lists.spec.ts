@@ -1,0 +1,155 @@
+import { expect, test, type Page } from "@playwright/test";
+import { COMPARE } from "../src/google/e2e-fixtures";
+import { readDoc, seedDoc, signIn, wipe } from "./emulator";
+
+// Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
+// The fake map prints its camera ("center lat,lng zoom z"), so a focused pin shows as the map's centre.
+test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
+
+const ANA = "ana@example.com";
+const added = { addedBy: ANA, note: "", positionSource: "member" };
+const rating = (score: number, count: number) => ({ score, count, source: "Google via Wanderlog", takenOn: "2026-11" });
+
+async function seedTrip({ stays = true } = {}) {
+  await wipe();
+  await seedDoc("trips/ams", {
+    name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-04", timeZone: "Europe/Amsterdam",
+    memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
+  });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
+  await seedDoc("trips/ams/interests/bar", { name: "Smoker-friendly bar", color: "#8430ce", addedBy: ANA });
+  await seedDoc("trips/ams/places/rookies", { ...added, name: "Rookies", interestId: "coffee", position: COMPARE.places.rookies, rating: rating(4.6, 3246) });
+  await seedDoc("trips/ams/places/dampkring", { ...added, name: "Dampkring", interestId: "coffee", position: COMPARE.places.dampkring, rating: rating(4.4, 4328) });
+  await seedDoc("trips/ams/places/siberie", { ...added, name: "Siberië", interestId: "bar", position: COMPARE.places.siberie, rating: rating(4.7, 2264) });
+  await seedDoc("trips/ams/places/nowhere", { ...added, name: "Nowhere", interestId: "coffee" });
+  if (stays) {
+    await seedDoc("trips/ams/stays/dam", { ...added, name: "The Savoy", precision: "exact", position: COMPARE.stays.dam });
+    await seedDoc("trips/ams/stays/canal", { ...added, name: "Canal flat", precision: "exact", position: COMPARE.stays.canal });
+  }
+}
+
+async function open(page: Page) {
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await expect(page.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
+}
+
+const placeList = (page: Page) => page.getByRole("region", { name: "Places" });
+const placeRows = (page: Page) => placeList(page).getByRole("listitem").locator("strong");
+const placeRow = (page: Page, name: string) => placeList(page).getByRole("listitem").filter({ hasText: name }).getByRole("button");
+const stayRow = (page: Page, name: string) => page.getByRole("region", { name: "Compare Stays" }).getByRole("listitem").filter({ hasText: name }).getByRole("button");
+const map = (page: Page) => page.getByTestId("map");
+const centre = ({ lat, lng }: { lat: number; lng: number }) => `center ${lat},${lng} zoom 16`;
+
+test.describe("desktop", () => {
+  test.beforeEach(() => seedTrip());
+
+  test("the Place list shows each placed Place's glyph, minutes and Rating; choosing a row centres its pin and opens its card", async ({ page }) => {
+    await open(page);
+    // The Savoy is selected (top-ranked on foot): Dampkring 6′, Siberië 9′, Rookies 16′. Nowhere has no position.
+    await expect(placeRows(page)).toHaveText(["Dampkring", "Siberië", "Rookies"]);
+    await expect(placeRow(page, "Siberië")).toContainText("SB");
+    await expect(placeRow(page, "Siberië")).toContainText("9′");
+    await expect(placeRow(page, "Siberië")).toContainText("4.7");
+
+    await placeRow(page, "Rookies").click();
+    await expect(map(page)).toHaveText(centre(COMPARE.places.rookies));
+    await expect(page.getByRole("heading", { name: "Rookies" })).toBeVisible();
+    await expect(page.getByText("4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026")).toBeVisible();
+    await expect(placeRow(page, "Rookies")).toHaveAttribute("aria-current", "true");
+  });
+
+  test("a pin tap highlights its row; choosing a Stay row selects it, centres it and opens its card", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "Pin: Siberië" }).click();
+    await expect(placeRow(page, "Siberië")).toHaveAttribute("aria-current", "true");
+    await expect(placeRow(page, "Rookies")).not.toHaveAttribute("aria-current", "true");
+
+    await stayRow(page, "Canal flat").click();
+    await expect(stayRow(page, "Canal flat")).toHaveAttribute("aria-pressed", "true");
+    await expect(stayRow(page, "Canal flat")).toHaveAttribute("aria-current", "true");
+    await expect(map(page)).toHaveText(centre(COMPARE.stays.canal));
+    await expect(page.getByRole("heading", { name: "Canal flat" })).toBeVisible();
+    await expect(placeRow(page, "Siberië")).not.toHaveAttribute("aria-current", "true");
+  });
+
+  test("the sort switches the order and is remembered on this device; a chip hides its rows", async ({ page }) => {
+    await open(page);
+    const sort = (name: string) => placeList(page).getByRole("button", { name, exact: true });
+    await expect(sort("Minutes")).toHaveAttribute("aria-pressed", "true");
+    await sort("A–Z").click();
+    await expect(placeRows(page)).toHaveText(["Dampkring", "Rookies", "Siberië"]);
+    await sort("Rating").click();
+    await expect(placeRows(page)).toHaveText(["Siberië", "Rookies", "Dampkring"]);
+
+    await page.reload();
+    await expect(sort("Rating")).toHaveAttribute("aria-pressed", "true");
+    await expect(placeRows(page)).toHaveText(["Siberië", "Rookies", "Dampkring"]);
+
+    await page.getByRole("button", { name: "Coffeeshop", exact: true }).click();
+    await expect(placeRows(page)).toHaveText(["Siberië"]);
+  });
+
+  test("a Member edits and clears a Place's Rating", async ({ page }) => {
+    await open(page);
+    await placeRow(page, "Rookies").click();
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("Score").fill("4.2");
+    await page.getByLabel("Reviews").fill("12");
+    await page.getByLabel("Source").fill("Greenmeister");
+    await page.getByLabel("Taken").fill("2026-10");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("4.2 · 12 reviews · Greenmeister, Oct 2026")).toBeVisible();
+    await expect.poll(async () => (await readDoc("trips/ams/places/rookies"))?.rating).toEqual({ score: 4.2, count: 12, source: "Greenmeister", takenOn: "2026-10" });
+
+    await page.getByRole("button", { name: "Edit" }).click();
+    await page.getByLabel("Score").fill("");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(/reviews ·/)).toHaveCount(0);
+    await expect.poll(async () => (await readDoc("trips/ams/places/rookies"))?.editedBy).toBe(ANA);
+    expect(await readDoc("trips/ams/places/rookies")).not.toHaveProperty("rating");
+  });
+});
+
+test("with no placed Stay the Place list is A–Z and Minutes is disabled", async ({ page }) => {
+  await seedTrip({ stays: false });
+  await open(page);
+  await expect(placeList(page).getByRole("button", { name: "Minutes", exact: true })).toBeDisabled();
+  await expect(placeList(page).getByRole("button", { name: "A–Z", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(placeRows(page)).toHaveText(["Dampkring", "Rookies", "Siberië"]);
+});
+
+test.describe("mobile", () => {
+  test.use({ viewport: { width: 390, height: 800 } });
+  test.beforeEach(() => seedTrip());
+
+  test("the sheet toggles between peek and half; choosing a row drops it to peek and opens the card", async ({ page }) => {
+    await open(page);
+    const handle = page.getByRole("button", { name: "Lists" });
+    await expect(handle).toHaveAttribute("aria-expanded", "false");
+    await expect(page.getByRole("button", { name: "Coffeeshop", exact: true })).toBeVisible();
+    await expect(placeList(page)).toBeHidden();
+
+    // A pin tap leaves the sheet where it is.
+    await page.getByRole("button", { name: "Pin: Siberië" }).click();
+    await expect(handle).toHaveAttribute("aria-expanded", "false");
+
+    await handle.click();
+    await expect(handle).toHaveAttribute("aria-expanded", "true");
+    await expect(placeList(page)).toBeVisible();
+    await handle.click();
+    await expect(placeList(page)).toBeHidden();
+    await handle.click();
+
+    await placeRow(page, "Dampkring").click();
+    await expect(handle).toHaveAttribute("aria-expanded", "false");
+    await expect(placeList(page)).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Dampkring" })).toBeVisible();
+    await expect(map(page)).toHaveText(centre(COMPARE.places.dampkring));
+
+    // Add Place raises the sheet to half.
+    await page.getByRole("button", { name: "Add Place" }).click();
+    await expect(handle).toHaveAttribute("aria-expanded", "true");
+    await expect(page.getByLabel("Search Places")).toBeVisible();
+  });
+});

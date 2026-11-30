@@ -56,12 +56,14 @@ function DeparturePicker({ departure, fallback, onDone }: {
 
 // Mode chips, the Stay list, and Google's required beta warning for walking and cycling.
 // Once any Stay is booked, the booked ones come first and the ranked rest fold into a collapsed, dimmed "Not booked (n)".
-export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, onSelect, matrix, departure, fallback, onDeparture }: {
+// openId: the Stay whose card is open, highlighted.
+export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, onDeparture }: {
   mode: Mode;
   onMode: (m: Mode) => void;
   groups: StayGroups<Stay>;
   visibleCount: number;
   selectedId?: string;
+  openId?: string;
   onSelect: (stayId: string) => void;
   matrix: MatrixState;
   departure: Departure | null;
@@ -74,7 +76,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
     <ol className="stay-list" aria-busy={matrix.pending}>
       {scores.map(({ stay, near, median, buckets }) => (
         <li key={stay.id}>
-          <button className="stay-row" aria-pressed={stay.id === selectedId} onClick={() => onSelect(stay.id)}>
+          <button className="stay-row" aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
             <strong>{stay.name}</strong>
             {stay.booked && <small className="booked">✓ Booked</small>}
             <small>
