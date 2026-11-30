@@ -30,7 +30,12 @@ const SITES = [
   { source: "Airbnb", host: /(^|\.)airbnb\.(com?\.)?[a-z]{2,3}$/, checkIn: "check_in", checkOut: "check_out", guests: "adults", precision: "approximate" },
 ] as const;
 
-const date = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+// The date must round-trip, so 2027-02-30 is dropped rather than rolled over to March.
+const roundTrips = (v: string) => {
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return !Number.isNaN(t) && new Date(t).toISOString().startsWith(v);
+};
+const date = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) && roundTrips(v) ? v : undefined);
 const count = (v: string | null) => (v && /^[1-9]\d*$/.test(v) ? Number(v) : undefined);
 
 // Reads a pasted link offline: it never fetches the listing (both sites' terms forbid it).

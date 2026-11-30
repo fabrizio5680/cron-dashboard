@@ -1,5 +1,7 @@
-import { expect, test } from "vitest";
-import { placeOrder, sortFor } from "./placeOrder";
+import { afterEach, expect, test, vi } from "vitest";
+import { placeOrder, savedSort, sortFor } from "./placeOrder";
+
+afterEach(() => vi.unstubAllGlobals());
 
 const r = (score: number) => ({ score, count: 10, source: "Google via Wanderlog", takenOn: "2026-11" });
 // Minutes from the selected Stay: undefined while not computed, null for no route.
@@ -31,4 +33,15 @@ test("the default is Minutes with a selected Stay and A–Z without; a saved cho
   expect(sortFor("rating", true)).toBe("rating");
   expect(sortFor("name", true)).toBe("name");
   expect(sortFor("minutes", false)).toBe("name");
+});
+
+test.each([
+  ["rating", "rating"],
+  ["minutes", "minutes"],
+  ["an unknown value", null],
+  ["a JSON string", null],
+])("a saved sort of %s reads as %s", (what, expected) => {
+  const raw = { rating: "rating", minutes: "minutes", "an unknown value": "stars", "a JSON string": '"name"' }[what];
+  vi.stubGlobal("localStorage", { getItem: () => raw });
+  expect(savedSort("t1")).toBe(expected);
 });

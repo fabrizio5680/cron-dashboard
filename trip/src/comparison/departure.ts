@@ -17,8 +17,13 @@ export const departureText = (d: Departure) => `${WEEKDAYS[d.weekday]} ${d.time}
 // A Member's chosen departure is kept on this device only, per Trip; null clears it back to the default.
 const storeKey = (tripId: string) => `trip-map:departure:${tripId}`;
 export function savedDeparture(tripId: string): Departure | null {
-  const raw = localStorage.getItem(storeKey(tripId));
-  return raw ? (JSON.parse(raw) as Departure) : null;
+  try {
+    const d = JSON.parse(localStorage.getItem(storeKey(tripId)) ?? "null");
+    const ok = Number.isInteger(d?.weekday) && d.weekday >= 0 && d.weekday <= 6 && /^([01]\d|2[0-3]):[0-5]\d$/.test(d.time);
+    return ok ? { weekday: d.weekday, time: d.time } : null;
+  } catch {
+    return null; // a value this device can't read falls back to the default
+  }
 }
 export function saveDeparture(tripId: string, d: Departure | null) {
   if (d) localStorage.setItem(storeKey(tripId), JSON.stringify(d));

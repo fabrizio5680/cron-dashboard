@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
-import { defaultDeparture, departureText, resolveDeparture } from "./departure";
+import { afterEach, expect, test, vi } from "vitest";
+import { defaultDeparture, departureText, resolveDeparture, saveDeparture, savedDeparture } from "./departure";
+
+const storage = (items: Record<string, string>) => vi.stubGlobal("localStorage", { getItem: (k: string) => items[k] ?? null });
+afterEach(() => vi.unstubAllGlobals());
 
 const AMS = "Europe/Amsterdam";
 const at = (iso: string) => new Date(iso);
@@ -32,4 +35,22 @@ test("the time is wall-clock time in the Trip's own time zone", () => {
 test("a departure reads as its short weekday and time", () => {
   expect(departureText({ weekday: 6, time: "20:00" })).toBe("Sat 20:00");
   expect(departureText({ weekday: 0, time: "07:45" })).toBe("Sun 07:45");
+});
+
+test("a saved departure is read back", () => {
+  const items: Record<string, string> = {};
+  vi.stubGlobal("localStorage", { getItem: (k: string) => items[k] ?? null, setItem: (k: string, v: string) => (items[k] = v) });
+  saveDeparture("t1", { weekday: 2, time: "18:30" });
+  expect(savedDeparture("t1")).toEqual({ weekday: 2, time: "18:30" });
+});
+
+test.each([
+  ["not JSON", "{oops"],
+  ["JSON of the wrong shape", '{"weekday":"Sat","time":"20:00"}'],
+  ["a weekday out of range", '{"weekday":7,"time":"20:00"}'],
+  ["a time that isn't HH:MM", '{"weekday":6,"time":"8pm"}'],
+  ["null", "null"],
+])("a saved departure that is %s reads as none", (_, raw) => {
+  storage({ "trip-map:departure:t1": raw });
+  expect(savedDeparture("t1")).toBeNull();
 });

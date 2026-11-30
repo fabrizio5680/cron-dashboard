@@ -27,5 +27,9 @@ export function sortFor(saved: PlaceSort | null, hasStay: boolean): PlaceSort {
 
 // A Member's sort is kept on this device only, per Trip, like the transit departure.
 const storeKey = (tripId: string) => `trip-map:place-sort:${tripId}`;
-export const savedSort = (tripId: string) => localStorage.getItem(storeKey(tripId)) as PlaceSort | null;
+const SORTS: PlaceSort[] = ["name", "rating", "minutes"];
+export function savedSort(tripId: string): PlaceSort | null {
+  const raw = localStorage.getItem(storeKey(tripId));
+  return SORTS.find((s) => s === raw) ?? null;
+}
 export const saveSort = (tripId: string, sort: PlaceSort) => localStorage.setItem(storeKey(tripId), sort);

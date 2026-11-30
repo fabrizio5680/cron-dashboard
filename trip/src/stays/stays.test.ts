@@ -34,6 +34,16 @@ test.each([
     "https://www.booking.com/hotel/nl/x.html?checkin=1%20May&checkout=2027-5-4&group_adults=two",
     { source: "Booking.com", precision: "exact" },
   ],
+  [
+    "impossible calendar dates are dropped",
+    "https://www.booking.com/hotel/nl/x.html?checkin=2027-02-30&checkout=2027-13-01",
+    { source: "Booking.com", precision: "exact" },
+  ],
+  [
+    "a leap day is kept only in a leap year",
+    "https://www.airbnb.com/rooms/1?check_in=2028-02-29&check_out=2027-02-29",
+    { source: "Airbnb", checkIn: "2028-02-29", precision: "approximate" },
+  ],
   ["no link means no source and an exact position", "", { source: null, precision: "exact" }],
   ["text that isn't a URL has no source", "the savoy", { source: null, precision: "exact" }],
 ])("%s", (_, link, expected) => {
