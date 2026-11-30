@@ -1,6 +1,6 @@
 # 27: Place and Stay lists, and Ratings
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Spec: `.scratch/trip-map/spec.md` (this ticket changes it; decided with the owner on 2026-11-30)
 Decisions: `GLOSSARY.md` (Listing, Rating), `docs/adr/0001-store-third-party-place-ratings.md`
@@ -66,12 +66,20 @@ Decisions: `GLOSSARY.md` (Listing, Rating), `docs/adr/0001-store-third-party-pla
 | Barney's Coffeeshop | 4.6 | 5136 | Google via Wanderlog |
 
 **Checks**
-- [ ] A pure sort module (`placeOrder`, or similar) and its Vitest: each of the three orders, empty values last, ties A–Z, and the default choice
-- [ ] Rules tests: a valid Rating is accepted; a bad shape is denied (score > 5, a missing source, a non-integer count); clearing it is allowed
-- [ ] Seed test updated; a backfill test under the emulator (it matches, reports unmatched names, and leaves other fields alone)
-- [ ] e2e, desktop viewport: choosing a Place row opens its popup and the pin is centred; a pin tap highlights the row; the sort switches order; a chip hides the rows
-- [ ] e2e, mobile viewport: the sheet toggles between peek and half; choosing a row drops it to peek and opens the popup
-- [ ] The spec gets user stories for the lists, the sort and the Rating. Its EEA "never store ratings" line points at the ADR
-- [ ] `scripts/check.sh` passes
+- [x] A pure sort module (`placeOrder`, or similar) and its Vitest: each of the three orders, empty values last, ties A–Z, and the default choice
+- [x] Rules tests: a valid Rating is accepted; a bad shape is denied (score > 5, a missing source, a non-integer count); clearing it is allowed
+- [x] Seed test updated; a backfill test under the emulator (it matches, reports unmatched names, and leaves other fields alone)
+- [x] e2e, desktop viewport: choosing a Place row opens its popup and the pin is centred; a pin tap highlights the row; the sort switches order; a chip hides the rows
+- [x] e2e, mobile viewport: the sheet toggles between peek and half; choosing a row drops it to peek and opens the popup
+- [x] The spec gets user stories for the lists, the sort and the Rating. Its EEA "never store ratings" line points at the ADR
+- [x] `scripts/check.sh` passes
 
 ## Comments
+
+Built on branch `feat/trip-map`.
+
+- **Sort** (`trip/src/places/placeOrder.ts`): `placeOrder(places, sort, minutes)` for A–Z, Rating (highest first) and Minutes (nearest first), with no value last and ties A–Z. `sortFor(saved, hasStay)` gives the default (Minutes with a selected Stay, else A–Z) and turns a saved Minutes into A–Z when no Stay is placed. `savedSort`/`saveSort` keep it in localStorage under `trip-map:place-sort:<tripId>`.
+- **Rating** (`trip/src/places/places.ts`): the `Rating` type and `ratingText` ("4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026"). The Place form (`PlacesPanel.tsx`) has Score, Reviews, Source and Taken (a month input); a blank score saves no Rating, and an edit then deletes the field. Rules: `validRating` in `firebase/trip.rules`, `rating` in both Place field lists.
+- **Lists** (`TripView.tsx`, `PlaceList` in `PlacesPanel.tsx`, `openId` in `ComparisonPanel.tsx`): choosing a row sets `openPin` and a `focus` that `TripMap` pans to (zoom max(current, 16)); the Google InfoWindow skips its auto-pan while focused. The open card's row has `aria-current="true"`, and an effect scrolls it into view. The fake map moves its printed centre on focus, so e2e reads "center lat,lng zoom 16".
+- **Layout** (`index.css`): a CSS grid. Desktop is a 22rem column (bar, then panel) beside the map. At 640px or less the panel is a bottom sheet with a "Lists" handle; `data-sheet="peek"` hides everything but the handle, the bar and the notice. Peek shows the whole bar (Add Place and Add Stay too, not only the chips), so Add Place is reachable without raising the sheet.
+- **Seed and backfill**: `RATINGS` in `trip/scripts/seed-amsterdam.mjs`, written on each seeded Place. `trip/scripts/backfill-ratings.mjs` (`npm run backfill:ratings --prefix trip [-- --prod]`) updates only `rating` on the owner's Amsterdam Places matched by typed name and prints the catalogue names and Places it couldn't match. Its test runs under the seed emulator in its own project ID, so it doesn't disturb the seed test. Not yet run on prod.

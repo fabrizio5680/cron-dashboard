@@ -16,7 +16,7 @@ A signed-in Member opens a Trip and sees:
 
 - its Places, as pins coloured by Interest
 - its Stays, as 🛏 pins
-- a side panel (a bottom sheet on a phone) that ranks Stays by how many Places are within 15 minutes on foot, by bike or by public transport
+- a left column (a bottom sheet on a phone) that ranks Stays by how many Places are within 15 minutes on foot, by bike or by public transport, and lists the Places on the map, sortable by name, Rating or minutes
 
 Selecting a Stay labels every Place pin with its minutes from that Stay. Tapping a Place shows minutes from every Stay in all three modes, plus "Open in Google Maps".
 
@@ -108,6 +108,24 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 63. As a Member, I want the walk and cycle beta warning in the panel footer, so that I know those times are Google beta data.
 64. As a Member on a phone, I want the side panel to become a bottom sheet, so that the map stays usable on a small screen.
 
+### Place and Stay lists
+
+93. As a Member, I want every Place and Stay on the map also in a list, so that I can find one without hunting for its pin.
+94. As a Member, I want choosing a row to centre the map on its pin, zoomed in to at least street level, and open the same card a pin tap opens, so that the list and the map work as one.
+95. As a Member, I want the row of the open card highlighted and scrolled into view, whether I opened it from the row or the pin, so that I can see where it sits in the list.
+96. As a Member, I want the Place list to show only the Places whose pins are on the map, following the Interest chips, so that the list and the map agree.
+97. As a Member, I want each Place row to show its Interest glyph, name, minutes from the selected Stay and Rating score, so that I can compare Places at a glance.
+98. As a Member, I want to sort the Place list A–Z, by Rating or by Minutes, defaulting to Minutes when a Stay is selected and A–Z otherwise, with Places that have no value last and ties A–Z, so that I can pick the best or the nearest.
+99. As a Member, I want my sort remembered per Trip on my device and never shared, so that it doesn't change for the others.
+100. As a Member on a desktop, I want the bar, the Stay list and the Place list in a full-height left column with the map filling the rest, so that a focused pin is never under a panel.
+101. As a Member on a phone, I want the lists in a bottom sheet that I toggle between peek (the handle and the bar: Add Place, Add Stay and the chips) and half by tapping its handle, dropping to peek when I choose a row, so that the map stays usable.
+
+### Ratings
+
+102. As a Member, I want a Place to carry a Rating (score 0–5, review count, source and month taken), shown on its card as "4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026", so that I know how well reviewed it is and how old that figure is.
+103. As a Member, I want to edit or clear a Place's Rating, so that I can correct or drop a stale score.
+104. As the owner, I want the seed to carry each venue's Rating from my catalogue, and a one-off backfill to add them to my existing Amsterdam Places without touching anything else, so that the Rating sort works from day one.
+
 ### Transit departure time
 
 65. As a Member, I want transit times calculated for one weekday and time for all Stays, so that every Stay is compared on the same transit service.
@@ -166,7 +184,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 
 - **Travel times are never stored**, in Firestore or across sessions. Routes `computeRouteMatrix` runs live in the browser, once per mode (Stays × Places), and is held in memory for the session. Transit results are memoised by weekday and time.
 - WALK and BICYCLE are beta, so show a warning in the panel footer.
-- Places: request only Essentials fields (`id`, `location`). Never store or show `displayName`, address or rating with the map, because billing is EEA (Ireland). All shown names are Member-typed.
+- Places: request only Essentials fields (`id`, `location`). Never store or show `displayName` or address with the map, because billing is EEA (Ireland). All shown names are Member-typed. Ratings are stored anyway, as a sourced snapshot, by the owner's choice: see `docs/adr/0001-store-third-party-place-ratings.md`.
 - Place IDs may be stored indefinitely. Google-sourced latitude/longitude may be stored for at most 30 days.
 - "Open in Google Maps" is built from `query_place_id` (free). Without a place ID it falls back to `query=lat,lng`.
 - Every Google call (Places text search/autocomplete, Place Details, Routes matrix) goes through **one Google adapter module** with a small interface: search places, get place location, compute a matrix for one mode. The app takes it by injection, so e2e can swap in a fake.
@@ -174,7 +192,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 ### Data model (named Firestore database `trip-map`, rules in their own file wired through the `firestore` array in `firebase.json`)
 
 - `trips/{tripId}`: `name`; `startDate`, `endDate` (`'YYYY-MM-DD'`); `timeZone` (IANA); `mapCenter {lat, lng}`, `mapZoom` (optional, from "Save this view"); `memberEmails: string[]` (lowercased); `createdBy`; `createdAt`. No edit fields.
-- `trips/{tripId}/places/{id}`: `name` (required); `note`; `interestId` (required); `googlePlaceId?`; `position? {lat, lng}`; `positionSource` (`'google' | 'member'`); `positionFetchedAt?` (only when `'google'`); `addedBy`; `addedAt`; `editedBy?`; `editedAt?`. Only these fields are allowed.
+- `trips/{tripId}/places/{id}`: `name` (required); `note`; `interestId` (required); `googlePlaceId?`; `position? {lat, lng}`; `positionSource` (`'google' | 'member'`); `positionFetchedAt?` (only when `'google'`); `rating? {score (0–5), count (integer ≥ 0), source (non-empty), takenOn ('YYYY-MM')}`; `addedBy`; `addedAt`; `editedBy?`; `editedAt?`. Only these fields are allowed.
 - `trips/{tripId}/stays/{id}`: `name` (required); `link?`; `checkIn?`, `checkOut?` (`checkOut > checkIn` when both are set); `guests?` (integer); `totalPriceCents?` (integer euro cents); `precision` (`'exact' | 'approximate'`); `booked?` (bool, absent when not booked); the same position fields and `googlePlaceId` as a Place; `note`; `addedBy`; `addedAt`; `editedBy?`; `editedAt?`.
   - The source (Booking.com, Airbnb, a domain, or none) is derived from `link` when shown and never stored. It sets the default `precision` once, at create: Airbnb is approximate, everything else exact. How the pin was placed never changes `precision`.
   - The per-night price is computed when shown.
@@ -227,7 +245,9 @@ Written in erasable TypeScript only (no enums), so Node 24 runs them directly fo
 
 ### UI composition
 
-- A full-bleed map with a side panel (a bottom sheet on a phone). The panel holds mode chips, Interest chips, the Stay list (booked group, then a collapsed "Not booked (n)"), and the beta footer.
+- Desktop (over 640px): a full-height left column holds the bar (Add Place, Add Stay, Interest chips, "Not on the map"), the Stay list (mode chips, booked group, then a collapsed "Not booked (n)", the beta footer), then the Place list. The map fills the rest. On a phone the map is on top and the same content sits in a bottom sheet with two heights, peek and half; choosing a row drops it to peek, a pin tap leaves it, and opening Add Place, Add Stay, Fix position or the Trip menu raises it to half. Those panels replace the lists while open.
+- Choosing a list row pans the map to centre the pin, zooms to max(current, 16) and opens its card; choosing a Stay row also selects it. The open card's row is highlighted.
+- The Place list sort (A–Z, Rating, Minutes) is a pure module (`trip/src/places/placeOrder.ts`) and is kept per Trip in the device's localStorage, like the transit departure.
 - Place card (info window): name, Interest, note, a minutes table for every Stay × 3 modes (selected Stay highlighted, unbooked greyed below, transit header showing the departure), "Open in Google Maps ↗", Change place, Move pin, and the edit footer.
 - Stay card: source, link button (if any), dates, guests, total and per-night price, precision toggle, Booked toggle, note, Change place, Move pin, edit footer.
 - Stay pins are red 🛏. Booked Stays get a check. Unbooked Stays, once any Stay is booked, are grey and smaller. Approximate Stays get a ±400 m circle.
@@ -274,7 +294,7 @@ Manual checks the build must do once against live Google, outside automated test
 
 - "Near me", live location, offline map tiles (offline tiles breach the Maps ToS).
 - Browsing or searching Booking.com or Airbnb listings in the map; any Booking.com or Airbnb API; fetching listing pages.
-- Ranking or reviewing Places; showing Google names, addresses, ratings or photos.
+- Members reviewing Places; fetching live ratings; showing Google names, addresses or photos. Stored Ratings are in scope (`docs/adr/0001-store-third-party-place-ratings.md`).
 - Storing travel times anywhere beyond session memory.
 - App-sent invite email; request-access flow; tracking whether an invitee has signed in.
 - Ownership transfer or creator leave.
