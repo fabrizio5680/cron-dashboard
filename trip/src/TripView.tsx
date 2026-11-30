@@ -138,12 +138,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
 
+  // Resolves false on failure, after showing it.
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {
       await what();
       setNotice(done);
+      return true;
     } catch (e) {
       setNotice(`Failed: ${(e as Error).message}`);
+      return false;
     }
   };
 
@@ -205,7 +208,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           focus={focus}
           onDrag={(pin, at) => {
             const { kind, id: itemId } = pinRef(pin);
-            run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
+            return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
           onTap={
             panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position })

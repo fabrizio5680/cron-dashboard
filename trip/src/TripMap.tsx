@@ -15,8 +15,8 @@ type Props = {
   onCamera: (camera: Camera) => void;
   pins: MapPin[];
   onPin: (id: string) => void;
-  // A pin dragged to a new position.
-  onDrag: (id: string, at: LatLng) => void;
+  // A pin dragged to a new position. Resolves false when the move failed, and the pin goes back to its stored position.
+  onDrag: (id: string, at: LatLng) => Promise<boolean>;
   // Set only while a tap places something; a tap then doesn't open Google's own place card.
   onTap?: (at: LatLng) => void;
   card?: { at: LatLng; content: ReactNode; onClose: () => void };
@@ -28,6 +28,8 @@ const FOCUS_ZOOM = 16;
 
 // A real Google Map: the Trip's Map ID (vector, no tilt or rotation), Google's POIs and the transit layer.
 function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
+  // Bumped per pin when a drag fails: the new key remounts the marker at its stored position, not where it was dropped.
+  const [resets, setResets] = useState<Record<string, number>>({});
   return (
     <APIProvider apiKey={import.meta.env.VITE_MAPS_KEY}>
       <Map
@@ -48,11 +50,13 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
       >
         {pins.map((p) => (
           <AdvancedMarker
-            key={p.id}
+            key={`${p.id}:${resets[p.id] ?? 0}`}
             position={p.position}
             title={p.name}
             onClick={() => onPin(p.id)}
-            onDragEnd={(e) => e.latLng && onDrag(p.id, e.latLng.toJSON())}
+            onDragEnd={async (e) => {
+              if (e.latLng && !(await onDrag(p.id, e.latLng.toJSON()))) setResets((r) => ({ ...r, [p.id]: (r[p.id] ?? 0) + 1 }));
+            }}
           >
             <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} scale={p.scale} />
           </AdvancedMarker>
