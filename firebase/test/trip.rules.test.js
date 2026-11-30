@@ -373,3 +373,31 @@ test('refresh: may change the place ID but not remove it', async () => {
     await assertFails(updateDoc(doc(as(MARCO), path), { position: MOVED, positionFetchedAt: serverTimestamp(), googlePlaceId: deleteField() }));
   }
 });
+
+// --- Ticket 27: a Place's Rating (docs/adr/0001-store-third-party-place-ratings.md).
+const RATING = { score: 4.6, count: 3246, source: 'Google via Wanderlog', takenOn: '2026-11' };
+
+test('Place Rating: created and edited with a valid shape, cleared by a Member edit', async () => {
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await assertSucceeds(setDoc(doc(as(ANA), `${TRIP}/places/r`), tapped('ana@example.com', { rating: RATING })));
+  await seed(PLACE, { ...tapped('ana@example.com'), addedAt: new Date(0) });
+  const db = as(MARCO);
+  await assertSucceeds(updateDoc(doc(db, PLACE), edit('marco@example.com', { rating: { ...RATING, score: 5, count: 0 } })));
+  await assertSucceeds(updateDoc(doc(db, PLACE), edit('marco@example.com', { rating: { ...RATING, score: 0 } })));
+  await assertSucceeds(updateDoc(doc(db, PLACE), edit('marco@example.com', { rating: deleteField() })));
+});
+
+test('Place Rating: a bad shape is denied', async () => {
+  await seed(PLACE, { ...tapped('ana@example.com'), addedAt: new Date(0) });
+  const { source, ...noSource } = RATING;
+  for (const rating of [
+    { ...RATING, score: 5.1 }, { ...RATING, score: -1 }, { ...RATING, score: '4.6' },
+    noSource, { ...RATING, source: '' },
+    { ...RATING, count: 1.5 }, { ...RATING, count: -1 },
+    { ...RATING, takenOn: '2026-11-30' }, { ...RATING, takenOn: 'Nov 2026' },
+    { ...RATING, url: 'https://wanderlog.com' }, 4.6,
+  ]) {
+    await assertFails(setDoc(doc(as(ANA), `${TRIP}/places/bad`), tapped('ana@example.com', { rating })));
+    await assertFails(updateDoc(doc(as(ANA), PLACE), edit('ana@example.com', { rating })));
+  }
+});

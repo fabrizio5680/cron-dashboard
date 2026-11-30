@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { mapsLink, pinLook } from "./places";
+import { mapsLink, pinLook, ratingText } from "./places";
 
 const AT = { lat: 52.363, lng: 4.882 };
 
@@ -14,4 +14,11 @@ test("a pin takes its Interest's colour and glyph, or the grey ? when the Intere
   const interests = [{ id: "i1", name: "Smoker-friendly bar", color: "#8430ce" }];
   expect(pinLook({ interestId: "i1" }, interests)).toEqual({ color: "#8430ce", glyph: "SB", interest: "Smoker-friendly bar" });
   expect(pinLook({ interestId: "gone" }, interests)).toEqual({ color: "#5f6368", glyph: "?", interest: "No Interest" });
+});
+
+test("a Rating reads as score, review count, source and month taken", () => {
+  expect(ratingText({ score: 4.6, count: 3246, source: "Google via Wanderlog", takenOn: "2026-11" })).toBe(
+    "4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026",
+  );
+  expect(ratingText({ score: 4, count: 1, source: "Greenmeister", takenOn: "2026-09" })).toBe("4.0 · 1 review · Greenmeister, Sep 2026");
 });
