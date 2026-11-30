@@ -13,7 +13,8 @@ export type PlaceHit = { id: string; label: string };
 export interface GoogleAdapter {
   searchPlaces(query: string, near?: LatLng): Promise<PlaceHit[]>;
   // null when Google no longer knows the place (NOT_FOUND or closed). The returned id may differ from the one asked for.
-  getPlaceLocation(placeId: string): Promise<{ id: string; location: LatLng } | null>;
+  // refresh: a background position refresh, which must not end (or bill against) a Member's search session.
+  getPlaceLocation(placeId: string, opts?: { refresh?: boolean }): Promise<{ id: string; location: LatLng } | null>;
   // Minutes from each origin (row) to each destination (column), null where there is no route. Never stored.
   computeMatrix(mode: Mode, origins: LatLng[], destinations: LatLng[], departure?: Date): Promise<(number | null)[][]>;
 }

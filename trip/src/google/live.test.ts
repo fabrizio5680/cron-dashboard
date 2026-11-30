@@ -39,6 +39,25 @@ test("place location asks Place Details for the Essentials id and location, endi
   expect(calls[2].url).toBe("https://places.googleapis.com/v1/places/ChIJ1");
 });
 
+test("a background refresh sends no session token and leaves a Member's search session open", async () => {
+  answer(200, { suggestions: [] });
+  const google = createLiveGoogle("KEY");
+  await google.searchPlaces("rookies");
+  const token = JSON.parse(calls[0].init.body as string).sessionToken;
+  answer(200, { id: "ChIJ9", location: { latitude: 52.3, longitude: 4.8 } });
+  await google.getPlaceLocation("ChIJ9", { refresh: true });
+  expect(calls[1].url).toBe("https://places.googleapis.com/v1/places/ChIJ9");
+
+  await google.getPlaceLocation("ChIJ1");
+  expect(calls[2].url).toBe(`https://places.googleapis.com/v1/places/ChIJ1?sessionToken=${token}`);
+});
+
+test("an error answer that isn't JSON still names Google's status", async () => {
+  vi.stubGlobal("fetch", async () => new Response("<html>Bad Gateway</html>", { status: 502 }));
+  await expect(createLiveGoogle("KEY").getPlaceLocation("x")).rejects.toThrow("Google answered 502");
+  await expect(createLiveGoogle("KEY").computeMatrix("WALK", [pt(0)], [pt(1)])).rejects.toThrow("Google answered 502");
+});
+
 test("place location is null when Google no longer knows the place; other errors throw", async () => {
   answer(404, { error: { status: "NOT_FOUND" } });
   expect(await createLiveGoogle("KEY").getPlaceLocation("gone")).toBeNull();

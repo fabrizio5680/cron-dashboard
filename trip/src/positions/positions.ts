@@ -34,7 +34,7 @@ export async function refreshPosition(db: Firestore, google: GoogleAdapter, trip
   const drop = () => updateDoc(ref, { position: deleteField(), positionFetchedAt: deleteField() });
   let found;
   try {
-    found = item.googlePlaceId ? await google.getPlaceLocation(item.googlePlaceId) : null;
+    found = item.googlePlaceId ? await google.getPlaceLocation(item.googlePlaceId, { refresh: true }) : null;
   } catch (e) {
     if (expired) await drop();
     throw e;

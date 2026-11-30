@@ -14,7 +14,7 @@ export function createLiveGoogle(mapsKey: string): GoogleAdapter {
       headers: { "Content-Type": "application/json", "X-Goog-Api-Key": mapsKey, "X-Goog-FieldMask": fieldMask },
       body: body && JSON.stringify(body),
     });
-    const json = await res.json();
+    const json = await res.json().catch(() => ({})); // an error page from a proxy is not JSON
     return { status: res.status, json, error: () => new Error(json.error?.message ?? `Google answered ${res.status}`) };
   }
 
@@ -31,9 +31,9 @@ export function createLiveGoogle(mapsKey: string): GoogleAdapter {
         s.placePrediction ? [{ id: s.placePrediction.placeId, label: s.placePrediction.text.text }] : [],
       );
     },
-    async getPlaceLocation(placeId) {
-      const token = session;
-      session = null;
+    async getPlaceLocation(placeId, opts) {
+      const token = opts?.refresh ? null : session;
+      if (!opts?.refresh) session = null;
       const r = await call(`${PLACES}/places/${encodeURIComponent(placeId)}${token ? `?sessionToken=${token}` : ""}`, "id,location");
       if (r.status === 404) return null;
       if (r.status !== 200) throw r.error();
