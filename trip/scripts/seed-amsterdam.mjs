@@ -14,8 +14,8 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { pickColour } from "../src/interests/colour.ts";
 
 export const OWNER = "fabrizio5680@gmail.com";
-const PROJECT = "cron-dashboard-fb5680";
-const DATABASE = "trip-map";
+export const PROJECT = "cron-dashboard-fb5680";
+export const DATABASE = "trip-map";
 const CENTRE = { lat: 52.3731, lng: 4.8926 }; // the Dam
 // Text Search accepts only a rectangle for locationRestriction: roughly the Amsterdam municipality.
 const AMSTERDAM = { low: { latitude: 52.278, longitude: 4.728 }, high: { latitude: 52.431, longitude: 5.079 } };
@@ -23,7 +23,7 @@ const AMSTERDAM = { low: { latitude: 52.278, longitude: 4.728 }, high: { latitud
 const COFFEESHOP = "Coffeeshop";
 const BAR = "Smoker-friendly bar";
 // [typed name, Interest, Text Search query]. The typed name is what gets stored, never Google's.
-// From the owner's venue catalogue of 29 November 2026; its Google ratings are not stored (EEA terms).
+// From the owner's venue catalogue of 29 November 2026.
 const PLACES = [
   ["The Rookies", COFFEESHOP, "Rookies coffeeshop Korte Leidsedwarsstraat 145 Amsterdam"],
   ["Original Dampkring", COFFEESHOP, "Dampkring coffeeshop Handboogstraat 29 Amsterdam"],
@@ -48,6 +48,36 @@ const PLACES = [
   ["Tweede Kamer", COFFEESHOP, "Tweede Kamer coffeeshop Heisteeg 6 Amsterdam"],
   ["Barney's Coffeeshop", COFFEESHOP, "Barney's Coffeeshop Haarlemmerstraat 102 Amsterdam"],
 ];
+// Each Place's Rating from the same catalogue: [score, review count, source, takenOn]. Most are Google's scores, stored
+// by the owner's choice (docs/adr/0001-store-third-party-place-ratings.md).
+const WL = "Google via Wanderlog";
+const GM = "Greenmeister";
+export const RATINGS = Object.fromEntries(
+  [
+    ["The Rookies", 4.6, 3246, WL],
+    ["Original Dampkring", 4.4, 4328, WL],
+    ["Siberië", 4.7, 2264, WL],
+    ["Abraxas", 4.6, 6287, WL],
+    ["Family First", 4.5, 887, WL],
+    ["Barney's Uptown", 4.6, 1821, WL],
+    ["Kashmir Lounge", 4.4, 1164, WL],
+    ["Café Hill Street Blues", 4.6, 4086, WL],
+    ["Jolly Joker", 4.4, 1831, "Google via Verdex", "2026-09"],
+    ["Green Place Nieuwmarkt", 4.3, 1425, WL],
+    ["Green Place Haarlemmerstraat", 4.6, 13, GM],
+    ["Grey Area", 4.6, 4204, WL],
+    ["1e Hulp", 4.1, 16, GM],
+    ["Boerejongens Centrum", 4.5, 5818, WL],
+    ["Prix d'Ami", 4.4, 10905, WL],
+    ["Het Ballonnetje", 4.6, 1031, WL],
+    ["Terps Army Centrum", 4.7, 1735, WL],
+    ["Terps Army 2", 4.6, 1641, WL],
+    ["Bagheera", 4.5, 960, WL],
+    ["The Plug Utopia", 4.4, 1098, WL],
+    ["Tweede Kamer", 4.5, 1176, WL],
+    ["Barney's Coffeeshop", 4.6, 5136, WL],
+  ].map(([name, score, count, source, takenOn = "2026-11"]) => [name, { score, count, source, takenOn }]),
+);
 const BYO = "No cannabis sales: bring your own.";
 const NOTES = {
   "Siberië": "Dutch Passion Purple #1 reported here in July 2020; ask staff what they stock now.",
@@ -95,7 +125,7 @@ export async function seed(db, { start, end, search, ask, log = console.log }) {
   }
   for (const { name, interest, hit } of keep)
     batch.create(trip.collection("places").doc(), {
-      name, note: NOTES[name] ?? "", interestId: interestId[interest],
+      name, note: NOTES[name] ?? "", interestId: interestId[interest], rating: RATINGS[name],
       googlePlaceId: hit.id, position: hit.location, positionSource: "google", positionFetchedAt: now, ...added,
     });
   batch.set(db.doc("config/tripCreators"), { emails: FieldValue.arrayUnion(OWNER) }, { merge: true });

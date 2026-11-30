@@ -56,9 +56,12 @@ test("seeds Amsterdam with its Interests and confirmed Places, merges the allowl
     { ...rookies, id: undefined, interestId: interestOf[rookies.interestId], addedAt: undefined, positionFetchedAt: undefined },
     {
       id: undefined, name: "The Rookies", note: "", interestId: "Coffeeshop", googlePlaceId: "gid-Rookies", position: { lat: 52.37, lng: 4.89 },
+      rating: { score: 4.6, count: 3246, source: "Google via Wanderlog", takenOn: "2026-11" },
       positionSource: "google", positionFetchedAt: undefined, addedBy: OWNER, addedAt: undefined,
     },
   );
+  assert.ok(places.every((p) => p.rating?.score > 0));
+  assert.deepEqual(places.find((p) => p.name === "1e Hulp").rating, { score: 4.1, count: 16, source: "Greenmeister", takenOn: "2026-11" });
   assert.ok(rookies.positionFetchedAt.toDate() instanceof Date && rookies.addedAt.toDate() instanceof Date);
 
   assert.deepEqual((await db.doc("config/tripCreators").get()).data().emails.sort(), [OWNER, "marco@example.com"].sort());
