@@ -22,10 +22,18 @@ step "web typecheck"
 step "web unit tests"
 npm test --prefix web --silent
 
+step "trip typecheck"
+(cd trip && npx tsc --noEmit)
+
+step "trip unit tests"
+npm test --prefix trip --silent
+
 if [ "${1:-}" = "--full" ]; then
   step "agent tests (emulators)";  npm test --prefix agent --silent
   step "rules tests (emulators)";  npm test --prefix firebase --silent
   step "web e2e (emulators)";      npm run test:e2e:emulators --prefix web --silent
+  step "trip e2e (emulators)";     npm run test:e2e:emulators --prefix trip --silent
+  step "trip seed (emulators)";    npm run test:seed --prefix trip --silent
 fi
 
 printf '\nall checks passed\n'

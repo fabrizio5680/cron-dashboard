@@ -1,1 +1,11 @@
-{ "projects": { "default": "cron-dashboard-fb5680" } }
+{
+  "projects": { "default": "cron-dashboard-fb5680" },
+  "targets": {
+    "cron-dashboard-fb5680": {
+      "hosting": {
+        "dashboard": ["cron-dashboard-fb5680"],
+        "trip": ["trip-map-fb5680"]
+      }
+    }
+  }
+}

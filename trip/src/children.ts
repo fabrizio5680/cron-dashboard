@@ -1,0 +1,36 @@
+import {
+  addDoc, collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc, writeBatch,
+  type DocumentSnapshot, type Firestore,
+} from "firebase/firestore";
+import type { Authorship } from "./editFooter";
+
+// Places, Stays and Interests share these write paths, matching childCreate() and memberEdit() in firebase/trip.rules.
+export type ChildKind = "places" | "stays" | "interests";
+
+const kindOf = (db: Firestore, tripId: string, kind: ChildKind) => collection(db, "trips", tripId, kind);
+
+// The create stamp: the rules fix addedBy to the caller and addedAt to server time, and forbid edit fields.
+export const added = (email: string) => ({ addedBy: email, addedAt: serverTimestamp() });
+
+export const addChild = (db: Firestore, tripId: string, kind: ChildKind, email: string, fields: object) =>
+  addDoc(kindOf(db, tripId, kind), { ...fields, ...added(email) });
+
+// A Member edit. The position refresh (ticket 24) must not use this: it is not an edit.
+export const editChild = (db: Firestore, tripId: string, kind: ChildKind, id: string, email: string, fields: object) =>
+  updateDoc(doc(db, "trips", tripId, kind, id), { ...fields, editedBy: email, editedAt: serverTimestamp() });
+
+export const deleteChild = (db: Firestore, tripId: string, kind: ChildKind, id: string) => deleteDoc(doc(db, "trips", tripId, kind, id));
+
+// A listener doc as a plain object with its id; a pending server time reads as an estimate, editedAt and positionFetchedAt as Dates.
+const date = (d: DocumentSnapshot, field: string): Date | undefined => d.get(field, { serverTimestamps: "estimate" })?.toDate();
+export const readChild = <T>(d: DocumentSnapshot) =>
+  ({ ...d.data({ serverTimestamps: "estimate" }), id: d.id, editedAt: date(d, "editedAt"), positionFetchedAt: date(d, "positionFetchedAt") }) as unknown as T &
+    Authorship & { id: string };
+
+// Fresh Interest docs in `to`, added by the copier, keeping names and colours. One batch: a Trip has far fewer than 500.
+export async function copyInterests(db: Firestore, from: string, to: string, email: string) {
+  const source = await getDocs(kindOf(db, from, "interests"));
+  const batch = writeBatch(db);
+  source.docs.forEach((d) => batch.set(doc(kindOf(db, to, "interests")), { name: d.get("name"), color: d.get("color"), ...added(email) }));
+  await batch.commit();
+}

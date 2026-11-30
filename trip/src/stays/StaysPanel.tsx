@@ -1,0 +1,183 @@
+import { useState } from "react";
+import { deleteField, type Firestore } from "firebase/firestore";
+import { addChild, deleteChild, editChild } from "../children";
+import { editFooter } from "../editFooter";
+import { errorText } from "../errorText";
+import type { LatLng } from "../google/adapter";
+import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition";
+import { positionFields, type Draft } from "../positions/positions";
+import { euros, nights, parseStayLink, perNightCents, type Stay } from "./stays";
+
+// Every field as typed; empty optional ones are left out on create and deleted on edit.
+type Form = { link: string; name: string; checkIn: string; checkOut: string; guests: string; total: string; note: string };
+
+function stayDoc(f: Form, missing?: () => unknown) {
+  const optional = {
+    link: f.link.trim(),
+    checkIn: f.checkIn,
+    checkOut: f.checkOut,
+    guests: f.guests && Number(f.guests),
+    totalPriceCents: f.total && Math.round(Number(f.total) * 100),
+  };
+  const kept = Object.entries(optional).flatMap(([k, v]) => (v !== "" ? [[k, v]] : missing ? [[k, missing()]] : []));
+  return { name: f.name.trim(), note: f.note.trim(), ...Object.fromEntries(kept) };
+}
+
+// Pick a position like a Place, then type the Stay. Its link sets the starting precision, once, here.
+export function AddStay({ db, tripId, email, near, draft, onDraft, onAdded, onCancel }: {
+  db: Firestore;
+  tripId: string;
+  email: string;
+  near?: LatLng;
+  draft: Draft | null;
+  onDraft: (d: Draft) => void;
+  onAdded: (id: string) => void;
+  onCancel: () => void;
+}) {
+  if (!draft) return <PickPosition label="Add Stay" what="Stay" near={near} onDraft={onDraft} onCancel={onCancel} />;
+  return (
+    <StayForm
+      title={draft.googlePlaceId ? "New Stay from search" : "New Stay from your tap"}
+      initial={{ link: "", name: "", checkIn: "", checkOut: "", guests: "", total: "", note: "" }}
+      onCancel={onCancel}
+      onSave={async (f) => {
+        const fields = { ...stayDoc(f), precision: parseStayLink(f.link).precision, ...positionFields(draft) };
+        onAdded((await addChild(db, tripId, "stays", email, fields)).id);
+      }}
+    />
+  );
+}
+
+function StayForm({ title, initial, onSave, onCancel }: {
+  title: string;
+  initial: Form;
+  onSave: (f: Form) => Promise<unknown>;
+  onCancel: () => void;
+}) {
+  const [f, setF] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const field = (key: keyof Form, label: string, type = "text", extra = {}) => (
+    <label>
+      {label} <input type={type} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
+    </label>
+  );
+  // A Booking.com or Airbnb link fills in what its URL says; the Member can still change it.
+  const pasteLink = (link: string) => {
+    const { checkIn, checkOut, guests } = parseStayLink(link);
+    setF({ ...f, link, ...(checkIn && { checkIn }), ...(checkOut && { checkOut }), ...(guests && { guests: String(guests) }) });
+  };
+  return (
+    <form
+      className="sheet"
+      aria-label={title}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (f.checkIn && f.checkOut && f.checkOut <= f.checkIn) return setError("Check-out must be after check-in");
+        onSave(f).catch((err) => setError(`Could not save: ${errorText(err)}`));
+      }}
+    >
+      <strong>{title}</strong>
+      <label>
+        Link <input type="url" value={f.link} onChange={(e) => pasteLink(e.target.value)} placeholder="Booking.com, Airbnb or any listing" />
+      </label>
+      {field("name", "Name", "text", { required: true })}
+      {field("checkIn", "Check-in", "date")}
+      {field("checkOut", "Check-out", "date")}
+      {field("guests", "Guests", "number", { min: 1, step: 1 })}
+      {field("total", "Total price (€)", "number", { min: 0, step: 0.01 })}
+      <label>
+        Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button type="submit">Save</button>{" "}
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// The Stay card, shown in the pin's info window. The source is derived from the link here, never stored.
+export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onFix }: {
+  db: Firestore;
+  tripId: string;
+  email: string;
+  memberEmails: string[];
+  stay: Stay;
+  onDeleted: () => void;
+  onFix: (mode: FixMode) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
+  const { link, checkIn, checkOut, guests, totalPriceCents } = stay;
+  const perNight = perNightCents(totalPriceCents, checkIn, checkOut);
+
+  if (editing)
+    return (
+      <StayForm
+        title={`Edit ${stay.name}`}
+        initial={{
+          link: link ?? "", name: stay.name, checkIn: checkIn ?? "", checkOut: checkOut ?? "", guests: guests?.toString() ?? "",
+          total: totalPriceCents === undefined ? "" : String(totalPriceCents / 100), note: stay.note ?? "",
+        }}
+        onCancel={() => setEditing(false)}
+        onSave={(f) => editChild(db, tripId, "stays", stay.id, email, stayDoc(f, deleteField)).then(() => setEditing(false))}
+      />
+    );
+
+  return (
+    <article className="sheet place-card">
+      <h2>{stay.name}</h2>
+      <p>{parseStayLink(link ?? "").source ?? "No link"}</p>
+      {link && (
+        <a href={link} target="_blank" rel="noreferrer">
+          Open listing ↗
+        </a>
+      )}
+      {(checkIn || checkOut) && (
+        <p>
+          {checkIn ?? "?"} → {checkOut ?? "?"}
+          {checkIn && checkOut && ` · ${nights(checkIn, checkOut)} nights`}
+        </p>
+      )}
+      {guests !== undefined && <p>{guests === 1 ? "1 guest" : `${guests} guests`}</p>}
+      {totalPriceCents !== undefined && (
+        <p>
+          {euros(totalPriceCents)} total{perNight !== null && ` · ${euros(perNight)} a night`}
+        </p>
+      )}
+      <label>
+        <input
+          type="checkbox"
+          checked={stay.precision === "approximate"}
+          onChange={(e) =>
+            editChild(db, tripId, "stays", stay.id, email, { precision: e.target.checked ? "approximate" : "exact" }).catch(failed("save"))
+          }
+        />{" "}
+        Approximate location (±400 m)
+      </label>
+      {/* Stored as true, or absent when not booked. */}
+      <label>
+        <input
+          type="checkbox"
+          checked={!!stay.booked}
+          onChange={(e) =>
+            editChild(db, tripId, "stays", stay.id, email, { booked: e.target.checked || deleteField() }).catch(failed("save"))
+          }
+        />{" "}
+        Booked
+      </label>
+      {stay.note && <p>{stay.note}</p>}
+      {error && <p role="alert">{error}</p>}
+      <div>
+        <button onClick={() => setEditing(true)}>Edit</button>{" "}
+        <button onClick={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))}>Delete</button>{" "}
+        <FixButtons onFix={onFix} />
+      </div>
+      <small>{editFooter({ ...stay, memberEmails, now: new Date() })}</small>
+    </article>
+  );
+}

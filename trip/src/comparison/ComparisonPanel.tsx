@@ -1,0 +1,174 @@
+import { useState } from "react";
+import type { Mode } from "../google/adapter";
+import { euros, parseStayLink, perNightCents, type Stay } from "../stays/stays";
+import { departureText, WEEKDAYS, type Departure } from "./departure";
+import type { Minutes, StayGroups, StayScore } from "./ranking";
+import type { MatrixState } from "./useMatrix";
+
+export const MODES: { mode: Mode; label: string }[] = [
+  { mode: "WALK", label: "🚶 Walk" },
+  { mode: "BICYCLE", label: "🚲 Cycle" },
+  { mode: "TRANSIT", label: "🚆 Transit" },
+];
+
+// 12′ for minutes, — for no route, nothing while not computed yet.
+export const minutesText = (m: number | null | undefined) => (m === undefined ? "" : m === null ? "—" : `${m}′`);
+export const minutesOf = (minutes: Minutes, stayId: string, placeId: string) => minutes[stayId]?.[placeId];
+
+function price(stay: Stay) {
+  const night = perNightCents(stay.totalPriceCents, stay.checkIn, stay.checkOut);
+  if (night !== null) return `${euros(night)} a night`;
+  return stay.totalPriceCents !== undefined ? `${euros(stay.totalPriceCents)} total` : null;
+}
+
+// Every 15 minutes of the day, 'HH:MM'.
+const TIMES = Array.from({ length: 96 }, (_, i) => `${String(Math.floor(i / 4)).padStart(2, "0")}:${String((i % 4) * 15).padStart(2, "0")}`);
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0];
+
+// Picks the transit departure. Changes stay in a draft until Done, so only closing it starts a new transit matrix.
+// departure: the saved choice, null for the Trip's default (`fallback`).
+function DeparturePicker({ departure, fallback, onDone }: {
+  departure: Departure | null;
+  fallback: Departure;
+  onDone: (d: Departure | null) => void;
+}) {
+  const [draft, setDraft] = useState(departure);
+  const shown = draft ?? fallback;
+  return (
+    <div className="picker" role="dialog" aria-label="Transit departure">
+      <div className="chips" aria-label="Weekday">
+        {MONDAY_FIRST.map((day) => (
+          <button key={day} className="chip" aria-pressed={day === shown.weekday} onClick={() => setDraft({ ...shown, weekday: day })}>
+            {WEEKDAYS[day]}
+          </button>
+        ))}
+      </div>
+      <label>
+        Time{" "}
+        <select value={shown.time} onChange={(e) => setDraft({ ...shown, time: e.target.value })}>
+          {TIMES.map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </label>{" "}
+      <button onClick={() => setDraft(null)}>Reset to default</button> <button onClick={() => onDone(draft)}>Done</button>
+    </div>
+  );
+}
+
+// Mode chips, the Stay list, and Google's required beta warning for walking and cycling.
+// Once any Stay is booked, the booked ones come first and the ranked rest fold into a collapsed, dimmed "Not booked (n)".
+// openId: the Stay whose card is open, highlighted.
+export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, fallsBack, onDeparture }: {
+  mode: Mode;
+  onMode: (m: Mode) => void;
+  groups: StayGroups<Stay>;
+  visibleCount: number;
+  selectedId?: string;
+  openId?: string;
+  onSelect: (stayId: string) => void;
+  matrix: MatrixState;
+  departure: Departure | null;
+  fallback: Departure;
+  fallsBack: boolean; // the start date is past Google's transit window, so the departure is counted from today
+  onDeparture: (d: Departure | null) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const share = (n: number) => `${visibleCount ? (100 * n) / visibleCount : 0}%`;
+  const list = (scores: StayScore<Stay>[]) => (
+    <ol className="stay-list" aria-busy={matrix.pending}>
+      {scores.map(({ stay, near, median, buckets }) => (
+        <li key={stay.id}>
+          <button className="stay-row" aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
+            <strong>{stay.name}</strong>
+            {stay.booked && <small className="booked">✓ Booked</small>}
+            <small>
+              {[parseStayLink(stay.link ?? "").source, price(stay), stay.precision === "approximate" && "approx. location"].filter(Boolean).join(" · ")}
+            </small>
+            <small>
+              {near} of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
+            </small>
+            <span className="bar" role="img" aria-label={`${buckets[0]} within 10′, ${buckets[1]} within 20′, ${buckets[2]} within 30′`}>
+              {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+  return (
+    <section className="comparison" aria-label="Compare Stays">
+      <div className="chips" aria-label="Travel mode">
+        {MODES.map((m) => {
+          const transit = m.mode === "TRANSIT" && mode === "TRANSIT";
+          return (
+            <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
+              onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
+              {transit ? `${m.label} · ${departureText(departure ?? fallback)} ▾` : m.label}
+            </button>
+          );
+        })}
+      </div>
+      {mode === "TRANSIT" && fallsBack && (
+        <small className="warning">Google plans transit only 100 days ahead, so these times are for the next {WEEKDAYS[(departure ?? fallback).weekday]} from today.</small>
+      )}
+      {picking && mode === "TRANSIT" && (
+        <DeparturePicker departure={departure} fallback={fallback} onDone={(d) => {
+          setPicking(false);
+          onDeparture(d);
+        }} />
+      )}
+      {matrix.pending && <span className="spinner" role="status" aria-label="Updating travel times" />}
+      {matrix.error && (
+        <p role="alert">
+          {mode === "TRANSIT" ? "Transit" : "Travel"} times failed, <button className="link" onClick={matrix.retry}>retry</button>{" "}
+          <small>{matrix.error}</small>
+        </p>
+      )}
+      {!groups.booked.length ? list(groups.notBooked) : (
+        <>
+          {list(groups.booked)}
+          {groups.notBooked.length > 0 && (
+            <details className="not-booked">
+              <summary>Not booked ({groups.notBooked.length})</summary>
+              {list(groups.notBooked)}
+            </details>
+          )}
+        </>
+      )}
+      <footer>
+        <small className="warning">Walking and cycling routes are in beta and may be missing sidewalks or bike paths.</small>
+      </footer>
+    </section>
+  );
+}
+
+// The Place card's minutes from every Stay in all three modes, in panel order (booked first), with the selected Stay
+// highlighted and, once any Stay is booked, the unbooked ones greyed.
+export function MinutesTable({ placeId, stays, matrices, selectedId, departure }: {
+  placeId: string;
+  stays: Stay[];
+  matrices: Record<Mode, MatrixState>;
+  selectedId?: string;
+  departure: string; // "Sat 20:00", the departure the transit minutes are for
+}) {
+  if (!stays.length) return null;
+  const anyBooked = stays.some((s) => s.booked);
+  const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && "unbooked"].filter(Boolean).join(" ") || undefined;
+  return (
+    <table className="minutes">
+      <thead>
+        <tr>
+          <th scope="col">Stay</th>
+          {MODES.map((m) => <th key={m.mode} scope="col">{m.mode === "TRANSIT" ? `${m.label} · ${departure}` : m.label}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {stays.map((s) => (
+          <tr key={s.id} className={rowClass(s)} aria-current={s.id === selectedId || undefined}>
+            <th scope="row">{s.name}</th>
+            {MODES.map((m) => <td key={m.mode}>{minutesText(minutesOf(matrices[m.mode].minutes, s.id, placeId))}</td>)}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
