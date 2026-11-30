@@ -46,16 +46,16 @@ test("seeds Amsterdam with its Interests and confirmed Places, merges the allowl
 
   const places = await docs(`trips/${trip.id}/places`);
   const names = places.map((p) => p.name).sort();
-  assert.equal(places.length, 13);
-  assert.ok(!names.includes("Jolly Joker") && !names.includes("Green Place"));
+  assert.equal(places.length, 19);
+  assert.ok(!names.includes("Jolly Joker") && !names.some((n) => n.startsWith("Green Place")));
   const hill = places.find((p) => p.name === "Café Hill Street Blues");
-  assert.equal(hill.note, "Reconfirm smoking");
+  assert.equal(hill.note, "No cannabis sales: bring your own. Reconfirm smoking.");
   assert.equal(interestOf[hill.interestId], "Smoker-friendly bar");
-  const rookies = places.find((p) => p.name === "Rookies");
+  const rookies = places.find((p) => p.name === "The Rookies");
   assert.deepEqual(
     { ...rookies, id: undefined, interestId: interestOf[rookies.interestId], addedAt: undefined, positionFetchedAt: undefined },
     {
-      id: undefined, name: "Rookies", note: "", interestId: "Coffeeshop", googlePlaceId: "gid-Rookies", position: { lat: 52.37, lng: 4.89 },
+      id: undefined, name: "The Rookies", note: "", interestId: "Coffeeshop", googlePlaceId: "gid-Rookies", position: { lat: 52.37, lng: 4.89 },
       positionSource: "google", positionFetchedAt: undefined, addedBy: OWNER, addedAt: undefined,
     },
   );

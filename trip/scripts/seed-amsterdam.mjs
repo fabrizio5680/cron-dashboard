@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One-off: create the Amsterdam Trip with its two Interests and 15 Places, and add the owner to the allowlist.
+// One-off: create the Amsterdam Trip with its two Interests and 22 Places, and add the owner to the allowlist.
 //   node trip/scripts/seed-amsterdam.mjs --start YYYY-MM-DD --end YYYY-MM-DD [--prod]
 // Emulator (127.0.0.1:8188) by default. --prod writes as the owner through application-default credentials
 // (`gcloud auth application-default login`), never the Hermes service account.
@@ -23,24 +23,38 @@ const AMSTERDAM = { low: { latitude: 52.278, longitude: 4.728 }, high: { latitud
 const COFFEESHOP = "Coffeeshop";
 const BAR = "Smoker-friendly bar";
 // [typed name, Interest, Text Search query]. The typed name is what gets stored, never Google's.
+// From the owner's venue catalogue of 29 November 2026; its Google ratings are not stored (EEA terms).
 const PLACES = [
-  ["Rookies", COFFEESHOP, "Rookies coffeeshop Korte Leidsedwarsstraat Amsterdam"],
-  ["Original Dampkring", COFFEESHOP, "Dampkring coffeeshop Handboogstraat Amsterdam"],
-  ["Siberië", COFFEESHOP, "Siberie coffeeshop Brouwersgracht Amsterdam"],
-  ["Abraxas", COFFEESHOP, "Abraxas coffeeshop Jonge Roelensteeg Amsterdam"],
-  ["Family First", COFFEESHOP, "Family First coffeeshop Amsterdam"],
-  ["Jolly Joker", COFFEESHOP, "Jolly Joker coffeeshop Amsterdam"],
-  ["Green Place", COFFEESHOP, "Green Place coffeeshop Amsterdam"],
-  ["Grey Area", COFFEESHOP, "Grey Area coffeeshop Oude Leliestraat Amsterdam"],
-  ["1e Hulp", COFFEESHOP, "1e Hulp coffeeshop Amsterdam"],
-  ["Boerejongens", COFFEESHOP, "Boerejongens coffeeshop Utrechtsestraat Amsterdam"],
-  ["Prix d'Ami", COFFEESHOP, "Prix d'Ami coffeeshop Haringpakkerssteeg Amsterdam"],
-  ["Barney's Coffeeshop", COFFEESHOP, "Barney's Coffeeshop Haarlemmerstraat Amsterdam"],
-  ["Barney's Uptown", BAR, "Barney's Uptown Haarlemmerstraat Amsterdam"],
-  ["Kashmir Lounge", BAR, "Kashmir Lounge Jan Pieter Heijestraat Amsterdam"],
-  ["Café Hill Street Blues", BAR, "Hill Street Blues Nieuwmarkt Amsterdam"],
+  ["The Rookies", COFFEESHOP, "Rookies coffeeshop Korte Leidsedwarsstraat 145 Amsterdam"],
+  ["Original Dampkring", COFFEESHOP, "Dampkring coffeeshop Handboogstraat 29 Amsterdam"],
+  ["Siberië", COFFEESHOP, "Siberie coffeeshop Brouwersgracht 11 Amsterdam"],
+  ["Abraxas", COFFEESHOP, "Abraxas coffeeshop Jonge Roelensteeg 12 Amsterdam"],
+  ["Family First", COFFEESHOP, "Family First coffeeshop Amstel 36 Amsterdam"],
+  ["Barney's Uptown", BAR, "Barney's Uptown Haarlemmerstraat 105 Amsterdam"],
+  ["Kashmir Lounge", BAR, "Kashmir Lounge Jan Pieter Heijestraat 85 Amsterdam"],
+  ["Café Hill Street Blues", BAR, "Hill Street Blues Warmoesstraat 52A Amsterdam"],
+  ["Jolly Joker", COFFEESHOP, "Jolly Joker coffeeshop Nieuwmarkt 4A Amsterdam"],
+  ["Green Place Nieuwmarkt", COFFEESHOP, "Green Place coffeeshop Kloveniersburgwal 4 Amsterdam"],
+  ["Green Place Haarlemmerstraat", COFFEESHOP, "Green Place coffeeshop Haarlemmerstraat 6 Amsterdam"],
+  ["Grey Area", COFFEESHOP, "Grey Area coffeeshop Oude Leliestraat 2 Amsterdam"],
+  ["1e Hulp", COFFEESHOP, "1e Hulp coffeeshop Marnixstraat 194 Amsterdam"],
+  ["Boerejongens Centrum", COFFEESHOP, "Boerejongens coffeeshop Utrechtsestraat 21 Amsterdam"],
+  ["Prix d'Ami", COFFEESHOP, "Prix d'Ami coffeeshop Haringpakkerssteeg 3 Amsterdam"],
+  ["Het Ballonnetje", COFFEESHOP, "Het Ballonnetje coffeeshop Roetersstraat 12 Amsterdam"],
+  ["Terps Army Centrum", COFFEESHOP, "Terps Army coffeeshop Nieuwe Nieuwstraat 32 Amsterdam"],
+  ["Terps Army 2", COFFEESHOP, "Terps Army coffeeshop Zieseniskade 22 Amsterdam"],
+  ["Bagheera", COFFEESHOP, "Bagheera coffeeshop Kloveniersburgwal 60 Amsterdam"],
+  ["The Plug Utopia", COFFEESHOP, "The Plug Utopia coffeeshop Nieuwezijds Voorburgwal 132 Amsterdam"],
+  ["Tweede Kamer", COFFEESHOP, "Tweede Kamer coffeeshop Heisteeg 6 Amsterdam"],
+  ["Barney's Coffeeshop", COFFEESHOP, "Barney's Coffeeshop Haarlemmerstraat 102 Amsterdam"],
 ];
-const NOTES = { "Café Hill Street Blues": "Reconfirm smoking" };
+const BYO = "No cannabis sales: bring your own.";
+const NOTES = {
+  "Siberië": "Dutch Passion Purple #1 reported here in July 2020; ask staff what they stock now.",
+  "Barney's Uptown": BYO,
+  "Kashmir Lounge": BYO,
+  "Café Hill Street Blues": `${BYO} Reconfirm smoking.`,
+};
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const USAGE = "usage: seed-amsterdam --start YYYY-MM-DD --end YYYY-MM-DD [--prod]";
@@ -91,7 +105,7 @@ export async function seed(db, { start, end, search, ask, log = console.log }) {
 }
 
 // Places Text Search (New), restricted to Amsterdam, best hit only. displayName and formattedAddress are Pro fields:
-// 15 calls once, for the review table.
+// 22 calls once, for the review table.
 const textSearch = (key) => async (textQuery) => {
   const res = await fetch("https://places.googleapis.com/v1/places:searchText", {
     method: "POST",
