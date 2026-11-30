@@ -83,6 +83,7 @@ test('Trip create: only the allowlisted, with exactly the known fields and the c
   await assertFails(setDoc(doc(db, 'trips/t6'), { ...newTrip('ana@example.com'), extra: 1 }));
   const { timeZone, ...noZone } = newTrip('ana@example.com');
   await assertFails(setDoc(doc(db, 'trips/t7'), noZone));
+  await assertFails(setDoc(doc(db, 'trips/t8'), { ...newTrip('ana@example.com'), name: '' }));
 });
 
 test('Trip create: denied when there is no allowlist at all', async () => {
@@ -99,6 +100,7 @@ test('a Member edits settings and saves the view; createdBy, createdAt and membe
   // A settings edit can't carry a membership change along with it.
   await assertFails(updateDoc(doc(db, TRIP), { name: 'x', memberEmails: ['ana@example.com', 'marco@example.com', 'eve@example.com'] }));
   await assertFails(updateDoc(doc(db, TRIP), { extra: true }));
+  await assertFails(updateDoc(doc(db, TRIP), { name: '' }));
   await assertFails(updateDoc(doc(as(EVE), TRIP), { name: 'x' }));
 });
 

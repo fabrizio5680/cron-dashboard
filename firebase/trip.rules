@@ -39,6 +39,8 @@ service cloud.firestore {
     // The background refresh of a Google position (Places and Stays). Not an edit: no editedBy/editedAt.
     // It sets a new position, fetch time and place ID, or removes the position and fetch time when Google fails.
     // The place ID may change but never goes: the item stays a Google one.
+    // Known limit: any Member can write position, positionFetchedAt or both on a Google item without an edit stamp,
+    // because the rules can't tell a refresh from a client write.
     function positionRefresh() {
       let d = request.resource.data;
       return resource.data.positionSource == 'google'
@@ -60,7 +62,7 @@ service cloud.firestore {
         && me() in get(/databases/$(database)/documents/config/tripCreators).data.emails
         && request.resource.data.keys().hasOnly(['name', 'startDate', 'endDate', 'timeZone', 'memberEmails', 'createdBy', 'createdAt'])
         && request.resource.data.keys().hasAll(['name', 'startDate', 'endDate', 'timeZone', 'memberEmails', 'createdBy', 'createdAt'])
-        && request.resource.data.name is string
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
         && request.resource.data.memberEmails == [me()]
         && request.resource.data.createdBy == me()
         && request.resource.data.createdAt == request.time;
@@ -80,7 +82,7 @@ service cloud.firestore {
       // Member edit: settings and the saved view.
       allow update: if verified() && me() in resource.data.memberEmails
         && request.resource.data.keys().hasOnly(['name', 'startDate', 'endDate', 'timeZone', 'mapCenter', 'mapZoom', 'memberEmails', 'createdBy', 'createdAt'])
-        && request.resource.data.name is string
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['memberEmails', 'createdBy', 'createdAt']);
       // The client deletes the children first, because their rules read this doc.
       allow delete: if verified() && resource.data.createdBy == me();

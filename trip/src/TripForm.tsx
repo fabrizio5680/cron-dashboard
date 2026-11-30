@@ -20,10 +20,12 @@ export function TripForm({ initial, submitLabel, onSubmit, onCancel, children }:
       className="sheet"
       onSubmit={async (e) => {
         e.preventDefault();
+        const name = s.name.trim();
+        if (!name) return setError("the name can't be blank"); // `required` lets a name of only spaces through
         setBusy(true);
         setError(null);
         try {
-          await onSubmit({ ...s, name: s.name.trim() });
+          await onSubmit({ ...s, name });
         } catch (err) {
           setError((err as Error).message);
           setBusy(false);

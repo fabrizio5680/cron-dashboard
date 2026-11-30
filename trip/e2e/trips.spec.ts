@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { readDoc, seedDoc, signIn, tripIds, wipe } from "./emulator";
+import { readDoc, readDocs, seedDoc, signIn, tripIds, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -47,6 +47,19 @@ test("an allowlisted Member creates a Trip, lands on it, and finds it in the lis
 
   await page.getByRole("link", { name: "Trips" }).click();
   await expect(page.getByRole("listitem")).toHaveText(["Porto", "Lisbon", "Rome"]);
+});
+
+test("a name of only spaces is rejected, and no Trip is created", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page, ANA);
+  await page.getByRole("button", { name: "New Trip" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("   ");
+  await page.getByLabel("Start date").fill("2027-05-01");
+  await page.getByLabel("End date").fill("2027-05-05");
+  await page.getByRole("button", { name: "Create Trip" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Could not save: the name can't be blank");
+  await expect(page).toHaveURL(/\/$/);
+  expect(await readDocs("trips")).toEqual([]);
 });
 
 test("someone not on the allowlist gets no New Trip action", async ({ page }) => {
