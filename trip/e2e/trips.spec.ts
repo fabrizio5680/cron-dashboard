@@ -25,7 +25,7 @@ test("an allowlisted Member creates a Trip, lands on it, and finds it in the lis
   await seedDoc("trips/rome", trip("Rome", "2027-09-01", [ANA]));
   await page.goto("/");
   await signIn(page, ANA);
-  await expect(page.getByRole("listitem")).toHaveText(["Porto", "Rome"]);
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Porto", "Rome"]);
 
   await page.getByRole("button", { name: "New Trip" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Lisbon");
@@ -46,7 +46,7 @@ test("an allowlisted Member creates a Trip, lands on it, and finds it in the lis
   await expect(page.getByTestId("map")).toHaveText(/center 50,10 zoom 4/);
 
   await page.getByRole("link", { name: "Trips" }).click();
-  await expect(page.getByRole("listitem")).toHaveText(["Porto", "Lisbon", "Rome"]);
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Porto", "Lisbon", "Rome"]);
 });
 
 test("a name of only spaces is rejected, and no Trip is created", async ({ page }) => {
@@ -66,7 +66,7 @@ test("someone not on the allowlist gets no New Trip action", async ({ page }) =>
   await seedDoc("trips/porto", trip("Porto", "2027-01-10", [MARCO]));
   await page.goto("/");
   await signIn(page, MARCO);
-  await expect(page.getByRole("listitem")).toHaveText(["Porto"]);
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Porto"]);
   await expect(page.getByRole("button", { name: "New Trip" })).toHaveCount(0);
 });
 
@@ -124,7 +124,7 @@ test("only the creator deletes a Trip, after typing its name; children go first"
   await confirm.click();
 
   await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole("listitem")).toHaveText(["Keep me"]);
+  await expect(page.getByRole("listitem").getByRole("link")).toHaveText(["Keep me"]);
   expect(await tripIds()).toEqual(["keep"]);
   for (const p of ["places/a", "places/b", "stays/s", "interests/i"]) expect(await readDoc(`trips/ams/${p}`)).toBeNull();
 });

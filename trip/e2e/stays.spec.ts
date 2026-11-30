@@ -48,9 +48,9 @@ test("a Member adds a Stay from a Booking.com link, placed by search", async ({ 
   await expect(page.getByRole("heading", { name: "The Savoy" })).toBeVisible();
   await expect(page.getByText("Booking.com", { exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open listing ↗" })).toHaveAttribute("href", BOOKING);
-  await expect(page.getByText("2027-05-01 → 2027-05-04 · 3 nights")).toBeVisible();
+  await expect(page.getByText("1–4 May 2027 · 3 nights")).toBeVisible();
   await expect(page.getByText("2 guests")).toBeVisible();
-  await expect(page.getByText("€450.00 total · €150.00 a night")).toBeVisible();
+  await expect(page.getByText("€450 total · €150 a night")).toBeVisible();
   await expect(approximate(page)).not.toBeChecked();
   await expect(circle(page, "The Savoy")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Pin: The Savoy" })).toHaveText("🛏");
@@ -99,7 +99,6 @@ test("a Member adds a Stay with no link: no open-listing button and nothing deri
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByRole("heading", { name: "Aunt's place" })).toBeVisible();
-  await expect(page.getByText("No link")).toBeVisible();
   await expect(page.getByRole("link", { name: "Open listing ↗" })).toHaveCount(0);
   await expect.poll(stays).toMatchObject([{ name: "Aunt's place", checkIn: "2027-05-01", precision: "exact", positionSource: "member" }]);
   const [saved] = await stays();
@@ -137,6 +136,7 @@ test("a Member edits a Stay someone else added, flips its precision and deletes 
   await expect.poll(async () => (await readDoc("trips/ams/stays/s1"))?.precision).toBe("exact");
 
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByRole("button", { name: "Pin: The Savoy" })).toHaveCount(0);
   await expect.poll(() => readDoc("trips/ams/stays/s1")).toBeNull();
 });

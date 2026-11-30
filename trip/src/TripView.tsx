@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild } from "./children";
-import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./comparison/ComparisonPanel";
+import { ComparisonPanel, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
@@ -50,6 +50,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // The Place list sort a Member picked on this device (null: the default). Never written to Firestore.
   const [placeSort, setPlaceSort] = useState<PlaceSort | null>(() => savedSort(id));
   const google = useGoogle();
+  const phone = usePhone();
   // Items whose refresh this open of the Trip already started, so a snapshot doesn't start it again.
   const refreshing = useRef(new Set<string>());
   const camera = useRef<Camera | null>(null);
@@ -145,7 +146,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
       setNotice(done);
       return true;
     } catch (e) {
-      setNotice(`Failed: ${(e as Error).message}`);
+      setNotice(`Not saved: ${errorText(e)}. Try again.`);
       return false;
     }
   };
@@ -182,10 +183,51 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     run(() => (f.mode === "move" ? movePin(db, id, f.kind, f.id, email, d.position) : changePlace(db, id, f.kind, f.id, email, d)), `${f.name} placed`);
   };
   const openStay = openPin?.kind === "stays" ? placedStays.find((s) => s.id === openPin.id) : undefined;
+  // The Trip menu drops down from the bar; every other panel takes the column (on a phone, the sheet at half).
+  const sub = panel === "menu" ? null : panel;
+  const selectedScore = selected && [...groups.booked, ...groups.notBooked].find((g) => g.stay.id === selected.id);
   const closeAdd = () => {
     setPanel(null);
     setDraft(null);
   };
+
+  // The open pin's card: in Google's info window on a desktop, at the top of the sheet on a phone (as Google Maps does).
+  const card =
+      openStay ? {
+        at: openStay.position,
+        onClose: () => setOpenPin(null),
+        content: (
+          <StayCard
+            key={openStay.id}
+            db={db}
+            tripId={id}
+            email={email}
+            memberEmails={trip.memberEmails}
+            stay={openStay}
+            onDeleted={() => setOpenPin(null)}
+            onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
+          />
+        ),
+      } : open && {
+        at: open.position,
+        onClose: () => setOpenPin(null),
+        content: (
+          <>
+            <PlaceCard
+              key={open.id}
+              db={db}
+              tripId={id}
+              email={email}
+              memberEmails={trip.memberEmails}
+              place={open}
+              interests={interests}
+              onDeleted={() => setOpenPin(null)}
+              onFix={(mode) => fix("places", open.id, open.name, mode)}
+            />
+            <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+          </>
+        ),
+      };
 
   return (
     <div className="trip">
@@ -194,11 +236,17 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
           onCamera={onCamera}
           pins={[
-            ...pinned.map((p) => ({ id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id), pending: matrices[mode].pending })),
-            // Booked Stays get a check; once any is booked, the rest are grey and smaller but still tappable.
+            ...pinned.map((p) => {
+              const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
+              return {
+                id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
+                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
+              };
+            }),
+            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above Places.
             ...placedStays.map((s) => ({
-              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
-              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75 } : { color: STAY_RED, glyph: "🛏" }),
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", rank: 2000,
+              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
             })),
           ]}
           onPin={(pin) => {
@@ -215,76 +263,74 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }
-          card={
-            openStay ? {
-              at: openStay.position,
-              onClose: () => setOpenPin(null),
-              content: (
-                <StayCard
-                  key={openStay.id}
-                  db={db}
-                  tripId={id}
-                  email={email}
-                  memberEmails={trip.memberEmails}
-                  stay={openStay}
-                  onDeleted={() => setOpenPin(null)}
-                  onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
-                />
-              ),
-            } : open && {
-              at: open.position,
-              onClose: () => setOpenPin(null),
-              content: (
-                <>
-                  <PlaceCard
-                    key={open.id}
-                    db={db}
-                    tripId={id}
-                    email={email}
-                    memberEmails={trip.memberEmails}
-                    place={open}
-                    interests={interests}
-                    onDeleted={() => setOpenPin(null)}
-                    onFix={(mode) => fix("places", open.id, open.name, mode)}
-                  />
-                  <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
-                </>
-              ),
-            }
-          }
+          card={phone ? undefined : card}
         />
+        {selected && !card && (
+          <p className="map-chip" role="status">
+            Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}
+          </p>
+        )}
       </div>
       <header className="trip-bar">
-        <a href="/">Trips</a>
+        <a href="/" className="back-link">
+          <Chevron /> Trips
+        </a>
         <h1>{trip.name}</h1>
-        <button aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>
+        <button className="menu-button" aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>
           Trip menu
         </button>
-      </header>
-      <div className="trip-panel" data-sheet={panel ? "half" : sheet}>
-        <button className="sheet-handle" aria-label="Lists" aria-expanded={!!panel || sheet === "half"} onClick={() => setSheet(sheet === "half" ? "peek" : "half")} />
-        {!panel && (
-          <div className="places-bar">
-            <button onClick={() => setPanel("addPlace")}>Add Place</button>
-            <button onClick={() => setPanel("addStay")}>Add Stay</button>
-            <InterestChips
-              interests={interests}
-              hidden={hidden}
-              onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
-            />
-            {unplaced.length > 0 && (
-              <div aria-label="Not on the map">
-                Not on the map:{" "}
-                {unplaced.map((u) => (
-                  <button key={pinId(u)} onClick={() => fix(u.kind, u.id, u.name, "change")}>
-                    Place again: {u.name}
-                  </button>
-                ))}
-              </div>
+        {panel === "menu" && (
+          <nav className="menu" onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
+            <button
+              onClick={() => {
+                setPanel(null);
+                if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
+              }}
+            >
+              Save this view
+            </button>
+            <button onClick={() => setPanel("members")}>Members</button>
+            <button onClick={() => setPanel("interests")}>Interests</button>
+            <button onClick={() => setPanel("settings")}>Trip settings</button>
+            <hr />
+            <button onClick={onSignOut}>Sign out</button>
+            {trip.createdBy === email && (
+              <>
+                <hr />
+                <button className="danger" onClick={() => setPanel("delete")}>Delete Trip</button>
+              </>
             )}
+          </nav>
+        )}
+      </header>
+      <div className="trip-panel" data-sheet={sub || (phone && card) ? "half" : sheet}>
+        <SheetHandle open={!!sub || !!(phone && card) || sheet === "half"} onSheet={(s) => (phone && card ? card.onClose() : setSheet(s))} />
+        {phone && card && !sub && (
+          <div className="sheet-card">
+            {card.content}
+            <button className="text" onClick={card.onClose}>
+              Close
+            </button>
           </div>
         )}
-        {!panel && placedStays.length > 0 && (
+        {!sub && (
+          // Phone only: at peek, the one line that answers "how well placed is the Stay I'm measuring from".
+          <button className="peek-summary" onClick={() => setSheet("half")}>
+            {selected && selectedScore ? (
+              <>
+                <strong>{selected.name}</strong> · <b>{selectedScore.near}</b> of {pinned.length} within 15′ · {MODES.find((m) => m.mode === mode)!.label}
+              </>
+            ) : (
+              <strong>{pinned.length} Places · {placedStays.length} Stays</strong>
+            )}
+          </button>
+        )}
+        {notice && (
+          <p role="status" className="notice">
+            {notice} <button className="link" onClick={() => setNotice(null)}>Dismiss</button>
+          </p>
+        )}
+        {!sub && placedStays.length > 0 && (
           <ComparisonPanel
             mode={mode}
             onMode={setMode}
@@ -304,7 +350,30 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             onDeparture={chooseDeparture}
           />
         )}
-        {!panel && pinned.length > 0 && (
+        {!sub && (
+          <div className="places-bar">
+            <InterestChips
+              interests={interests}
+              hidden={hidden}
+              onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
+            />
+            <div className="add-actions">
+              <button onClick={() => setPanel("addPlace")}>Add Place</button>
+              <button onClick={() => setPanel("addStay")}>Add Stay</button>
+            </div>
+            {unplaced.length > 0 && (
+              <div aria-label="Not on the map">
+                Not on the map:{" "}
+                {unplaced.map((u) => (
+                  <button key={pinId(u)} onClick={() => fix(u.kind, u.id, u.name, "change")}>
+                    Place again: {u.name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        {!sub && pinned.length > 0 && (
           <PlaceList
             places={listed}
             interests={interests}
@@ -332,7 +401,6 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             }}
           />
         )}
-        {notice && <p role="status">{notice}</p>}
         {panel === "addPlace" && (
           <AddPlace
             db={db}
@@ -364,35 +432,24 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             }}
           />
         )}
-        {panel === "menu" && (
-          <nav className="sheet">
-            <button
-              onClick={() => {
-                setPanel(null);
-                if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
-              }}
-            >
-              Save this view
-            </button>
-            <button onClick={() => setPanel("members")}>Members</button>
-            <button onClick={() => setPanel("interests")}>Interests</button>
-            <button onClick={() => setPanel("settings")}>Trip settings</button>
-            {trip.createdBy === email && <button onClick={() => setPanel("delete")}>Delete Trip</button>}
-            <button onClick={onSignOut}>Sign out</button>
-          </nav>
-        )}
         {panel === "members" && (
-          <MembersPanel db={db} tripId={id} tripName={trip.name} email={email} memberEmails={trip.memberEmails} createdBy={trip.createdBy} />
+          <div>
+            <BackButton onBack={() => setPanel(null)} />
+            <MembersPanel db={db} tripId={id} tripName={trip.name} email={email} memberEmails={trip.memberEmails} createdBy={trip.createdBy} />
+          </div>
         )}
         {panel === "interests" && (
-          <InterestsPanel
-            db={db}
-            tripId={id}
-            email={email}
-            memberEmails={trip.memberEmails}
-            interests={interests}
-            placeInterestIds={places.map((p) => p.interestId)}
-          />
+          <div>
+            <BackButton onBack={() => setPanel(null)} />
+            <InterestsPanel
+              db={db}
+              tripId={id}
+              email={email}
+              memberEmails={trip.memberEmails}
+              interests={interests}
+              placeInterestIds={places.map((p) => p.interestId)}
+            />
+          </div>
         )}
         {panel === "settings" && (
           <TripForm
@@ -443,4 +500,61 @@ function DeleteTrip({ name, onDelete, onCancel }: { name: string; onDelete: () =
       </div>
     </div>
   );
+}
+
+function Chevron() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden>
+      <path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z" fill="currentColor" />
+    </svg>
+  );
+}
+
+function BackButton({ onBack }: { onBack: () => void }) {
+  return (
+    <button className="back-button" onClick={onBack}>
+      <Chevron /> Back
+    </button>
+  );
+}
+
+// The phone sheet's grip: a tap toggles peek and half, a drag up or down sets it. Hidden on desktop.
+function SheetHandle({ open, onSheet }: { open: boolean; onSheet: (s: "peek" | "half") => void }) {
+  const start = useRef<number | null>(null);
+  const dragged = useRef(false);
+  return (
+    <button
+      className="sheet-handle"
+      aria-label="Lists"
+      aria-expanded={open}
+      onPointerDown={(e) => {
+        start.current = e.clientY;
+        dragged.current = false;
+      }}
+      onPointerUp={(e) => {
+        const dy = start.current === null ? 0 : e.clientY - start.current;
+        start.current = null;
+        if (Math.abs(dy) < 24) return;
+        dragged.current = true;
+        onSheet(dy < 0 ? "half" : "peek");
+      }}
+      onClick={() => {
+        if (!dragged.current) onSheet(open ? "peek" : "half");
+        dragged.current = false;
+      }}
+    />
+  );
+}
+
+// Matches the stylesheet's phone breakpoint.
+function usePhone() {
+  const query = "(max-width: 640px)";
+  const [phone, setPhone] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query);
+    const on = () => setPhone(m.matches);
+    m.addEventListener("change", on);
+    return () => m.removeEventListener("change", on);
+  }, []);
+  return phone;
 }

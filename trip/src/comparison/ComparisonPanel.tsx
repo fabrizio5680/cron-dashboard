@@ -73,27 +73,41 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
 }) {
   const [picking, setPicking] = useState(false);
   const share = (n: number) => `${visibleCount ? (100 * n) / visibleCount : 0}%`;
+  const when = departureText(departure ?? fallback);
+  // The best placed Stay of all, booked or not, by the same ranking; tagged only when it has a Place within 15′.
+  const all = [...groups.booked, ...groups.notBooked];
+  const best = all.length > 1 ? [...all].sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9))[0] : undefined;
+  // No route to any shown Place: Google had no times, which is not the same as a badly placed Stay.
+  const noTimes = (median: number | null) => median === null && visibleCount > 0 && !matrix.pending && !matrix.error;
   const list = (scores: StayScore<Stay>[]) => (
     <ol className="stay-list" aria-busy={matrix.pending}>
       {scores.map(({ stay, near, median, buckets }) => (
         <li key={stay.id}>
           <button className="stay-row" aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
-            <strong>{stay.name}</strong>
-            {stay.booked && <small className="booked">✓ Booked</small>}
-            <small>
-              {[parseStayLink(stay.link ?? "").source, price(stay), stay.precision === "approximate" && "approx. location"].filter(Boolean).join(" · ")}
-            </small>
-            <small>
-              {near} of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
-            </small>
+            <span className="stay-name">
+              <strong>{stay.name}</strong>
+              {stay.booked && <small className="booked">✓ Booked</small>}
+              {best?.stay.id === stay.id && best.near > 0 && <small className="best">Best placed</small>}
+            </span>
+            {noTimes(median) ? (
+              <span className="no-times">No {mode === "TRANSIT" ? `transit times for ${when}` : `${mode === "WALK" ? "walking" : "cycling"} times`} from Google</span>
+            ) : (
+              <span className="score">
+                <b>{near}</b> of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
+              </span>
+            )}
             <span className="bar" role="img" aria-label={`${buckets[0]} within 10′, ${buckets[1]} within 20′, ${buckets[2]} within 30′`}>
               {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
             </span>
+            <small>
+              {[parseStayLink(stay.link ?? "").source, price(stay), stay.precision === "approximate" && "approx. location"].filter(Boolean).join(" · ")}
+            </small>
           </button>
         </li>
       ))}
     </ol>
   );
+  const topNotBooked = groups.notBooked[0];
   return (
     <section className="comparison" aria-label="Compare Stays">
       <div className="chips" aria-label="Travel mode">
@@ -102,7 +116,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
           return (
             <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
               onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
-              {transit ? `${m.label} · ${departureText(departure ?? fallback)} ▾` : m.label}
+              {m.mode === "TRANSIT" ? `${m.label} · ${when}${transit ? " ▾" : ""}` : m.label}
             </button>
           );
         })}
@@ -128,14 +142,22 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
           {list(groups.booked)}
           {groups.notBooked.length > 0 && (
             <details className="not-booked">
-              <summary>Not booked ({groups.notBooked.length})</summary>
+              <summary>
+                Not booked ({groups.notBooked.length})
+                {topNotBooked && !noTimes(topNotBooked.median) && (
+                  <span className="summary-best"> · best: {topNotBooked.stay.name}, {topNotBooked.near} within 15′</span>
+                )}
+              </summary>
               {list(groups.notBooked)}
             </details>
           )}
         </>
       )}
+      <p className="bar-legend" aria-hidden>
+        <i /> ≤10′ <i /> ≤20′ <i /> ≤30′
+      </p>
       <footer>
-        <small className="warning">Walking and cycling routes are in beta and may be missing sidewalks or bike paths.</small>
+        <small className="beta">Walking and cycling routes are in beta and may be missing sidewalks or bike paths.</small>
       </footer>
     </section>
   );

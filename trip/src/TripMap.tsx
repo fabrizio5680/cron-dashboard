@@ -1,14 +1,16 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { AdvancedMarker, APIProvider, Circle, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { AdvancedMarker, APIProvider, CollisionBehavior, Circle, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { FAKE_DRAG, FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
-// label: text shown above the pin (a Place's minutes from the selected Stay), greyed with a pending mark while `pending`
-// (its matrix recomputes). scale: below 1 for a dimmed (not booked) Stay.
+// label: a Place's minutes from the selected Stay, drawn inside the pin, greyed with a pending mark while `pending`
+// (its matrix recomputes). near: within the ranking's 15′, drawn filled and in front; rank: stacking order, nearer higher.
+// scale: below 1 for a dimmed (not booked) Stay; hollow: drawn white with a coloured outline (a not booked Stay).
 export type MapPin = {
-  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean; scale?: number;
+  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean;
+  near?: boolean; rank?: number; scale?: number; hollow?: boolean;
 };
 type Props = {
   initial: MapView;
@@ -52,23 +54,26 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
           <AdvancedMarker
             key={`${p.id}:${resets[p.id] ?? 0}`}
             position={p.position}
-            title={p.name}
+            title={p.label ? `${p.name}, ${p.label}` : p.name}
+            zIndex={p.rank}
+            // Beyond 15′ a labelled pin gives way where it would cover another; zooming in brings it back.
+            collisionBehavior={p.label && !p.near ? CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY : undefined}
             onClick={() => onPin(p.id)}
             onDragEnd={async (e) => {
               if (e.latLng && !(await onDrag(p.id, e.latLng.toJSON()))) setResets((r) => ({ ...r, [p.id]: (r[p.id] ?? 0) + 1 }));
             }}
           >
-            <Pin background={p.color} borderColor="#fff" glyphColor="#fff" glyphText={p.glyph} scale={p.scale} />
+            {p.label ? (
+              // One marker per Place, glyph and minutes together, so a label can never drift from or hide behind its pin.
+              <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={{ "--pin": p.color } as CSSProperties}>
+                <b>{p.glyph}</b>
+                {p.label}
+              </span>
+            ) : (
+              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor="#fff" glyphText={p.glyph} scale={p.scale} />
+            )}
           </AdvancedMarker>
         ))}
-        {/* A Pin replaces its marker's whole content, so a label is its own marker, lifted above the pin by CSS. */}
-        {pins
-          .filter((p) => p.label)
-          .map((p) => (
-            <AdvancedMarker key={`label-${p.id}`} position={p.position} zIndex={1}>
-              <span className="pin-label" aria-busy={p.pending}>{p.label}</span>
-            </AdvancedMarker>
-          ))}
         {pins
           .filter((p) => p.approximate)
           .map((p) => (
@@ -86,7 +91,8 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
           ))}
         {card && (
           // A focused pin stays centred: the card opens where it is instead of panning the map.
-          <InfoWindow position={card.at} pixelOffset={[0, -40]} onClose={card.onClose} disableAutoPan={!!focus}>
+          // onCloseClick, not onClose: 'close' also fires when the window moves to another pin, which would drop the new card.
+          <InfoWindow position={card.at} pixelOffset={[0, -40]} onCloseClick={card.onClose} disableAutoPan={!!focus}>
             {card.content}
           </InfoWindow>
         )}

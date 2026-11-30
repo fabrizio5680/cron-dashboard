@@ -56,7 +56,7 @@ test("any Member adds a normalised email and copies the invite link; the invitee
   const bea = await browser.newPage();
   await bea.goto(new URL("/", link).href);
   await signIn(bea, BEA);
-  await expect(bea.getByRole("listitem")).toHaveText(["Amsterdam"]);
+  await expect(bea.getByRole("listitem").getByRole("link")).toHaveText(["Amsterdam"]);
   await bea.getByRole("link", { name: "Amsterdam" }).click();
   await expect(bea.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
   await bea.close();

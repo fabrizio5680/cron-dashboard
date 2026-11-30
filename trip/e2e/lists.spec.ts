@@ -123,15 +123,20 @@ test.describe("mobile", () => {
   test.use({ viewport: { width: 390, height: 800 } });
   test.beforeEach(() => seedTrip());
 
-  test("the sheet toggles between peek and half; choosing a row drops it to peek and opens the card", async ({ page }) => {
+  test("the sheet toggles between peek and half; a card opens in the sheet over the lists", async ({ page }) => {
     await open(page);
     const handle = page.getByRole("button", { name: "Lists" });
     await expect(handle).toHaveAttribute("aria-expanded", "false");
-    await expect(page.getByRole("button", { name: "Coffeeshop", exact: true })).toBeVisible();
+    // Peek is one line: the selected Stay's score. The chips and Add actions wait in half.
+    await expect(page.getByRole("button", { name: /^The Savoy · 2 of 3 within 15′/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Coffeeshop", exact: true })).toBeHidden();
     await expect(placeList(page)).toBeHidden();
 
-    // A pin tap leaves the sheet where it is.
+    // On a phone a card opens in the sheet, not over the map; Close returns to where the sheet was.
     await page.getByRole("button", { name: "Pin: Siberië" }).click();
+    await expect(page.getByRole("heading", { name: "Siberië" })).toBeVisible();
+    await expect(handle).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("button", { name: "Close" }).click();
     await expect(handle).toHaveAttribute("aria-expanded", "false");
 
     await handle.click();
@@ -141,13 +146,15 @@ test.describe("mobile", () => {
     await expect(placeList(page)).toBeHidden();
     await handle.click();
 
+    // Choosing a row centres its pin and shows its card in the sheet, the lists hidden behind it.
     await placeRow(page, "Dampkring").click();
-    await expect(handle).toHaveAttribute("aria-expanded", "false");
     await expect(placeList(page)).toBeHidden();
     await expect(page.getByRole("heading", { name: "Dampkring" })).toBeVisible();
     await expect(map(page)).toHaveText(centre(COMPARE.places.dampkring));
+    await page.getByRole("button", { name: "Close" }).click();
 
-    // Add Place raises the sheet to half.
+    // Add Place lives in half and keeps the sheet there.
+    await handle.click();
     await page.getByRole("button", { name: "Add Place" }).click();
     await expect(handle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByLabel("Search Places")).toBeVisible();

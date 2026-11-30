@@ -57,7 +57,7 @@ test("a Member books a Stay from its card and clears it again", async ({ page })
   await expect(row(page, "Aunt's place")).toContainText("✓ Booked");
   await expect(row(page, "Aunt's place")).toHaveAttribute("aria-pressed", "true");
   await expect(pin(page, "Aunt's place")).toHaveText("🛏✓");
-  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(154, 160, 166)");
+  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(95, 99, 104)");
   await panel(page).getByText("Not booked (2)").click();
   await expect(order(page)).toHaveText(["Aunt's place", "The Savoy", "Canal flat"]);
   await expect(row(page, "The Savoy")).not.toContainText("✓ Booked");
