@@ -81,7 +81,17 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   if (!trips) return <p>Loading…</p>;
   return (
     <>
-      {canCreate && !creating && <button onClick={() => setCreating(true)}>New Trip</button>}
+      {canCreate && !creating && (
+        <button
+          onClick={() => {
+            createdId.current = null; // a new form creates a new Trip
+            setCopyFrom("");
+            setCreating(true);
+          }}
+        >
+          New Trip
+        </button>
+      )}
       {creating && (
         <TripForm
           initial={{ name: "", startDate: "", endDate: "", timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }}
@@ -93,7 +103,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
               try {
                 await copyInterests(db, copyFrom, id, email);
               } catch (e) {
-                throw new Error(`the Trip was created, but copying Interests failed (${(e as Error).message}). Submit again to retry the copy.`);
+                throw new Error(`the Trip was created, but copying Interests failed (${(e as Error).message}). Submit again to retry the copy; the name and dates stay as first submitted.`);
               }
             }
             location.assign(tripPath(id));

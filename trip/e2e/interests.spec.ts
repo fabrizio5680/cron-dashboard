@@ -132,3 +132,27 @@ test("when copying Interests fails after the Trip is created, a resubmit retries
   expect(created.map((t) => t.id)).toEqual([page.url().split("/").pop()]);
   expect(await interests(created[0].id)).toMatchObject([{ name: "Coffeeshop", color: GREEN, addedBy: ANA }]);
 });
+
+test("after a failed copy, Cancel forgets the created Trip, so the next New Trip creates its own", async ({ page }) => {
+  await page.goto("/");
+  await signIn(page, ANA);
+  await page.getByRole("button", { name: "New Trip" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Utrecht");
+  await page.getByLabel("Start date").fill("2027-08-01");
+  await page.getByLabel("End date").fill("2027-08-03");
+  await page.getByLabel("Copy Interests from").selectOption("Amsterdam");
+  await seedDoc("trips/ams", trip("Amsterdam", "2027-05-01", [MARCO]));
+  await page.getByRole("button", { name: "Create Trip" }).click();
+  // A resubmit retries only the copy, so the alert says edits to the name and dates won't be saved.
+  await expect(page.getByRole("alert")).toContainText("name and dates stay as first submitted");
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  await page.getByRole("button", { name: "New Trip" }).click();
+  await page.getByLabel("Name", { exact: true }).fill("Paris");
+  await page.getByLabel("Start date").fill("2027-09-01");
+  await page.getByLabel("End date").fill("2027-09-03");
+  await page.getByRole("button", { name: "Create Trip" }).click();
+  await expect(page.getByRole("heading", { name: "Paris" })).toBeVisible();
+  const paris = (await readDocs("trips")).filter((t) => t.name === "Paris");
+  expect(paris.map((t) => t.id)).toEqual([page.url().split("/").pop()]);
+});
