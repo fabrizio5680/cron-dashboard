@@ -26,3 +26,8 @@ Facts an agent cannot discover from the code. Commands live in each `package.jso
 - FireCMS 3.5 cannot edit through a `collectionGroup` collection (the form loses the parent path). Use one collection per `categories/{slug}/posts`.
 - Wrap the app in `<FireCMSi18nProvider>`, else "j.on is not a function".
 - FireCMS deletes and re-creates the default Firebase app; link between `/` and `/admin` with full page loads.
+- Emulator suites take turns through `scripts/emulator-lock.sh` (a `flock` on `/tmp/cron-dashboard-emulators.lock`); every `emulators:exec` npm script uses it. Start a long-running `firebase emulators:start` through it too, or other sessions' suites fail with "port taken".
+- No CI: the pre-commit hook runs `scripts/check.sh`, and the pre-push hook runs `scripts/check.sh --full`.
+- A new hosting site's `<site>.web.app` and `<site>.firebaseapp.com` must be added to Firebase Auth's authorized domains, or sign-in fails with `auth/unauthorized-domain`.
+- The base branch is `master`. The `gh` token can't create pull requests, so the owner opens them in the browser from `/compare/master...<branch>`.
+- The seed and backfill scripts take piped answers (`yes y | …`), one line per prompt.
