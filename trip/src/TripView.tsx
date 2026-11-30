@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild } from "./children";
 import { ComparisonPanel, MinutesTable, minutesOf, minutesText } from "./comparison/ComparisonPanel";
-import { defaultDeparture, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
+import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
@@ -297,6 +297,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             matrix={matrices[mode]}
             departure={chosen}
             fallback={fallback}
+            fallsBack={!!trip && !!departure && departureFallsBack(departure, trip)}
             onDeparture={chooseDeparture}
           />
         )}

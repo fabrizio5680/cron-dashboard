@@ -135,6 +135,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 69. As a Member, I want only the transit times to recompute, once, when the picker closes, so that typing doesn't spend quota.
 70. As a Member, I want the old transit minutes greyed with a spinner while they recompute, and kept with a "Transit times failed, retry" note on failure, so that I never see a blank map.
 71. As a Member, I want the Place card's transit column header to show the same "Sat 20:00", so that I know which service the minutes describe.
+71a. As a Member, I want transit times for a start date more than 100 days away to use the next matching day from today, with a short note saying so, because Google has no transit timetable that far ahead.
 
 ### Booking
 
@@ -229,7 +230,7 @@ Written in erasable TypeScript only (no enums), so Node 24 runs them directly fo
 - **Stay link parse**: given a URL, return the source (`booking` / `airbnb` / domain / none), the dates and guests, and the default precision. Booking.com uses `checkin` / `checkout` / `group_adults`. Airbnb uses `check_in` / `check_out` / `adults`. Other links return no dates or guests and are kept as-is. The function never fetches anything.
 - **Ranking**: given Stays, visible Places, a mode and a minutes matrix, return the booked group (sorted by `checkIn`, undated last) and the not-booked group, ranked by the count of Places ≤15′ with ties broken by median. Return the ≤10′/≤20′/≤30′ buckets and median for each Stay. With nothing booked there's one ranked group.
 - **Default selection**: given Stays and today in the Trip's time zone, pick the booked Stay covering today, else the next upcoming booked Stay, else the first booked Stay. With nothing booked, keep the existing behaviour (the top-ranked Stay).
-- **Transit departure**: the default is the weekday of `startDate` at 20:00, or Friday 20:00 with no `startDate`. The resolved date is the next date with that weekday on or after the later of today and `startDate`, at that time in the Trip's `timeZone`.
+- **Transit departure**: the default is the weekday of `startDate` at 20:00, or Friday 20:00 with no `startDate`. The resolved date is the next date with that weekday on or after the later of today and `startDate`, at that time in the Trip's `timeZone`. Routes plans transit only up to 100 days after the request ([transit-route](https://developers.google.com/maps/documentation/routes/transit-route)), so a resolved date more than 99 days ahead falls back to the next date with that weekday on or after today, and a short note under the mode chips says so while Transit is active.
 - **Position freshness**: given an item and now, classify it as fresh, due for refresh (Google-sourced and older than 25 days), expired (older than 30 days, so hide the pin), or member/unplaced (skip it).
 - **Edit footer**: given `addedBy`, `editedBy`, `editedAt`, `memberEmails` and now, return the text "Added by ana · edited by marco (left), 2 days ago".
 - **Email normalise**: trim, lowercase and check the basic shape.
@@ -287,7 +288,7 @@ A good test checks external behaviour through the highest seam that can see it: 
 
 Manual checks the build must do once against live Google, outside automated tests:
 
-- Routes returns TRANSIT for a departure weeks ahead. If it doesn't, the transit departure falls back to the next matching weekday from today.
+- Routes returns TRANSIT for a departure weeks ahead, inside its 100-day transit window.
 - The phone bottom-sheet layout works on a real device.
 
 ## Out of Scope

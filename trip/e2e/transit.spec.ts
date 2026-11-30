@@ -10,13 +10,15 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 
+// 2027-05-01 is a Saturday, so the default departure is Sat 20:00.
+const AMS = {
+  name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-04", timeZone: "Europe/Amsterdam",
+  memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
+};
+
 test.beforeEach(async () => {
   await wipe();
-  // 2027-05-01 is a Saturday, so the default departure is Sat 20:00.
-  await seedDoc("trips/ams", {
-    name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-04", timeZone: "Europe/Amsterdam",
-    memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
-  });
+  await seedDoc("trips/ams", AMS);
   await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
   await seedDoc("trips/ams/places/rookies", { ...added, name: "Rookies", interestId: "coffee", position: COMPARE.places.rookies });
   await seedDoc("trips/ams/stays/east", { ...added, name: "Aunt's place", precision: "exact", position: COMPARE.stays.east });
@@ -122,4 +124,23 @@ test("a failed transit matrix keeps the old minutes with a retry note", async ({
   await panel(page).getByRole("button", { name: "retry" }).click();
   await expect(panel(page).getByRole("alert")).toHaveCount(0);
   expect((await calls(page)).TRANSIT).toBe(before.TRANSIT + 1);
+});
+
+test("a start date past Google's 100-day transit window says the times are counted from today", async ({ page }) => {
+  const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const startIn = (n: number) => seedDoc("trips/ams", { ...AMS, startDate: inDays(n), endDate: inDays(n + 3) });
+  const note = panel(page).getByText(/Google plans transit only 100 days ahead/);
+  await startIn(200);
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await chip(page).click();
+  await expect(note).toBeVisible();
+  await panel(page).getByRole("button", { name: "🚶 Walk" }).click();
+  await expect(note).toHaveCount(0); // transit only
+
+  await startIn(10);
+  await page.reload();
+  await chip(page).click();
+  await expect(chip(page)).toHaveText(/▾/);
+  await expect(note).toHaveCount(0);
 });

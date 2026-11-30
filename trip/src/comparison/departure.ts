@@ -39,12 +39,29 @@ function offset(t: number, timeZone: string) {
   return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t;
 }
 
-// The next date with the departure's weekday on or after the later of today and the start date, at its time in the Trip's time zone.
-export function resolveDeparture(departure: Departure, trip: { startDate?: string; timeZone: string; now: Date }): Date {
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: trip.timeZone }).format(trip.now); // 'YYYY-MM-DD'
-  const from = trip.startDate && trip.startDate > today ? trip.startDate : today;
+// Routes plans transit only up to 100 days after the request (developers.google.com/maps/documentation/routes/transit-route).
+// One day of slack keeps a request made a little later still inside it.
+const TRANSIT_WINDOW = 99 * DAY;
+
+const localDate = (t: Date, timeZone: string) => new Intl.DateTimeFormat("en-CA", { timeZone }).format(t); // 'YYYY-MM-DD'
+
+// The departure's weekday and time on or after `from`, in `timeZone`.
+function onOrAfter(departure: Departure, from: string, timeZone: string): Date {
   const date = addDays(from, (departure.weekday - dayOf(from) + 7) % 7);
   const wall = Date.parse(`${date}T${departure.time}:00Z`);
   // Correct by the offset at the first guess, then again in case that crossed a daylight-saving change.
-  return new Date(wall - offset(wall - offset(wall, trip.timeZone), trip.timeZone));
+  return new Date(wall - offset(wall - offset(wall, timeZone), timeZone));
 }
+
+// The next date with the departure's weekday on or after the later of today and the start date, at its time in the Trip's time zone.
+// Past Google's transit window it falls back to the next matching day from today.
+export function resolveDeparture(departure: Departure, trip: { startDate?: string; timeZone: string; now: Date }): Date {
+  const today = localDate(trip.now, trip.timeZone);
+  const from = trip.startDate && trip.startDate > today ? trip.startDate : today;
+  const at = onOrAfter(departure, from, trip.timeZone);
+  return at.getTime() - trip.now.getTime() > TRANSIT_WINDOW ? onOrAfter(departure, today, trip.timeZone) : at;
+}
+
+// True when the resolved departure is before a start date still ahead: the start date is past Google's transit window.
+export const departureFallsBack = (at: Date, trip: { startDate?: string; timeZone: string }) =>
+  !!trip.startDate && localDate(at, trip.timeZone) < trip.startDate;

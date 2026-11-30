@@ -57,7 +57,7 @@ function DeparturePicker({ departure, fallback, onDone }: {
 // Mode chips, the Stay list, and Google's required beta warning for walking and cycling.
 // Once any Stay is booked, the booked ones come first and the ranked rest fold into a collapsed, dimmed "Not booked (n)".
 // openId: the Stay whose card is open, highlighted.
-export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, onDeparture }: {
+export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, fallsBack, onDeparture }: {
   mode: Mode;
   onMode: (m: Mode) => void;
   groups: StayGroups<Stay>;
@@ -68,6 +68,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
   matrix: MatrixState;
   departure: Departure | null;
   fallback: Departure;
+  fallsBack: boolean; // the start date is past Google's transit window, so the departure is counted from today
   onDeparture: (d: Departure | null) => void;
 }) {
   const [picking, setPicking] = useState(false);
@@ -106,6 +107,9 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
           );
         })}
       </div>
+      {mode === "TRANSIT" && fallsBack && (
+        <small className="warning">Google plans transit only 100 days ahead, so these times are for the next {WEEKDAYS[(departure ?? fallback).weekday]} from today.</small>
+      )}
       {picking && mode === "TRANSIT" && (
         <DeparturePicker departure={departure} fallback={fallback} onDone={(d) => {
           setPicking(false);
