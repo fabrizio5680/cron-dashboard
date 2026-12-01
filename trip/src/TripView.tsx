@@ -460,6 +460,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             db={db}
             tripId={id}
             email={email}
+            dates={trip}
             near={camera.current?.center}
             draft={draft}
             onDraft={setDraft}

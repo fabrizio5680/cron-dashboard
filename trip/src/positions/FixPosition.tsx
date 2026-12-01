@@ -43,7 +43,7 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
                   attempt(async () => {
                     const found = await google.getPlaceLocation(h.id);
                     if (!found) throw new Error("Google no longer knows that place");
-                    onDraft({ googlePlaceId: found.id, position: found.location });
+                    onDraft({ googlePlaceId: found.id, position: found.location, name: h.name });
                   })
                 }
               >

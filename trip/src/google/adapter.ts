@@ -8,7 +8,8 @@ export type LatLng = { lat: number; lng: number };
 export type Mode = "WALK" | "BICYCLE" | "TRANSIT";
 // `label` is the search prediction text, shown only in the search results: it is never stored or shown on the map.
 // A hit has no position: picking one calls getPlaceLocation, which also ends the billing session.
-export type PlaceHit = { id: string; label: string };
+// label: Google's full prediction text (name and address); name: the place's own name alone.
+export type PlaceHit = { id: string; label: string; name: string };
 
 export interface GoogleAdapter {
   searchPlaces(query: string, near?: LatLng): Promise<PlaceHit[]>;

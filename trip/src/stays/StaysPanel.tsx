@@ -26,10 +26,12 @@ function stayDoc(f: Form, missing?: () => unknown) {
 }
 
 // Pick a position like a Place, then type the Stay. Its link sets the starting precision, once, here.
-export function AddStay({ db, tripId, email, near, draft, onDraft, onAdded, onCancel }: {
+// The form starts with Google's name for a searched Stay and the Trip's dates (`dates`) as check-in and check-out.
+export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdded, onCancel }: {
   db: Firestore;
   tripId: string;
   email: string;
+  dates: { startDate: string; endDate: string };
   near?: LatLng;
   draft: Draft | null;
   onDraft: (d: Draft) => void;
@@ -40,7 +42,7 @@ export function AddStay({ db, tripId, email, near, draft, onDraft, onAdded, onCa
   return (
     <StayForm
       title={draft.googlePlaceId ? "New Stay from search" : "New Stay from your tap"}
-      initial={{ link: "", name: "", checkIn: "", checkOut: "", guests: "", total: "", note: "" }}
+      initial={{ link: "", name: draft.name ?? "", checkIn: dates.startDate, checkOut: dates.endDate, guests: "", total: "", note: "" }}
       onCancel={onCancel}
       onSave={async (f) => {
         const fields = { ...stayDoc(f), precision: parseStayLink(f.link).precision, ...positionFields(draft) };

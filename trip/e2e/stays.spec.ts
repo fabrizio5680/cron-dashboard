@@ -36,12 +36,12 @@ test("a Member adds a Stay from a Booking.com link, placed by search", async ({ 
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: SAVOY.label }).click();
 
-  await page.getByLabel("Link").fill(BOOKING);
+  // The form starts with Google's name for the hit and the Trip's dates.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("The Savoy");
   await expect(page.getByLabel("Check-in")).toHaveValue("2027-05-01");
   await expect(page.getByLabel("Check-out")).toHaveValue("2027-05-04");
+  await page.getByLabel("Link").fill(BOOKING);
   await expect(page.getByLabel("Guests")).toHaveValue("2");
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
-  await page.getByLabel("Name", { exact: true }).fill("The Savoy");
   await page.getByLabel("Total price (€)").fill("450");
   await page.getByRole("button", { name: "Save" }).click();
 
@@ -90,6 +90,9 @@ test("a Member adds a Stay with no link: no open-listing button and nothing deri
   await open(page);
   await page.getByRole("button", { name: "Add Stay" }).click();
   await page.getByRole("button", { name: "Tap the map" }).click();
+  // A tap has no Google name; the dates still start as the Trip's.
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Check-out")).toHaveValue("2027-05-04");
   await page.getByLabel("Name", { exact: true }).fill("Aunt's place");
   await page.getByLabel("Check-in").fill("2027-05-01");
   await page.getByLabel("Check-out").fill("2027-05-01");

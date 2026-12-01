@@ -13,13 +13,23 @@ afterEach(() => {
 });
 const header = (i: number, name: string) => new Headers(calls[i].init.headers).get(name);
 
-test("search asks Autocomplete (New) for place IDs and prediction text only, biased near the map", async () => {
-  answer(200, { suggestions: [{ placePrediction: { placeId: "ChIJ1", text: { text: "Rookies, Amsterdam" } } }, { queryPrediction: {} }] });
+test("search asks Autocomplete (New) for place IDs, prediction text and the place's name only, biased near the map", async () => {
+  answer(200, {
+    suggestions: [
+      { placePrediction: { placeId: "ChIJ1", text: { text: "Rookies, Amsterdam" }, structuredFormat: { mainText: { text: "Rookies" } } } },
+      { placePrediction: { placeId: "ChIJ2", text: { text: "Somewhere, Amsterdam" } } },
+      { queryPrediction: {} },
+    ],
+  });
   const google = createLiveGoogle("KEY");
-  expect(await google.searchPlaces("rookies", { lat: 52.37, lng: 4.89 })).toEqual([{ id: "ChIJ1", label: "Rookies, Amsterdam" }]);
+  expect(await google.searchPlaces("rookies", { lat: 52.37, lng: 4.89 })).toEqual([
+    { id: "ChIJ1", label: "Rookies, Amsterdam", name: "Rookies" },
+    // Without a structured name, the full text stands in.
+    { id: "ChIJ2", label: "Somewhere, Amsterdam", name: "Somewhere, Amsterdam" },
+  ]);
   expect(calls[0].url).toBe("https://places.googleapis.com/v1/places:autocomplete");
   expect(header(0, "X-Goog-Api-Key")).toBe("KEY");
-  expect(header(0, "X-Goog-FieldMask")).toBe("suggestions.placePrediction.placeId,suggestions.placePrediction.text.text");
+  expect(header(0, "X-Goog-FieldMask")).toBe("suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat.mainText.text");
   const body = JSON.parse(calls[0].init.body as string);
   expect(body).toMatchObject({ input: "rookies", locationBias: { circle: { center: { latitude: 52.37, longitude: 4.89 } } } });
   expect(typeof body.sessionToken).toBe("string");

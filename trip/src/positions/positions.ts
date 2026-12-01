@@ -15,7 +15,8 @@ export const pinRef = (pin: string): PinRef => {
 type Item = Positioned & { id: string; googlePlaceId?: string };
 
 // Where a new Place goes: a picked search hit (Google's ID and position) or a map tap (the Member's own position).
-export type Draft = { position: LatLng; googlePlaceId?: string };
+// name: Google's name for a picked search hit, to start the form with; never stored from here.
+export type Draft = { position: LatLng; googlePlaceId?: string; name?: string };
 
 // The Google fields for a searched position, or the Member's own for a tap. Places and Stays store the same ones.
 export const positionFields = (d: Draft) =>

@@ -21,14 +21,15 @@ export function createLiveGoogle(mapsKey: string): GoogleAdapter {
   return {
     async searchPlaces(query, near) {
       session ??= crypto.randomUUID();
-      const r = await call(`${PLACES}/places:autocomplete`, "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text", {
+      const r = await call(`${PLACES}/places:autocomplete`, "suggestions.placePrediction.placeId,suggestions.placePrediction.text.text,suggestions.placePrediction.structuredFormat.mainText.text", {
         input: query,
         sessionToken: session,
         ...(near && { locationBias: { circle: { center: { latitude: near.lat, longitude: near.lng }, radius: 20000 } } }),
       });
       if (r.status !== 200) throw r.error();
-      return (r.json.suggestions ?? []).flatMap((s: { placePrediction?: { placeId: string; text: { text: string } } }) =>
-        s.placePrediction ? [{ id: s.placePrediction.placeId, label: s.placePrediction.text.text }] : [],
+      type Prediction = { placeId: string; text: { text: string }; structuredFormat?: { mainText?: { text: string } } };
+      return (r.json.suggestions ?? []).flatMap(({ placePrediction: p }: { placePrediction?: Prediction }) =>
+        p ? [{ id: p.placeId, label: p.text.text, name: p.structuredFormat?.mainText?.text ?? p.text.text }] : [],
       );
     },
     async getPlaceLocation(placeId, opts) {
