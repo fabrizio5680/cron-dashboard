@@ -75,7 +75,7 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
   const [error, setError] = useState<string | null>(null);
   return (
     <form
-      className="sheet"
+      className="sheet place-form"
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
