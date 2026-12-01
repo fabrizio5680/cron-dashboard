@@ -66,7 +66,11 @@ test("a Member adds a Place by search: only the place ID and position come from 
 test("a Member adds a Place by tapping the map", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Add Place" }).click();
+  // The chip over the map says a tap will place the Place, and goes once it has.
+  const chip = page.getByRole("status").filter({ hasText: "Tap the map where the Place is" });
+  await expect(chip).toBeVisible();
   await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(chip).toHaveCount(0);
   await fillPlace(page, "Hill Street Blues", "Smoker-friendly bar", "");
   await expect(page.getByRole("button", { name: "Pin: Hill Street Blues" })).toHaveText("SB");
   await expect(page.getByRole("link", { name: "Open in Google Maps ↗" })).toHaveAttribute(

@@ -47,6 +47,8 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
         tiltInteractionEnabled={false}
         headingInteractionEnabled={false}
         clickableIcons
+        // Crosshair while a tap places something, so the map itself shows it is waiting for one.
+        draggableCursor={onTap ? "crosshair" : undefined}
         mapTypeControl={false}
         fullscreenControl={false}
         {...("bounds" in initial ? { defaultBounds: { ...initial.bounds, padding: 48 } } : { defaultCenter: initial.center, defaultZoom: initial.zoom })}

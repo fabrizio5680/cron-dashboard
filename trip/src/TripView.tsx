@@ -190,6 +190,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const openStay = openPin?.kind === "stays" ? placedStays.find((s) => s.id === openPin.id) : undefined;
   // The Trip menu drops down from the bar; every other panel takes the column (on a phone, the sheet at half).
   const sub = panel === "menu" ? null : panel;
+  const adding = panel === "addPlace" || panel === "addStay";
+  // While a map tap would place something, the chip over the map says what, in place of the minutes.
+  const tapFor = adding && !draft ? (panel === "addPlace" ? "the Place" : "the Stay")
+    : fixing && fixing.mode !== "change" ? fixing.name : undefined;
   const selectedScore = selected && [...groups.booked, ...groups.notBooked].find((g) => g.stay.id === selected.id);
   const closeAdd = () => {
     setPanel(null);
@@ -265,7 +269,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
           onTap={
-            panel === "addPlace" || panel === "addStay" ? (position) => setDraft({ position })
+            adding ? (position) => setDraft({ position })
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }
@@ -284,7 +288,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             Google places
           </button>
         )}
-        {selected && !card && (
+        {tapFor ? (
+          <p className="map-chip" role="status" data-tap>
+            Tap the map where <strong>{tapFor}</strong> is
+          </p>
+        ) : selected && !card && (
           <p className="map-chip" role="status">
             Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}
           </p>

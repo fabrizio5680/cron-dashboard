@@ -740,6 +740,13 @@ input[type="checkbox"] {
   white-space: nowrap;
   color: var(--ink-2);
 }
+.map-chip[data-tap] {
+  background: var(--ink);
+  color: #fff;
+}
+.map-chip[data-tap] strong {
+  color: inherit;
+}
 .map-chip strong {
   font-weight: 500;
   color: var(--ink);

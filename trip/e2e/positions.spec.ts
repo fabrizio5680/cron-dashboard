@@ -105,6 +105,7 @@ for (const kind of ["Place", "Stay"] as const) {
     // Move pin: the same, by a tap.
     await pin.click();
     await page.getByRole("button", { name: "Move pin" }).click();
+    await expect(page.getByRole("status").filter({ hasText: /^Tap the map where .+ is$/ })).toBeVisible();
     await page.getByRole("button", { name: "Tap the map" }).click();
     await expect.poll(() => readDoc(path)).toMatchObject({ position: FAKE_TAP, positionSource: "member", googlePlaceId: DAMPKRING.id });
 
