@@ -8,7 +8,7 @@ import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition
 import { positionFields, type Draft } from "../positions/positions";
 import { dateRange } from "../dates";
 import { DeleteButton } from "../DeleteButton";
-import { euros, nights, parseStayLink, perNightCents, type Stay } from "./stays";
+import { euros, nights, parseStayLink, perNightCents, staySearchLinks, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
 type Form = { link: string; name: string; checkIn: string; checkOut: string; guests: string; total: string; note: string };
@@ -209,5 +209,23 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
       </div>
       <small>{editFooter({ ...stay, memberEmails, now: new Date() })}</small>
     </article>
+  );
+}
+
+// On a Place card: each site's own map of Stays near the Place, for the Trip's dates, where its prices per night show.
+// A Stay found there is added by pasting its link into Add Stay.
+export function FindStays({ at, dates }: { at: LatLng; dates: { startDate: string; endDate: string } }) {
+  const links = staySearchLinks(at, dates);
+  return (
+    <p>
+      Find Stays near here:{" "}
+      <a href={links.airbnb} target="_blank" rel="noreferrer">
+        Airbnb ↗
+      </a>{" "}
+      ·{" "}
+      <a href={links.booking} target="_blank" rel="noreferrer">
+        Booking.com ↗
+      </a>
+    </p>
   );
 }

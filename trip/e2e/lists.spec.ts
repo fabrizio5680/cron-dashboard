@@ -70,6 +70,10 @@ test.describe("desktop", () => {
     await expect(page.getByRole("heading", { name: "Rookies" })).toBeVisible();
     await expect(page.getByText("4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026")).toBeVisible();
     await expect(placeRow(page, "Rookies")).toHaveAttribute("aria-current", "true");
+    // The card links to each site's own map of Stays around the Place, for the Trip's dates.
+    const { lat, lng } = COMPARE.places.rookies;
+    await expect(page.getByRole("link", { name: "Booking.com ↗" })).toHaveAttribute("href", new RegExp(`latitude=${lat}&longitude=${lng}&checkin=2027-05-01&checkout=2027-05-04`));
+    await expect(page.getByRole("link", { name: "Airbnb ↗" })).toHaveAttribute("href", /^https:\/\/www\.airbnb\.com\/s\/homes\?.*checkin=2027-05-01&checkout=2027-05-04/);
   });
 
   test("a pin tap highlights its row; choosing a Stay row selects it, fits it with its Places within 15′ and opens its card", async ({ page }) => {

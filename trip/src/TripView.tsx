@@ -17,7 +17,7 @@ import { freshness } from "./positions/freshness";
 import { FixPosition, type Fixing } from "./positions/FixPosition";
 import { changePlace, movePin, refreshPosition, pinId, pinRef, type Draft, type PinRef, type PositionKind } from "./positions/positions";
 import { STAY_GREY, STAY_RED, type Stay } from "./stays/stays";
-import { AddStay, StayCard } from "./stays/StaysPanel";
+import { AddStay, FindStays, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
@@ -235,6 +235,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               onFix={(mode) => fix("places", open.id, open.name, mode)}
             >
               <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+              <FindStays at={open.position} dates={trip} />
             </PlaceCard>
         ),
       };

@@ -75,3 +75,20 @@ export const euros = (cents: number) => (cents % 100 ? EUR : WHOLE_EUR).format(c
 export const STAY_RED = "#ea4335";
 // The outline of a not-booked Stay's hollow pin once any Stay is booked.
 export const STAY_GREY = "#5f6368";
+
+// Each site's own map search around a point, for the Trip's dates, where its prices per night show. The Member opens
+// them; nothing is fetched here (neither site offers a search API we can use). Airbnb's box is about 2 km across.
+export function staySearchLinks(at: LatLng, dates: { startDate: string; endDate: string }) {
+  const dLat = 0.009;
+  const dLng = dLat / Math.cos((at.lat * Math.PI) / 180);
+  const q = (params: Record<string, string | number>) => new URLSearchParams(Object.entries(params).map(([k, v]) => [k, String(v)]));
+  return {
+    booking: `https://www.booking.com/searchresults.html?${q({
+      latitude: at.lat, longitude: at.lng, checkin: dates.startDate, checkout: dates.endDate, order: "distance_from_search",
+    })}`,
+    airbnb: `https://www.airbnb.com/s/homes?${q({
+      ne_lat: (at.lat + dLat).toFixed(5), ne_lng: (at.lng + dLng).toFixed(5), sw_lat: (at.lat - dLat).toFixed(5), sw_lng: (at.lng - dLng).toFixed(5),
+      search_by_map: "true", checkin: dates.startDate, checkout: dates.endDate,
+    })}`,
+  };
+}

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { parseStayLink, perNightCents } from "./stays";
+import { parseStayLink, perNightCents, staySearchLinks } from "./stays";
 
 test.each([
   [
@@ -55,4 +55,19 @@ test("the per-night price divides the total by the nights, rounded to the cent, 
   expect(perNightCents(10000, "2027-03-27", "2027-03-30")).toBe(3333); // across the clock change
   expect(perNightCents(45000, "2027-05-01", undefined)).toBeNull();
   expect(perNightCents(undefined, "2027-05-01", "2027-05-04")).toBeNull();
+});
+
+test("stay search links open each site's map around the point for the Trip's dates", () => {
+  const { booking, airbnb } = staySearchLinks({ lat: 52.3634, lng: 4.8828 }, { startDate: "2027-05-01", endDate: "2027-05-04" });
+  const b = new URL(booking);
+  expect(b.origin + b.pathname).toBe("https://www.booking.com/searchresults.html");
+  expect(Object.fromEntries(b.searchParams)).toMatchObject({ latitude: "52.3634", longitude: "4.8828", checkin: "2027-05-01", checkout: "2027-05-04" });
+  const a = new URL(airbnb);
+  expect(a.origin + a.pathname).toBe("https://www.airbnb.com/s/homes");
+  const p = Object.fromEntries(a.searchParams);
+  expect(p).toMatchObject({ checkin: "2027-05-01", checkout: "2027-05-04", search_by_map: "true" });
+  // A box centred on the point, about 1 km each way.
+  expect((Number(p.ne_lat) + Number(p.sw_lat)) / 2).toBeCloseTo(52.3634, 4);
+  expect((Number(p.ne_lng) + Number(p.sw_lng)) / 2).toBeCloseTo(4.8828, 4);
+  expect(Number(p.ne_lat) - Number(p.sw_lat)).toBeCloseTo(0.018, 3);
 });
