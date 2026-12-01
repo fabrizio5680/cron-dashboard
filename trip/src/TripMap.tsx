@@ -3,14 +3,16 @@ import { AdvancedMarker, APIProvider, CollisionBehavior, Circle, InfoWindow, Map
 import { FAKE_DRAG, FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
+import { pinText } from "./pinText";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
 // label: a Place's minutes from the selected Stay, drawn inside the pin, greyed with a pending mark while `pending`
 // (its matrix recomputes). near: within the ranking's 15′, drawn filled and in front; rank: stacking order, nearer higher.
 // scale: below 1 for a dimmed (not booked) Stay; hollow: drawn white with a coloured outline (a not booked Stay).
+// caption: a Place's name, written on its pin once the map is zoomed in far enough (see pinText).
 export type MapPin = {
   id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean;
-  near?: boolean; rank?: number; scale?: number; hollow?: boolean;
+  near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string;
 };
 type Props = {
   initial: MapView;
@@ -24,18 +26,22 @@ type Props = {
   card?: { at: LatLng; content: ReactNode; onClose: () => void };
   // Set by choosing a list row: the map centres on `at` and zooms to at least FOCUS_ZOOM. A new object refocuses.
   focus?: { at: LatLng } | null;
+  // Google's own places and transit hidden: the map switches to the quiet Map ID, whose style turns them off.
+  quiet?: boolean;
 };
 
 const FOCUS_ZOOM = 16;
 
 // A real Google Map: the Trip's Map ID (vector, no tilt or rotation), Google's POIs and the transit layer.
-function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
+function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus, quiet }: Props) {
   // Bumped per pin when a drag fails: the new key remounts the marker at its stored position, not where it was dropped.
   const [resets, setResets] = useState<Record<string, number>>({});
+  const [zoom, setZoom] = useState<number>();
   return (
     <APIProvider apiKey={import.meta.env.VITE_MAPS_KEY}>
       <Map
-        mapId={import.meta.env.VITE_MAP_ID}
+        // A Map ID's style can't change at runtime, so hiding Google's places swaps to a second Map ID; the camera carries over.
+        mapId={quiet && import.meta.env.VITE_MAP_ID_QUIET ? import.meta.env.VITE_MAP_ID_QUIET : import.meta.env.VITE_MAP_ID}
         renderingType="VECTOR"
         tiltInteractionEnabled={false}
         headingInteractionEnabled={false}
@@ -43,38 +49,44 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
         mapTypeControl={false}
         fullscreenControl={false}
         {...("bounds" in initial ? { defaultBounds: { ...initial.bounds, padding: 48 } } : { defaultCenter: initial.center, defaultZoom: initial.zoom })}
-        onCameraChanged={(e) => onCamera({ center: e.detail.center, zoom: e.detail.zoom })}
+        onCameraChanged={(e) => {
+          setZoom(e.detail.zoom);
+          onCamera({ center: e.detail.center, zoom: e.detail.zoom });
+        }}
         onClick={(e) => {
           if (!onTap || !e.detail.latLng) return;
           e.stop();
           onTap(e.detail.latLng);
         }}
       >
-        {pins.map((p) => (
+        {pins.map((p) => {
+          const text = pinText(p, zoom);
+          return (
           <AdvancedMarker
-            // The form is in the key: swapping a <Pin> for the minutes pill in place leaves the Pin's glyph behind.
-            key={`${p.id}:${resets[p.id] ?? 0}:${p.label ? "pill" : "pin"}`}
+            // The form is in the key: swapping a <Pin> for the pill in place leaves the Pin's glyph behind.
+            key={`${p.id}:${resets[p.id] ?? 0}:${p.caption || p.label ? "pill" : "pin"}`}
             position={p.position}
             title={p.label ? `${p.name}, ${p.label}` : p.name}
             zIndex={p.rank}
-            // Beyond 15′ a labelled pin gives way where it would cover another; zooming in brings it back.
-            collisionBehavior={p.label && !p.near ? CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY : undefined}
+            // A pin with text, unless within 15′, gives way where it would cover another; zooming in brings it back.
+            collisionBehavior={text && !p.near ? CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY : undefined}
             onClick={() => onPin(p.id)}
             onDragEnd={async (e) => {
               if (e.latLng && !(await onDrag(p.id, e.latLng.toJSON()))) setResets((r) => ({ ...r, [p.id]: (r[p.id] ?? 0) + 1 }));
             }}
           >
-            {p.label ? (
-              // One marker per Place, glyph and minutes together, so a label can never drift from or hide behind its pin.
+            {p.caption || p.label ? (
+              // One marker per Place, glyph, name and minutes together, so a label can never drift from or hide behind its pin.
               <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={{ "--pin": p.color } as CSSProperties}>
                 <b>{p.glyph}</b>
-                {p.label}
+                {text && <span>{text}</span>}
               </span>
             ) : (
               <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor={p.hollow ? p.color : "#fff"} glyphText={p.glyph} scale={p.scale} />
             )}
           </AdvancedMarker>
-        ))}
+          );
+        })}
         {pins
           .filter((p) => p.approximate)
           .map((p) => (
@@ -98,7 +110,7 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
           </InfoWindow>
         )}
       </Map>
-      <TransitLayer />
+      {!quiet && <TransitLayer />}
       <Focus focus={focus} />
     </APIProvider>
   );

@@ -22,6 +22,8 @@ import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
+const GOOGLE_PLACES_KEY = "trip-map:google-places";
+
 type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace" | "addStay" | "fix";
 
 export function TripView({ db, id, email, onSignOut, noAccess }: {
@@ -47,6 +49,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // Where a chosen list row moves the map; the phone sheet's height (a panel open raises it to half).
   const [focus, setFocus] = useState<{ at: LatLng } | null>(null);
   const [sheet, setSheet] = useState<"peek" | "half">("peek");
+  // Google's own places shown or hidden, remembered on this device for every Trip.
+  const [googlePlaces, setGooglePlaces] = useState(() => localStorage.getItem(GOOGLE_PLACES_KEY) !== "off");
   // The Place list sort a Member picked on this device (null: the default). Never written to Firestore.
   const [placeSort, setPlaceSort] = useState<PlaceSort | null>(() => savedSort(id));
   const google = useGoogle();
@@ -238,7 +242,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             ...pinned.map((p) => {
               const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
               return {
-                id: pinId({ kind: "places", id: p.id }), name: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
+                id: pinId({ kind: "places", id: p.id }), name: p.name, caption: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
                 pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
               };
             }),
@@ -265,7 +269,20 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             : undefined
           }
           card={phone ? undefined : card}
+          quiet={!googlePlaces}
         />
+        {import.meta.env.VITE_MAP_ID_QUIET && (
+          <button
+            className="map-toggle"
+            aria-pressed={googlePlaces}
+            onClick={() => {
+              localStorage.setItem(GOOGLE_PLACES_KEY, googlePlaces ? "off" : "on");
+              setGooglePlaces(!googlePlaces);
+            }}
+          >
+            Google places
+          </button>
+        )}
         {selected && !card && (
           <p className="map-chip" role="status">
             Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}

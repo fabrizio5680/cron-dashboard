@@ -679,6 +679,33 @@ input[type="checkbox"] {
 .minutes-pin[aria-busy="true"] {
   opacity: 0.6;
 }
+/* Zoomed out with no minutes the pill is just the glyph; zoomed in it carries the name, cut short if long. */
+.minutes-pin:not(:has(> span)) {
+  padding: 2px;
+}
+.minutes-pin > span {
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Shows or hides Google's own places; sits above the Google logo, clear of the phone's top bar. */
+.map-toggle {
+  position: absolute;
+  left: 10px;
+  bottom: 32px;
+  padding: 8px 14px;
+  border: 0;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: var(--elev);
+  color: var(--ink-2);
+  font: 500 13px/18px Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+.map-toggle[aria-pressed="false"] {
+  text-decoration: line-through;
+}
 .map-chip {
   position: absolute;
   top: 12px;
