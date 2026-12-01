@@ -126,6 +126,21 @@ test("a failed transit matrix keeps the old minutes with a retry note", async ({
   expect((await calls(page)).TRANSIT).toBe(before.TRANSIT + 1);
 });
 
+test("a Stay Google has no times for says so instead of ranking at 0", async ({ page }) => {
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await expect(label(page)).toHaveText(/′/);
+  // Walking fails from now on, so a Stay added now never gets times.
+  await page.evaluate(() => (window as unknown as { fakeGoogle: Fake }).fakeGoogle.failing.add("WALK"));
+  await seedDoc("trips/ams/stays/canal", { ...added, name: "Canal flat", precision: "exact", position: COMPARE.stays.canal });
+  const canal = panel(page).getByRole("listitem").filter({ hasText: "Canal flat" });
+  await expect(canal).toContainText("No walking times from Google");
+  await expect(canal).not.toContainText("0 of 1 within 15′");
+  // The phone's one-line summary says the same once it is the Stay measured from.
+  await canal.getByRole("button").click();
+  await expect(page.locator(".peek-summary")).toHaveText("Canal flat · no times · 🚶 Walk");
+});
+
 test("a start date past Google's 100-day transit window says the times are counted from today", async ({ page }) => {
   const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   const startIn = (n: number) => seedDoc("trips/ams", { ...AMS, startDate: inDays(n), endDate: inDays(n + 3) });

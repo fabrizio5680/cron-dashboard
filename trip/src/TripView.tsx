@@ -23,6 +23,8 @@ import { TripMap } from "./TripMap";
 import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
 
 const GOOGLE_PLACES_KEY = "trip-map:google-places";
+// The pin of a Place or Stay being added, before it is saved.
+const DRAFT_PIN = "draft";
 
 type Panel = null | "menu" | "settings" | "delete" | "interests" | "members" | "addPlace" | "addStay" | "fix";
 
@@ -258,13 +260,19 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
               ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),
+            // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.
+            ...(adding && draft
+              ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#1f1f1f", glyph: "+", scale: 1.2, rank: 4000 }]
+              : []),
           ]}
           onPin={(pin) => {
+            if (pin === DRAFT_PIN) return;
             setOpenPin(pinRef(pin));
             setFocus(null);
           }}
           focus={focus}
-          onDrag={(pin, at) => {
+          onDrag={async (pin, at) => {
+            if (pin === DRAFT_PIN) return (setDraft({ position: at }), true);
             const { kind, id: itemId } = pinRef(pin);
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
@@ -345,7 +353,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           <button className="peek-summary" onClick={() => setSheet("half")}>
             {selected && selectedScore ? (
               <>
-                <strong>{selected.name}</strong> · <b>{selectedScore.near}</b> of {pinned.length} within 15′ · {MODES.find((m) => m.mode === mode)!.label}
+                <strong>{selected.name}</strong> ·{" "}
+                {/* Without times from Google, "0 within 15′" would read as a badly placed Stay. */}
+                {selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times" : <><b>{selectedScore.near}</b> of {pinned.length} within 15′</>}
+                {" "}· {MODES.find((m) => m.mode === mode)!.label}
               </>
             ) : (
               <strong>{pinned.length} Places · {placedStays.length} Stays</strong>

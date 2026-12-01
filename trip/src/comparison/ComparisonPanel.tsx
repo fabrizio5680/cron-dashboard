@@ -77,8 +77,8 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
   // The best placed Stay of all, booked or not, by the same ranking; tagged only when it has a Place within 15′.
   const all = [...groups.booked, ...groups.notBooked];
   const best = all.length > 1 ? [...all].sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9))[0] : undefined;
-  // No route to any shown Place: Google had no times, which is not the same as a badly placed Stay.
-  const noTimes = (median: number | null) => median === null && visibleCount > 0 && !matrix.pending && !matrix.error;
+  // No route to any shown Place: Google had no times (or the request failed), which is not the same as a badly placed Stay.
+  const noTimes = (median: number | null) => median === null && visibleCount > 0 && !matrix.pending;
   const list = (scores: StayScore<Stay>[]) => (
     <ol className="stay-list" aria-busy={matrix.pending}>
       {scores.map(({ stay, near, median, buckets }) => (

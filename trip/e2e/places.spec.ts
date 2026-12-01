@@ -71,8 +71,11 @@ test("a Member adds a Place by tapping the map", async ({ page }) => {
   await expect(chip).toBeVisible();
   await page.getByRole("button", { name: "Tap the map" }).click();
   await expect(chip).toHaveCount(0);
+  // A pin marks the tapped spot until the Place is saved.
+  await expect(page.getByRole("button", { name: "Pin: New Place" })).toHaveText("+");
   await fillPlace(page, "Hill Street Blues", "Smoker-friendly bar", "");
   await expect(page.getByRole("button", { name: "Pin: Hill Street Blues" })).toHaveText("SB");
+  await expect(page.getByRole("button", { name: "Pin: New Place" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Open in Google Maps ↗" })).toHaveAttribute(
     "href",
     `https://www.google.com/maps/search/?api=1&query=${FAKE_TAP.lat}%2C${FAKE_TAP.lng}`,
