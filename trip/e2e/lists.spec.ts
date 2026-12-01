@@ -44,6 +44,19 @@ const centre = ({ lat, lng }: { lat: number; lng: number }) => `center ${lat},${
 test.describe("desktop", () => {
   test.beforeEach(() => seedTrip());
 
+  test("Tab reaches the bar and the panel before the map", async ({ page }) => {
+    await open(page);
+    // Start from the top of the page, as after a fresh load.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Trips" })).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("button", { name: "Trip menu" })).toBeFocused();
+    // The panel comes next, so its first stop is not one of the map's.
+    await page.keyboard.press("Tab");
+    expect(await page.evaluate(() => !!document.activeElement?.closest(".trip-panel"))).toBe(true);
+  });
+
   test("the Place list shows each placed Place's glyph, minutes and Rating; choosing a row centres its pin and opens its card", async ({ page }) => {
     await open(page);
     // The Savoy is selected (top-ranked on foot): Dampkring 6′, Siberië 9′, Rookies 16′. Nowhere has no position.

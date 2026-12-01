@@ -241,71 +241,6 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
 
   return (
     <div className="trip">
-      <div className="trip-map">
-        <TripMap
-          initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
-          onCamera={onCamera}
-          pins={[
-            ...pinned.map((p) => {
-              const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
-              return {
-                id: pinId({ kind: "places", id: p.id }), name: p.name, caption: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
-                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
-              };
-            }),
-            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
-            // Places, and the Stay the minutes are measured from is drawn larger.
-            ...placedStays.map((s) => ({
-              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
-              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
-              ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
-            })),
-            // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.
-            ...(adding && draft
-              ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#1f1f1f", glyph: "+", scale: 1.2, rank: 4000 }]
-              : []),
-          ]}
-          onPin={(pin) => {
-            if (pin === DRAFT_PIN) return;
-            setOpenPin(pinRef(pin));
-            setFocus(null);
-          }}
-          focus={focus}
-          onDrag={async (pin, at) => {
-            if (pin === DRAFT_PIN) return (setDraft({ position: at }), true);
-            const { kind, id: itemId } = pinRef(pin);
-            return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
-          }}
-          onTap={
-            adding ? (position) => setDraft({ position })
-            : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
-            : undefined
-          }
-          card={phone ? undefined : card}
-          quiet={!googlePlaces}
-        />
-        {import.meta.env.VITE_MAP_ID_QUIET && (
-          <button
-            className="map-toggle"
-            aria-pressed={googlePlaces}
-            onClick={() => {
-              localStorage.setItem(GOOGLE_PLACES_KEY, googlePlaces ? "off" : "on");
-              setGooglePlaces(!googlePlaces);
-            }}
-          >
-            Google places
-          </button>
-        )}
-        {tapFor ? (
-          <p className="map-chip" role="status" data-tap>
-            Tap the map where <strong>{tapFor}</strong> is
-          </p>
-        ) : selected && !card && (
-          <p className="map-chip" role="status">
-            Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}
-          </p>
-        )}
-      </div>
       <header className="trip-bar">
         <a href="/" className="back-link">
           <Chevron /> Trips
@@ -517,6 +452,72 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               }
             }}
           />
+        )}
+      </div>
+      {/* Last in the DOM so Tab reaches the bar and panel before Google's map controls; the grid places it. */}
+      <div className="trip-map">
+        <TripMap
+          initial={initialView(trip, places.flatMap((p) => p.position ?? []))}
+          onCamera={onCamera}
+          pins={[
+            ...pinned.map((p) => {
+              const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
+              return {
+                id: pinId({ kind: "places", id: p.id }), name: p.name, caption: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
+                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
+              };
+            }),
+            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
+            // Places, and the Stay the minutes are measured from is drawn larger.
+            ...placedStays.map((s) => ({
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
+              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
+              ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
+            })),
+            // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.
+            ...(adding && draft
+              ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#1f1f1f", glyph: "+", scale: 1.2, rank: 4000 }]
+              : []),
+          ]}
+          onPin={(pin) => {
+            if (pin === DRAFT_PIN) return;
+            setOpenPin(pinRef(pin));
+            setFocus(null);
+          }}
+          focus={focus}
+          onDrag={async (pin, at) => {
+            if (pin === DRAFT_PIN) return (setDraft({ position: at }), true);
+            const { kind, id: itemId } = pinRef(pin);
+            return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
+          }}
+          onTap={
+            adding ? (position) => setDraft({ position })
+            : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
+            : undefined
+          }
+          card={phone ? undefined : card}
+          quiet={!googlePlaces}
+        />
+        {import.meta.env.VITE_MAP_ID_QUIET && (
+          <button
+            className="map-toggle"
+            aria-pressed={googlePlaces}
+            onClick={() => {
+              localStorage.setItem(GOOGLE_PLACES_KEY, googlePlaces ? "off" : "on");
+              setGooglePlaces(!googlePlaces);
+            }}
+          >
+            Google places
+          </button>
+        )}
+        {tapFor ? (
+          <p className="map-chip" role="status" data-tap>
+            Tap the map where <strong>{tapFor}</strong> is
+          </p>
+        ) : selected && !card && (
+          <p className="map-chip" role="status">
+            Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}
+          </p>
         )}
       </div>
     </div>
