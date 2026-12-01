@@ -24,8 +24,9 @@ type Props = {
   // Set only while a tap places something; a tap then doesn't open Google's own place card.
   onTap?: (at: LatLng) => void;
   card?: { at: LatLng; content: ReactNode; onClose: () => void };
-  // Set by choosing a list row: the map centres on `at` and zooms to at least FOCUS_ZOOM. A new object refocuses.
-  focus?: { at: LatLng } | null;
+  // Set by choosing a list row: the map centres on `at` and zooms to at least FOCUS_ZOOM, or, given `fit`, frames `at`
+  // with those points (no closer than FOCUS_ZOOM). A new object refocuses.
+  focus?: { at: LatLng; fit?: LatLng[] } | null;
   // Google's own places and transit hidden: the map switches to the quiet Map ID, whose style turns them off.
   quiet?: boolean;
 };
@@ -103,9 +104,10 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
             />
           ))}
         {card && (
-          // A focused pin stays centred: the card opens where it is instead of panning the map.
+          // A focused pin stays centred: the card opens where it is instead of panning the map. A framed view may put the
+          // pin near an edge, so there the card pans the map just enough to show itself.
           // onCloseClick, not onClose: 'close' also fires when the window moves to another pin, which would drop the new card.
-          <InfoWindow position={card.at} pixelOffset={[0, -40]} onCloseClick={card.onClose} disableAutoPan={!!focus}>
+          <InfoWindow position={card.at} pixelOffset={[0, -40]} onCloseClick={card.onClose} disableAutoPan={!!focus && !focus.fit?.length}>
             {card.content}
           </InfoWindow>
         )}
@@ -132,6 +134,18 @@ function Focus({ focus }: { focus: Props["focus"] }) {
   const map = useMap();
   useEffect(() => {
     if (!map || !focus) return;
+    if (focus.fit?.length) {
+      const all = [focus.at, ...focus.fit];
+      const lats = all.map((p) => p.lat);
+      const lngs = all.map((p) => p.lng);
+      map.fitBounds({ south: Math.min(...lats), west: Math.min(...lngs), north: Math.max(...lats), east: Math.max(...lngs) }, 64);
+      // A tight cluster would zoom to street level; stop at FOCUS_ZOOM once the fit has landed.
+      const idle = map.addListener("idle", () => {
+        idle.remove();
+        if ((map.getZoom() ?? 0) > FOCUS_ZOOM) map.setZoom(FOCUS_ZOOM);
+      });
+      return () => idle.remove();
+    }
     map.panTo(focus.at);
     map.setZoom(Math.max(map.getZoom() ?? 0, FOCUS_ZOOM));
   }, [map, focus]);
@@ -141,22 +155,37 @@ function Focus({ focus }: { focus: Props["focus"] }) {
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
 // buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", draws labels as
 // "Label on <name>" and approximate circles as "±400 m around <name>", so no Google call is made.
-// A focus moves the printed centre to the pin, so e2e sees it centred.
+// A focus moves the printed centre to the pin, so e2e sees it centred; a framed focus prints "fit <at> with <n> Places".
 function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
   const [camera, setCamera] = useState<Camera | null>("center" in initial ? initial : null);
+  const [framed, setFramed] = useState<{ at: LatLng; count: number } | null>(null);
   useEffect(() => {
     if (camera) onCamera(camera);
   }, [camera, onCamera]);
   useEffect(() => {
-    if (focus) setCamera((c) => ({ center: focus.at, zoom: Math.max(c?.zoom ?? 0, FOCUS_ZOOM) }));
+    if (!focus) return;
+    if (focus.fit?.length) return setFramed({ at: focus.at, count: focus.fit.length });
+    setFramed(null);
+    setCamera((c) => ({ center: focus.at, zoom: Math.max(c?.zoom ?? 0, FOCUS_ZOOM) }));
   }, [focus]);
-  const text = camera
+  const text = framed
+    ? `fit ${framed.at.lat},${framed.at.lng} with ${framed.count} Places`
+    : camera
     ? `center ${camera.center.lat},${camera.center.lng} zoom ${camera.zoom}`
     : "bounds" in initial && `bounds ${initial.bounds.south},${initial.bounds.west} ${initial.bounds.north},${initial.bounds.east}`;
   return (
     <div className="fake-map">
       <span data-testid="map">{text}</span>
-      {camera && <button onClick={() => setCamera({ ...camera, zoom: camera.zoom + 1 })}>Zoom in</button>}
+      {camera && (
+        <button
+          onClick={() => {
+            setFramed(null);
+            setCamera({ ...camera, zoom: camera.zoom + 1 });
+          }}
+        >
+          Zoom in
+        </button>
+      )}
       {onTap && <button onClick={() => onTap(FAKE_TAP)}>Tap the map</button>}
       <div>
         {pins.map((p) => (

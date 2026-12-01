@@ -47,7 +47,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [fixing, setFixing] = useState<Fixing | null>(null);
   // Where a chosen list row moves the map; the phone sheet's height (a panel open raises it to half).
-  const [focus, setFocus] = useState<{ at: LatLng } | null>(null);
+  const [focus, setFocus] = useState<{ at: LatLng; fit?: LatLng[] } | null>(null);
   const [sheet, setSheet] = useState<"peek" | "half">("peek");
   // Google's own places shown or hidden, remembered on this device for every Trip.
   const [googlePlaces, setGooglePlaces] = useState(() => localStorage.getItem(GOOGLE_PLACES_KEY) !== "off");
@@ -165,10 +165,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
   const sort = sortFor(placeSort, !!selected);
   const listed = placeOrder(pinned, sort, (p) => selected && minutesOf(matrices[mode].minutes, selected.id, p.id));
-  // Choosing a list row centres its pin, opens its card, and drops the phone sheet to peek.
-  const choose = (pin: PinRef, at: LatLng) => {
+  // Choosing a list row centres its pin, opens its card, and drops the phone sheet to peek. A Stay is framed with its
+  // Places within 15′, so the comparison stays in view; until its minutes arrive it is centred like a Place.
+  const choose = (pin: PinRef, at: LatLng, fit?: LatLng[]) => {
     setOpenPin(pin);
-    setFocus({ at });
+    setFocus({ at, fit });
     setSheet("peek");
   };
   // Items whose refresh failed lost their position: they are listed for a Member to place again.
@@ -359,7 +360,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             onSelect={(stayId) => {
               setSelectedId(stayId);
               const s = placedStays.find((x) => x.id === stayId);
-              if (s) choose({ kind: "stays", id: s.id }, s.position);
+              if (s) choose({ kind: "stays", id: s.id }, s.position, pinned.filter((p) => (minutesOf(matrices[mode].minutes, s.id, p.id) ?? Infinity) <= 15).map((p) => p.position));
             }}
             matrix={matrices[mode]}
             departure={chosen}

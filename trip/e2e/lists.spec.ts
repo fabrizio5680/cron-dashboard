@@ -59,7 +59,7 @@ test.describe("desktop", () => {
     await expect(placeRow(page, "Rookies")).toHaveAttribute("aria-current", "true");
   });
 
-  test("a pin tap highlights its row; choosing a Stay row selects it, centres it and opens its card", async ({ page }) => {
+  test("a pin tap highlights its row; choosing a Stay row selects it, fits it with its Places within 15′ and opens its card", async ({ page }) => {
     await open(page);
     await page.getByRole("button", { name: "Pin: Siberië" }).click();
     await expect(placeRow(page, "Siberië")).toHaveAttribute("aria-current", "true");
@@ -68,7 +68,8 @@ test.describe("desktop", () => {
     await stayRow(page, "Canal flat").click();
     await expect(stayRow(page, "Canal flat")).toHaveAttribute("aria-pressed", "true");
     await expect(stayRow(page, "Canal flat")).toHaveAttribute("aria-current", "true");
-    await expect(map(page)).toHaveText(centre(COMPARE.stays.canal));
+    // On foot Canal flat has Rookies 5′ and Dampkring 12′ within 15′; Siberië (25′) is left out of the view.
+    await expect(map(page)).toHaveText(`fit ${COMPARE.stays.canal.lat},${COMPARE.stays.canal.lng} with 2 Places`);
     await expect(page.getByRole("heading", { name: "Canal flat" })).toBeVisible();
     await expect(placeRow(page, "Siberië")).not.toHaveAttribute("aria-current", "true");
   });
