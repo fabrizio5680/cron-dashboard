@@ -55,7 +55,7 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
       <PlaceForm
         title={draft.googlePlaceId ? "New Place from search" : "New Place from your tap"}
         interests={interests}
-        initial={{ name: "", interestId: "", note: "", ...NO_RATING }}
+        initial={{ name: draft.name ?? "", interestId: "", note: "", ...NO_RATING }}
         onCancel={onCancel}
         onSave={async (fields) => onAdded((await addChild(db, tripId, "places", email, { ...fields, ...positionFields(draft) })).id)}
       />

@@ -36,13 +36,13 @@ async function fillPlace(page: Page, name: string, interest: string, note: strin
 
 const places = async () => (await readDocs("trips/ams/places")).sort((a, b) => a.name.localeCompare(b.name));
 
-test("a Member adds a Place by search: only the place ID and position come from Google", async ({ page }) => {
+test("a Member adds a Place by search: the form starts with Google's name (ADR 0002), and the ID and position come from Google", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Add Place" }).click();
   await page.getByLabel("Search Places").fill("rookies");
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: ROOKIES.label }).click();
-  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Rookies");
   await fillPlace(page, "Rookies", "Coffeeshop", "Reconfirm smoking");
 
   // The new Place's card opens on its pin.
