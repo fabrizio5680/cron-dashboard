@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type Auth, type User } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
 import { copyInterests } from "./children";
+import { dateRange } from "./dates";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
 import { byStartDate, createTrip, type Trip } from "./trips";
@@ -18,9 +19,14 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
   // Signed out: sign in first; the URL is kept, so a Trip link lands on the Trip afterwards.
   if (!user?.email)
     return (
-      <main className="center">
+      <main className="center sign-in">
         <h1>Trip map</h1>
-        <button onClick={() => signInWithPopup(auth, new GoogleAuthProvider())}>Sign in with Google</button>
+        <p>
+          {/^\/trips\//.test(location.pathname)
+            ? "Sign in to open the Trip that was shared with you."
+            : "Plan where to stay and what's close by, with the friends you're travelling with."}
+        </p>
+        <button className="primary" onClick={() => signInWithPopup(auth, new GoogleAuthProvider())}>Sign in with Google</button>
       </main>
     );
   const email = user.email.toLowerCase();
@@ -30,8 +36,9 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
     return <TripView key={email} db={db} id={tripId} email={email} onSignOut={out} noAccess={<NoAccess auth={auth} email={email} />} />;
   return (
     <main className="center">
-      <header>
-        <span>{email}</span> <button onClick={out}>Sign out</button>
+      <header className="list-bar">
+        <h1>Your Trips</h1>
+        <span>{email}</span> <button className="text" onClick={out}>Sign out</button>
       </header>
       <TripList db={db} email={email} />
     </main>
@@ -83,6 +90,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
     <>
       {canCreate && !creating && (
         <button
+          className="primary"
           onClick={() => {
             createdId.current = null; // a new form creates a new Trip
             setCopyFrom("");
@@ -126,10 +134,13 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
         </TripForm>
       )}
       {trips.length ? (
-        <ul>
+        <ul className="trip-cards">
           {trips.map((t) => (
             <li key={t.id}>
               <a href={tripPath(t.id)}>{t.name}</a>
+              <small>
+                {[dateRange(t.startDate, t.endDate), t.memberEmails.length === 1 ? "just you" : `${t.memberEmails.length} Members`].filter(Boolean).join(" · ")}
+              </small>
             </li>
           ))}
         </ul>

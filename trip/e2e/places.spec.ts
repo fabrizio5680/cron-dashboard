@@ -95,6 +95,7 @@ test("a Member edits and deletes a Place someone else added", async ({ page }) =
   });
 
   await page.getByRole("button", { name: "Delete" }).click();
+  await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByRole("button", { name: "Pin: Rookies (Leidseplein)" })).toHaveCount(0);
   await expect.poll(() => readDoc("trips/ams/places/p1")).toBeNull();
 });

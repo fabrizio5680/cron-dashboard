@@ -4,6 +4,17 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Trip map</title>
+    <script>
+      // Firebase also serves this site on firebaseapp.com, but the Maps key allows only web.app, so the map is refused
+      // there ("Sorry! Something went wrong", RefererNotAllowedMapError). Move before anything loads; invite links
+      // copy location.origin, so they then carry web.app too.
+      if (location.hostname === "trip-map-fb5680.firebaseapp.com")
+        location.replace("https://trip-map-fb5680.web.app" + location.pathname + location.search + location.hash);
+    </script>
+    <!-- Roboto for the screens without a map; on map screens Google Maps would load it anyway. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" />
   </head>
   <body>
     <div id="root"></div>

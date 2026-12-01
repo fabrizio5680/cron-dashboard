@@ -1,19 +1,178 @@
+/* Google Maps' own look: Roboto, white surfaces, hairlines, blue for action and selection, tonal fills for state. */
+:root {
+  --ink: #1f1f1f;
+  --ink-2: #444746;
+  --ink-3: #5f6368;
+  --line: #e3e3e3;
+  --outline: #c4c7c5;
+  --blue: #0b57d0;
+  --blue-hover: #0842a0;
+  --tonal: #d3e3fd;
+  --on-tonal: #041e49;
+  --selected: #e8f0fe;
+  --hover: #f0f4f9;
+  --danger: #b3261e;
+  --elev: 0 1px 2px rgb(60 64 67 / 0.3), 0 2px 6px 2px rgb(60 64 67 / 0.15);
+}
 body {
   margin: 0;
   font-family: Roboto, Arial, sans-serif;
+  font-size: 14px;
+  color: var(--ink);
+  caret-color: var(--blue);
 }
+::selection {
+  background: var(--tonal);
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}
+a {
+  color: var(--blue);
+  text-decoration: none;
+  text-underline-offset: 2px;
+}
+a:hover {
+  text-decoration: underline;
+}
+
+/* Buttons: outlined pills by default, filled for the one primary action, red text for danger.
+   Scoped so Google's own controls inside the map keep their look. */
+:where(.trip-panel, .trip-bar, .center, .place-card, .sheet) button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--blue);
+  background: #fff;
+  border: 1px solid var(--outline);
+  border-radius: 999px;
+  padding: 0 14px;
+  min-height: 32px;
+  cursor: pointer;
+}
+:where(.trip-panel, .trip-bar, .center, .place-card, .sheet) button:hover {
+  background: var(--hover);
+}
+:where(.trip-panel, .trip-bar, .center, .place-card, .sheet) button:disabled {
+  color: rgb(31 31 31 / 0.38);
+  border-color: rgb(31 31 31 / 0.12);
+  background: transparent;
+  cursor: default;
+}
+button.primary {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+button.primary:hover {
+  background: var(--blue-hover);
+}
+button.danger {
+  color: var(--danger);
+  border-color: transparent;
+  background: transparent;
+}
+button.danger:hover {
+  background: #fce8e6;
+}
+button.text,
+button.back-button {
+  border-color: transparent;
+  background: transparent;
+}
+.link {
+  border: none;
+  background: none;
+  padding: 0;
+  min-height: 0;
+  color: var(--blue);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+:where(.trip-panel, .center, .place-card, .sheet) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
+  font: inherit;
+  padding: 8px 10px;
+  border: 1px solid #747775;
+  border-radius: 4px;
+  background: #fff;
+}
+input[type="checkbox"] {
+  accent-color: var(--blue);
+}
+
+/* Sign-in, the Trip list and the no-access screen. */
 .center {
-  max-width: 32rem;
-  margin: 3rem auto;
-  padding: 0 1rem;
+  max-width: 30rem;
+  margin: 12vh auto 3rem;
+  padding: 0 1.25rem;
 }
-/* Desktop: a full-height left column (the bar, then the panel) and the map filling the rest, so a focused pin
-   lands in visible map. */
+.center h1 {
+  font-size: 28px;
+  font-weight: 400;
+  margin: 0 0 8px;
+}
+.sign-in p {
+  color: var(--ink-2);
+  font-size: 16px;
+  line-height: 1.5;
+  margin: 0 0 24px;
+}
+.list-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.list-bar h1 {
+  flex: 1;
+  margin: 0;
+}
+.list-bar span {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.trip-cards {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.trip-cards li {
+  position: relative;
+  display: grid;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.trip-cards li:hover {
+  background: var(--hover);
+}
+.trip-cards a {
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 500;
+}
+/* The whole card opens the Trip. */
+.trip-cards a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.trip-cards small {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* Desktop: a full-height white column (the bar, then the panel) like Google Maps' side panel, and the map filling the
+   rest, so a focused pin lands in visible map. */
 .trip {
   position: fixed;
   inset: 0;
   display: grid;
-  grid-template-columns: 22rem 1fr;
+  grid-template-columns: 24rem 1fr;
   grid-template-rows: auto 1fr;
 }
 .trip-map {
@@ -22,44 +181,102 @@ body {
   position: relative;
   min-height: 0;
 }
+.trip-bar,
+.trip-panel {
+  position: relative;
+  z-index: 1;
+  background: #fff;
+  box-shadow: 4px 0 8px -4px rgb(60 64 67 / 0.3);
+}
 .trip-bar {
   grid-column: 1;
   grid-row: 1;
-  margin: 0.5rem;
   display: flex;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.25rem 0.75rem;
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  gap: 8px;
+  padding: 10px 12px 10px 8px;
+  border-bottom: 1px solid var(--line);
+  z-index: 2;
 }
 .trip-bar h1 {
-  font-size: 1.1rem;
+  flex: 1;
+  font-size: 20px;
+  font-weight: 400;
   margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.back-link,
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 500;
+}
+.back-button {
+  padding-left: 6px;
+  margin: -4px 0 4px -8px;
+}
+.menu {
+  position: absolute;
+  top: calc(100% - 4px);
+  right: 8px;
+  min-width: 14rem;
+  padding: 8px 0;
+  background: #fff;
+  border-radius: 8px;
+  box-shadow: var(--elev);
+  display: grid;
+}
+.menu button {
+  border: none;
+  border-radius: 0;
+  min-height: 44px;
+  padding: 0 16px;
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink);
+}
+.menu button.danger {
+  color: var(--danger);
+}
+.menu hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 8px 0;
 }
 .trip-panel {
   grid-column: 1;
   grid-row: 2;
   overflow-y: auto;
-  padding: 0 0.5rem 0.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--outline) transparent;
 }
 .trip-panel > * {
-  background: #fff;
-  border-radius: 8px;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
-  padding: 0.75rem;
-  margin-bottom: 0.5rem;
+  margin: 0;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
 }
-/* The phone sheet's handle; the desktop column has none. */
-.trip-panel > .sheet-handle {
+.trip-panel > :last-child {
+  border-bottom: none;
+}
+/* The phone sheet's handle and its peek line; the desktop column has neither. */
+.trip-panel > .sheet-handle,
+.trip-panel > .peek-summary {
   display: none;
+}
+.notice {
+  background: var(--hover);
+}
+.notice .link {
+  margin-left: 8px;
 }
 .sheet {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 0.5rem;
+  gap: 8px;
 }
 .fake-map {
   height: 100%;
@@ -75,11 +292,12 @@ body {
   min-width: 1.6rem;
   height: 1.6rem;
   padding: 0 0.2rem;
+  box-sizing: border-box;
   border: 2px solid #fff;
   border-radius: 999px;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
   color: #fff;
-  font: bold 0.75rem Roboto, Arial, sans-serif;
+  font: bold 0.7rem Roboto, Arial, sans-serif;
   vertical-align: middle;
 }
 .interests {
@@ -99,7 +317,7 @@ body {
   place-content: center;
 }
 .swatch:has(:checked) {
-  outline: 3px solid #202124;
+  outline: 3px solid var(--ink);
   outline-offset: 2px;
 }
 .warning {
@@ -110,42 +328,103 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
+  gap: 8px;
 }
+.add-actions {
+  display: flex;
+  gap: 8px;
+}
+
+/* Filter chips: white when off, tonal blue when on. */
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  align-items: center;
+  gap: 8px;
 }
-.chip {
-  border: 1px solid #dadce0;
-  border-radius: 999px;
+.trip-panel .chip,
+.picker .chip {
+  border: 1px solid var(--outline);
+  border-radius: 8px;
   background: #fff;
-  padding: 0.15rem 0.6rem 0.15rem 0.15rem;
+  color: var(--ink-2);
+  padding: 0 12px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
 }
-.chip[aria-pressed="false"] {
-  opacity: 0.5;
+.trip-panel .chip:has(.glyph) {
+  padding-left: 4px;
+}
+.trip-panel .chip[aria-pressed="true"],
+.picker .chip[aria-pressed="true"] {
+  background: var(--tonal);
+  border-color: var(--tonal);
+  color: var(--on-tonal);
+}
+.chip[aria-pressed="false"] .glyph {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.chips-label {
+  color: var(--ink-3);
+  font-size: 12px;
 }
 .hits {
   list-style: none;
   margin: 0;
   padding: 0;
 }
+
+/* Cards in Google's info window. */
+.place-card {
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 22rem;
+}
 .place-card h2 {
-  font-size: 1rem;
+  font-size: 18px;
+  font-weight: 400;
+  color: var(--ink);
   margin: 0;
 }
 .place-card p {
   margin: 0;
+}
+.place-card small {
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+.card-actions > .danger,
+.card-actions > .confirm {
+  margin-left: auto;
+}
+.confirm {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
 }
 .fake-card {
   background: #fff;
   padding: 0.75rem;
   margin-top: 0.5rem;
 }
+
+/* The Stay comparison. */
 .stay-list {
   list-style: none;
-  margin: 0.5rem 0;
+  margin: 8px -8px;
   padding: 0;
 }
 .stay-list[aria-busy="true"] {
@@ -153,22 +432,19 @@ body {
 }
 .picker {
   display: grid;
-  gap: 0.4rem;
-  margin: 0.5rem 0;
-  padding: 0.5rem;
-  border: 1px solid #dadce0;
-  border-radius: 8px;
-}
-.picker .chip {
-  padding: 0.15rem 0.5rem;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
 }
 .spinner {
   display: inline-block;
   width: 0.9rem;
   height: 0.9rem;
   margin-top: 0.4rem;
-  border: 2px solid #dadce0;
-  border-top-color: #1a73e8;
+  border: 2px solid var(--line);
+  border-top-color: var(--blue);
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
@@ -177,51 +453,72 @@ body {
     transform: rotate(360deg);
   }
 }
-.link {
-  border: none;
-  background: none;
-  padding: 0;
-  color: #1a73e8;
-  text-decoration: underline;
-  cursor: pointer;
-}
 .stay-row {
   display: grid;
-  gap: 0.15rem;
+  gap: 4px;
   width: 100%;
   text-align: left;
+  font: inherit;
+  color: var(--ink);
   background: #fff;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0.4rem;
+  border: none;
+  border-radius: 12px;
+  padding: 10px 12px;
   cursor: pointer;
 }
+.stay-row:hover {
+  background: var(--hover);
+}
+/* Selected: the Stay the pins measure from. Current: the Stay whose card is open. */
 .stay-row[aria-pressed="true"] {
-  border-color: #1a73e8;
-  background: #e8f0fe;
+  background: var(--selected);
 }
-/* A Place row: glyph, name, minutes from the selected Stay, Rating score. */
-.place-row {
-  display: grid;
-  grid-template-columns: auto 1fr auto 2rem;
+.stay-row[aria-current="true"],
+.place-row[aria-current="true"] {
+  box-shadow: inset 0 0 0 2px var(--blue);
+}
+.stay-name {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.4rem;
-  width: 100%;
-  text-align: left;
+  gap: 6px;
+}
+.stay-name strong {
+  font-size: 15px;
+  font-weight: 500;
+}
+.stay-name small {
+  border-radius: 4px;
+  padding: 1px 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.stay-row .booked {
+  color: #0d5223;
+  background: #c4eed0;
+}
+.stay-row .best {
+  color: var(--blue);
   background: #fff;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 0.3rem 0.4rem;
-  cursor: pointer;
+  box-shadow: inset 0 0 0 1px var(--blue);
 }
-.place-row small:last-child {
-  text-align: right;
+.score {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
 }
-/* The row whose card is open, from the row or a pin tap. */
-.place-row[aria-current="true"],
-.stay-row[aria-current="true"] {
-  border-color: #f9ab00;
-  background: #fef7e0;
+.score b {
+  font-size: 22px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-right: 2px;
+}
+.no-times {
+  color: var(--ink-2);
+  padding: 4px 0;
+}
+.stay-row > small {
+  color: var(--ink-3);
+  font-size: 12px;
 }
 .bar {
   display: flex;
@@ -230,67 +527,213 @@ body {
   background: #f1f3f4;
   overflow: hidden;
 }
-.bar span:nth-child(1) {
-  background: #1a73e8;
+.bar span:nth-child(1),
+.bar-legend i:nth-of-type(1) {
+  background: var(--blue);
 }
-.bar span:nth-child(2) {
-  background: #8ab4f8;
+.bar span:nth-child(2),
+.bar-legend i:nth-of-type(2) {
+  background: #7cacf8;
 }
-.bar span:nth-child(3) {
-  background: #d2e3fc;
+.bar span:nth-child(3),
+.bar-legend i:nth-of-type(3) {
+  background: var(--tonal);
 }
-/* A label marker anchors at the pin's tip; lift it above the pin head. */
-.pin-label {
+.bar-legend {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 0 4px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.bar-legend i {
   display: inline-block;
-  transform: translateY(-44px);
-  padding: 0 0.3rem;
+  width: 12px;
+  height: 6px;
+  border-radius: 3px;
+  margin-left: 6px;
+}
+.bar-legend i:first-child {
+  margin-left: 0;
+}
+.beta {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+/* Once any Stay is booked, the rest are dimmed but kept. */
+.not-booked .stay-row,
+.not-booked .score b,
+.minutes .unbooked {
+  color: var(--ink-3);
+}
+.not-booked .stay-name strong {
+  font-weight: 400;
+}
+.not-booked summary {
+  cursor: pointer;
+  color: var(--ink-2);
+  font-weight: 500;
+  padding: 6px 0;
+}
+.summary-best {
+  font-weight: 400;
+  color: var(--ink-3);
+}
+
+/* The Place list: glyph, name, minutes from the selected Stay, Rating. */
+.list-head,
+.place-row {
+  display: grid;
+  grid-template-columns: 1fr 2.5rem 2.5rem;
+  align-items: center;
+  gap: 8px;
+}
+.list-head {
+  margin-top: 8px;
+  padding: 0 12px 0 46px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.list-head span:not(:first-child),
+.place-row small {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.place-row {
+  grid-template-columns: auto 1fr 2.5rem 2.5rem;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: var(--ink);
   background: #fff;
-  border-radius: 4px;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
-  font: bold 0.75rem Roboto, Arial, sans-serif;
+  border: none;
+  border-radius: 12px;
+  padding: 6px 12px;
+  cursor: pointer;
 }
-.pin-label[aria-busy="true"] {
-  color: #80868b;
+.place-row:hover {
+  background: var(--hover);
 }
+.place-row strong {
+  font-weight: 400;
+}
+.place-row small {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* Map overlays: a Place's pin with its minutes inside (Google's price-pin idiom), and the chip naming what they measure. */
+.minutes-pin {
+  --pin: #188038;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 7px;
+  padding: 2px 8px 2px 2px;
+  background: #fff;
+  color: var(--ink-2);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(60 64 67 / 0.4), 0 1px 3px 1px rgb(60 64 67 / 0.2);
+  font: 500 13px/18px Roboto, Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.minutes-pin b {
+  display: grid;
+  place-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: var(--pin);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.minutes-pin::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  translate: -50% 0;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: #fff;
+}
+/* Within 15′: filled in the Interest's colour, so the near ones read from across the map. */
+.minutes-pin[data-near] {
+  background: var(--pin);
+  color: #fff;
+  font-weight: 700;
+}
+.minutes-pin[data-near] b {
+  background: #fff;
+  color: var(--pin);
+}
+.minutes-pin[data-near]::after {
+  border-top-color: var(--pin);
+}
+.minutes-pin[aria-busy="true"] {
+  opacity: 0.6;
+}
+.map-chip {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  translate: -50% 0;
+  margin: 0;
+  padding: 8px 16px;
+  background: #fff;
+  border-radius: 999px;
+  box-shadow: var(--elev);
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+.map-chip strong {
+  font-weight: 500;
+  color: var(--ink);
+}
+/* The fake map (e2e only) prints labels inline. */
 .pin-label[aria-busy="true"]::after {
   content: " …";
 }
-.fake-map .pin-label {
-  transform: none;
-}
+
 .minutes {
   border-collapse: collapse;
-  margin-top: 0.5rem;
-  font-size: 0.85rem;
+  margin-top: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .minutes th,
 .minutes td {
-  padding: 0.15rem 0.4rem;
+  padding: 4px 6px;
   text-align: right;
+}
+.minutes thead th {
+  font-weight: 500;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--line);
 }
 .minutes th[scope="row"] {
   text-align: left;
   font-weight: normal;
 }
+.minutes caption.table-note {
+  caption-side: bottom;
+  text-align: left;
+  padding-top: 6px;
+  color: var(--ink-2);
+}
 .minutes .selected {
-  background: #e8f0fe;
-  font-weight: bold;
+  background: var(--selected);
+  font-weight: 500;
 }
-/* Once any Stay is booked, the rest are dimmed but kept. */
-.not-booked .stay-row,
-.minutes .unbooked {
-  color: #80868b;
-}
-.not-booked summary {
-  cursor: pointer;
-  color: #5f6368;
-}
-.stay-row .booked {
-  color: #188038;
-  font-weight: bold;
-}
-/* Phone: the map on top and the column's content in a bottom sheet with two heights. Peek shows the handle and the bar
-   (Add Place, Add Stay, the chips); half shows everything. */
+
+/* Phone: the map on top and the column's content in a bottom sheet with two heights. Peek shows the grip and one line
+   (the selected Stay's score); half shows everything. */
 @media (max-width: 640px) {
   .trip {
     grid-template-columns: 1fr;
@@ -302,33 +745,140 @@ body {
   }
   .trip-bar {
     position: absolute;
-    top: 0.5rem;
-    left: 0.5rem;
-    margin: 0;
-    z-index: 1;
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    padding: 4px 4px 4px 2px;
+    border: none;
+    border-radius: 28px;
+    box-shadow: var(--elev);
+  }
+  .menu {
+    top: calc(100% + 4px);
+    right: 0;
+  }
+  .map-chip {
+    top: 72px;
+    max-width: calc(100% - 32px);
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .trip-panel {
     grid-row: 2;
-    max-height: 50vh;
-    padding: 0;
-    background: #fff;
-    border-radius: 12px 12px 0 0;
-    box-shadow: 0 -1px 4px rgb(0 0 0 / 0.3);
-  }
-  .trip-panel > * {
-    box-shadow: none;
-    margin: 0;
+    max-height: 55vh;
+    border-radius: 28px 28px 0 0;
+    box-shadow: 0 -1px 6px rgb(60 64 67 / 0.3);
   }
   .trip-panel > .sheet-handle {
     display: block;
+    position: sticky;
+    top: 0;
+    z-index: 1;
     width: 100%;
-    height: 1.5rem;
+    height: 36px;
+    min-height: 0;
     padding: 0;
     border: none;
-    background: linear-gradient(#bdc1c6, #bdc1c6) center / 2.5rem 4px no-repeat;
-    cursor: pointer;
+    border-radius: 0;
+    background: linear-gradient(var(--outline), var(--outline)) center / 32px 4px no-repeat, #fff;
+    touch-action: none;
   }
-  .trip-panel[data-sheet="peek"] > :not(.sheet-handle, .places-bar, [role="status"]) {
+  .trip-panel > .peek-summary {
+    display: block;
+    width: 100%;
+    padding: 0 20px 14px;
+    border: none;
+    border-radius: 0;
+    min-height: 0;
+    text-align: left;
+    font-weight: 400;
+    color: var(--ink-2);
+    background: #fff;
+  }
+  .peek-summary strong {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .peek-summary b {
+    font-size: 20px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .trip-panel[data-sheet="peek"] > :not(.sheet-handle, .peek-summary, .notice) {
     display: none;
   }
+  .trip-panel[data-sheet="half"] > .peek-summary {
+    display: none;
+  }
+  /* An open card takes the sheet on its own; Close (or the grip) returns to the lists. */
+  .trip-panel:has(> .sheet-card) > :not(.sheet-handle, .sheet-card, .notice) {
+    display: none;
+  }
+  .sheet-card {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
+  }
+  .sheet-card .place-card {
+    max-width: none;
+    width: 100%;
+  }
+  .trip-bar .menu-button {
+    border-color: transparent;
+  }
+  /* Thumb-sized targets. */
+  :where(.trip-panel, .trip-bar, .place-card, .sheet) button:not(.sheet-handle, .stay-row, .place-row, .link, .peek-summary) {
+    min-height: 44px;
+  }
+  .trip-panel .chip {
+    min-height: 40px;
+  }
+}
+
+/* Members: one row per email with its initial, the creator marked, Remove at the end. */
+.member-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+}
+.member-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  border-bottom: 1px solid var(--line);
+}
+.member-list li::before {
+  content: attr(data-initial);
+  display: grid;
+  place-content: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--tonal);
+  color: var(--on-tonal);
+  font-weight: 500;
+}
+.member-list li span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.member-list small {
+  color: var(--ink-3);
+}
+.add-member {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  width: 100%;
+}
+.add-member label {
+  display: grid;
+  gap: 4px;
+  flex: 1;
+  color: var(--ink-2);
+  font-size: 12px;
 }

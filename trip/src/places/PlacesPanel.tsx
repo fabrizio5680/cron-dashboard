@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
+import { DeleteButton } from "../DeleteButton";
 import { editFooter } from "../editFooter";
 import { errorText } from "../errorText";
 import type { LatLng } from "../google/adapter";
@@ -128,7 +129,8 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
 }
 
 // The Place card, shown in the pin's info window. Any Member edits or deletes the Place.
-export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted, onFix }: {
+// children: the minutes table, shown right under the Place's facts and above its actions.
+export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted, onFix, children }: {
   db: Firestore;
   tripId: string;
   email: string;
@@ -137,6 +139,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
   interests: Interest[];
   onDeleted: () => void;
   onFix: (mode: FixMode) => void;
+  children?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -167,20 +170,17 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
       </p>
       {place.rating && <p>{ratingText(place.rating)}</p>}
       {place.note && <p>{place.note}</p>}
+      {children}
       <a href={mapsLink(place)} target="_blank" rel="noreferrer">
         Open in Google Maps ↗
       </a>
       {error && <p role="alert">{error}</p>}
-      <div>
-        <button onClick={() => setEditing(true)}>Edit</button>{" "}
-        <button
-          onClick={() =>
-            deleteChild(db, tripId, "places", place.id).then(onDeleted, (e) => setError(`Could not delete: ${errorText(e)}`))
-          }
-        >
-          Delete
-        </button>{" "}
-        <FixButtons onFix={onFix} />
+      <div className="card-actions">
+        <button onClick={() => setEditing(true)}>Edit</button> <FixButtons onFix={onFix} />{" "}
+        <DeleteButton
+          name={place.name}
+          onDelete={() => deleteChild(db, tripId, "places", place.id).then(onDeleted, (e) => setError(`Could not delete: ${errorText(e)}`))}
+        />
       </div>
       <small>{editFooter({ ...place, memberEmails, now: new Date() })}</small>
     </article>
@@ -208,11 +208,17 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
   return (
     <section className="place-list" aria-label="Places">
       <div className="chips" aria-label="Sort Places">
+        <span className="chips-label">Sort</span>
         {SORTS.map((s) => (
           <button key={s.sort} className="chip" aria-pressed={s.sort === sort} disabled={s.sort === "minutes" && minutesDisabled} onClick={() => onSort(s.sort)}>
             {s.label}
           </button>
         ))}
+      </div>
+      <div className="list-head" aria-hidden>
+        <span>Place</span>
+        <span>{minutesDisabled ? "" : "Min"}</span>
+        <span>★</span>
       </div>
       <ol className="stay-list">
         {places.map((p) => {

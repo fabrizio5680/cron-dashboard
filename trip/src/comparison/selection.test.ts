@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { defaultStay, todayIn } from "./selection";
 
-const score = (stay: { id: string; checkIn?: string; checkOut?: string }) => ({ stay, near: 0, median: null, buckets: [0, 0, 0] as [number, number, number] });
+const score = (stay: { id: string; checkIn?: string; checkOut?: string }) => ({ stay, near: 0, median: null, buckets: [0, 0] as [number, number] });
 // The booked group as the ranking returns it: by check-in, undated last.
 const first = score({ id: "first", checkIn: "2027-05-01", checkOut: "2027-05-03" });
 const second = score({ id: "second", checkIn: "2027-05-03", checkOut: "2027-05-06" });

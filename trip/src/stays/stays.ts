@@ -68,8 +68,10 @@ export function perNightCents(totalPriceCents: number | undefined, checkIn: stri
 }
 
 const EUR = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR" });
-export const euros = (cents: number) => EUR.format(cents / 100);
+const WHOLE_EUR = new Intl.NumberFormat("en-IE", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+// "€600", "€149.50": cents only when there are some.
+export const euros = (cents: number) => (cents % 100 ? EUR : WHOLE_EUR).format(cents / 100);
 
 export const STAY_RED = "#ea4335";
-// A not-booked Stay's pin once any Stay is booked.
-export const STAY_GREY = "#9aa0a6";
+// The outline of a not-booked Stay's hollow pin once any Stay is booked.
+export const STAY_GREY = "#5f6368";

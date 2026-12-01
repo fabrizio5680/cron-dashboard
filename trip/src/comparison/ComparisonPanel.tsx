@@ -73,27 +73,41 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
 }) {
   const [picking, setPicking] = useState(false);
   const share = (n: number) => `${visibleCount ? (100 * n) / visibleCount : 0}%`;
+  const when = departureText(departure ?? fallback);
+  // The best placed Stay of all, booked or not, by the same ranking; tagged only when it has a Place within 15′.
+  const all = [...groups.booked, ...groups.notBooked];
+  const best = all.length > 1 ? [...all].sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9))[0] : undefined;
+  // No route to any shown Place: Google had no times, which is not the same as a badly placed Stay.
+  const noTimes = (median: number | null) => median === null && visibleCount > 0 && !matrix.pending && !matrix.error;
   const list = (scores: StayScore<Stay>[]) => (
     <ol className="stay-list" aria-busy={matrix.pending}>
       {scores.map(({ stay, near, median, buckets }) => (
         <li key={stay.id}>
           <button className="stay-row" aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
-            <strong>{stay.name}</strong>
-            {stay.booked && <small className="booked">✓ Booked</small>}
+            <span className="stay-name">
+              <strong>{stay.name}</strong>
+              {stay.booked && <small className="booked">✓ Booked</small>}
+              {best?.stay.id === stay.id && best.near > 0 && <small className="best">Best placed</small>}
+            </span>
+            {noTimes(median) ? (
+              <span className="no-times">No {mode === "TRANSIT" ? `transit times for ${when}` : `${mode === "WALK" ? "walking" : "cycling"} times`} from Google</span>
+            ) : (
+              <span className="score">
+                <b>{near}</b> of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
+              </span>
+            )}
+            <span className="bar" role="img" aria-label={`${buckets[0]} within 15′, ${buckets[1]} at 15–30′`}>
+              {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
+            </span>
             <small>
               {[parseStayLink(stay.link ?? "").source, price(stay), stay.precision === "approximate" && "approx. location"].filter(Boolean).join(" · ")}
             </small>
-            <small>
-              {near} of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
-            </small>
-            <span className="bar" role="img" aria-label={`${buckets[0]} within 10′, ${buckets[1]} within 20′, ${buckets[2]} within 30′`}>
-              {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
-            </span>
           </button>
         </li>
       ))}
     </ol>
   );
+  const topNotBooked = groups.notBooked[0];
   return (
     <section className="comparison" aria-label="Compare Stays">
       <div className="chips" aria-label="Travel mode">
@@ -102,7 +116,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
           return (
             <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
               onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
-              {transit ? `${m.label} · ${departureText(departure ?? fallback)} ▾` : m.label}
+              {m.mode === "TRANSIT" ? `${m.label} · ${when}${transit ? " ▾" : ""}` : m.label}
             </button>
           );
         })}
@@ -123,19 +137,27 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
           <small>{matrix.error}</small>
         </p>
       )}
+      <p className="bar-legend" aria-hidden>
+        <i /> within 15′ <i /> 15–30′
+      </p>
       {!groups.booked.length ? list(groups.notBooked) : (
         <>
           {list(groups.booked)}
           {groups.notBooked.length > 0 && (
             <details className="not-booked">
-              <summary>Not booked ({groups.notBooked.length})</summary>
+              <summary>
+                Not booked ({groups.notBooked.length})
+                {topNotBooked && !noTimes(topNotBooked.median) && (
+                  <span className="summary-best"> · best: {topNotBooked.stay.name}, {topNotBooked.near}{"\u00a0"}within{"\u00a0"}15′</span>
+                )}
+              </summary>
               {list(groups.notBooked)}
             </details>
           )}
         </>
       )}
       <footer>
-        <small className="warning">Walking and cycling routes are in beta and may be missing sidewalks or bike paths.</small>
+        <small className="beta">Walking and cycling routes are in beta and may be missing sidewalks or bike paths.</small>
       </footer>
     </section>
   );
@@ -152,9 +174,28 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
 }) {
   if (!stays.length) return null;
   const anyBooked = stays.some((s) => s.booked);
+  // A time, "—" for no route, "…" while not computed (or when that mode's matrix failed, which the note below says).
+  const cell = (m: MatrixState, stayId: string) => {
+    const v = minutesOf(m.minutes, stayId, placeId);
+    if (v === undefined) return <span title={m.error ? "Times failed" : "Not computed yet"}>…</span>;
+    return v === null ? <span title="No route">—</span> : minutesText(v);
+  };
+  const failed = MODES.filter((m) => matrices[m.mode].error);
   const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && "unbooked"].filter(Boolean).join(" ") || undefined;
   return (
     <table className="minutes">
+      {failed.length > 0 && (
+        <caption className="table-note">
+          {failed.map((m) => (
+            <span key={m.mode}>
+              {m.label.split(" ")[1]} times unavailable.{" "}
+              <button className="link" onClick={matrices[m.mode].retry}>
+                Retry
+              </button>{" "}
+            </span>
+          ))}
+        </caption>
+      )}
       <thead>
         <tr>
           <th scope="col">Stay</th>
@@ -165,7 +206,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
         {stays.map((s) => (
           <tr key={s.id} className={rowClass(s)} aria-current={s.id === selectedId || undefined}>
             <th scope="row">{s.name}</th>
-            {MODES.map((m) => <td key={m.mode}>{minutesText(minutesOf(matrices[m.mode].minutes, s.id, placeId))}</td>)}
+            {MODES.map((m) => <td key={m.mode}>{cell(matrices[m.mode], s.id)}</td>)}
           </tr>
         ))}
       </tbody>

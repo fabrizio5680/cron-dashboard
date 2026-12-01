@@ -24,9 +24,9 @@ test("only the visible Places count, so hiding an Interest's Places can reorder 
   expect(rankStays(stays, ["b", "c"], minutes).map((r) => r.stay.id)).toEqual(["dam", "canal", "far"]);
 });
 
-test("buckets count Places at ≤10′, 10–20′ and 20–30′; past 30′ and no route count in none", () => {
+test("buckets count Places at ≤15′ and 15–30′; past 30′ and no route count in none", () => {
   const byId = Object.fromEntries(rankStays(stays, ["a", "b", "c", "d"], minutes).map((r) => [r.stay.id, r.buckets]));
-  expect(byId).toEqual({ canal: [1, 2, 1], dam: [2, 1, 0], far: [0, 1, 1] });
+  expect(byId).toEqual({ canal: [2, 2], dam: [3, 0], far: [0, 2] });
 });
 
 test("the median of an even count is the mean of the middle two; no route is left out of it", () => {

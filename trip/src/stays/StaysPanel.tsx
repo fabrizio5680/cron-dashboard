@@ -6,6 +6,8 @@ import { errorText } from "../errorText";
 import type { LatLng } from "../google/adapter";
 import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition";
 import { positionFields, type Draft } from "../positions/positions";
+import { dateRange } from "../dates";
+import { DeleteButton } from "../DeleteButton";
 import { euros, nights, parseStayLink, perNightCents, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
@@ -131,15 +133,17 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
   return (
     <article className="sheet place-card">
       <h2>{stay.name}</h2>
-      <p>{parseStayLink(link ?? "").source ?? "No link"}</p>
       {link && (
-        <a href={link} target="_blank" rel="noreferrer">
-          Open listing ↗
-        </a>
+        <p>
+          <span>{parseStayLink(link).source}</span>{" "}
+          <a href={link} target="_blank" rel="noreferrer">
+            Open listing ↗
+          </a>
+        </p>
       )}
       {(checkIn || checkOut) && (
         <p>
-          {checkIn ?? "?"} → {checkOut ?? "?"}
+          {dateRange(checkIn, checkOut)}
           {checkIn && checkOut && ` · ${nights(checkIn, checkOut)} nights`}
         </p>
       )}
@@ -172,10 +176,9 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
       </label>
       {stay.note && <p>{stay.note}</p>}
       {error && <p role="alert">{error}</p>}
-      <div>
-        <button onClick={() => setEditing(true)}>Edit</button>{" "}
-        <button onClick={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))}>Delete</button>{" "}
-        <FixButtons onFix={onFix} />
+      <div className="card-actions">
+        <button onClick={() => setEditing(true)}>Edit</button> <FixButtons onFix={onFix} />{" "}
+        <DeleteButton name={stay.name} onDelete={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))} />
       </div>
       <small>{editFooter({ ...stay, memberEmails, now: new Date() })}</small>
     </article>
