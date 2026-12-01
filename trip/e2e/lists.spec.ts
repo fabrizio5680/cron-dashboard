@@ -107,8 +107,9 @@ test.describe("desktop", () => {
     await page.getByLabel("Score").fill("");
     await page.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(/reviews ·/)).toHaveCount(0);
-    await expect.poll(async () => (await readDoc("trips/ams/places/rookies"))?.editedBy).toBe(ANA);
-    expect(await readDoc("trips/ams/places/rookies")).not.toHaveProperty("rating");
+    // editedBy is already ANA from the first edit, so wait on the cleared field itself.
+    await expect.poll(async () => "rating" in ((await readDoc("trips/ams/places/rookies")) ?? {})).toBe(false);
+    expect(await readDoc("trips/ams/places/rookies")).toMatchObject({ editedBy: ANA });
   });
 });
 

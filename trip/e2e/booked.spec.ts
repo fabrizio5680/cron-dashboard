@@ -43,10 +43,19 @@ const order = (page: Page) => panel(page).getByRole("listitem").locator("strong"
 const row = (page: Page, name: string) => panel(page).getByRole("listitem").filter({ hasText: name }).getByRole("button");
 const pin = (page: Page, name: string) => page.getByRole("button", { name: `Pin: ${name}` });
 
-test("a Member books a Stay from its card and clears it again", async ({ page }) => {
+test("a Member books a Stay from its card, can undo it, and clears it again", async ({ page }) => {
   await seed();
   await open(page);
   await pin(page, "Aunt's place").click();
+  // One tap saves for everyone, so the card says so and offers Undo, which puts the field back as it was.
+  await page.getByRole("checkbox", { name: "Booked" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Marked booked for everyone." })).toBeVisible();
+  await expect.poll(() => readDoc("trips/ams/stays/east")).toMatchObject({ booked: true });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByRole("checkbox", { name: "Booked" })).not.toBeChecked();
+  await expect.poll(async () => "booked" in ((await readDoc("trips/ams/stays/east")) ?? {})).toBe(false);
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+
   await page.getByRole("checkbox", { name: "Booked" }).click();
   await expect(page.getByRole("checkbox", { name: "Booked" })).toBeChecked();
   await expect.poll(() => readDoc("trips/ams/stays/east")).toMatchObject({ booked: true, editedBy: ANA, addedBy: ANA });

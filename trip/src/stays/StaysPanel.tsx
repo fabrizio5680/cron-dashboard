@@ -114,6 +114,10 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
+  // A box saves for every Member on one tap, so each save says what changed and offers the way back.
+  const [undo, setUndo] = useState<{ text: string; back: Record<string, unknown> } | null>(null);
+  const flip = (fields: Record<string, unknown>, back: Record<string, unknown>, text: string) =>
+    editChild(db, tripId, "stays", stay.id, email, fields).then(() => setUndo({ text, back }), failed("save"));
   const { link, checkIn, checkOut, guests, totalPriceCents } = stay;
   const perNight = perNightCents(totalPriceCents, checkIn, checkOut);
 
@@ -158,7 +162,11 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           type="checkbox"
           checked={stay.precision === "approximate"}
           onChange={(e) =>
-            editChild(db, tripId, "stays", stay.id, email, { precision: e.target.checked ? "approximate" : "exact" }).catch(failed("save"))
+            flip(
+              { precision: e.target.checked ? "approximate" : "exact" },
+              { precision: stay.precision },
+              e.target.checked ? "Location marked approximate." : "Location marked exact.",
+            )
           }
         />{" "}
         Approximate location (±400 m)
@@ -169,11 +177,26 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           type="checkbox"
           checked={!!stay.booked}
           onChange={(e) =>
-            editChild(db, tripId, "stays", stay.id, email, { booked: e.target.checked || deleteField() }).catch(failed("save"))
+            flip(
+              { booked: e.target.checked || deleteField() },
+              { booked: stay.booked || deleteField() },
+              e.target.checked ? "Marked booked for everyone." : "No longer booked.",
+            )
           }
         />{" "}
         Booked
       </label>
+      {undo && (
+        <p role="status" className="notice">
+          {undo.text}{" "}
+          <button
+            className="link"
+            onClick={() => editChild(db, tripId, "stays", stay.id, email, undo.back).then(() => setUndo(null), failed("undo"))}
+          >
+            Undo
+          </button>
+        </p>
+      )}
       {stay.note && <p>{stay.note}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="card-actions">
