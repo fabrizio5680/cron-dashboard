@@ -157,35 +157,37 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           {euros(totalPriceCents)} total{perNight !== null && ` · ${euros(perNight)} a night`}
         </p>
       )}
-      <label>
-        <input
-          type="checkbox"
-          checked={stay.precision === "approximate"}
-          onChange={(e) =>
-            flip(
-              { precision: e.target.checked ? "approximate" : "exact" },
-              { precision: stay.precision },
-              e.target.checked ? "Location marked approximate." : "Location marked exact.",
-            )
-          }
-        />{" "}
-        Approximate location (±400 m)
-      </label>
-      {/* Stored as true, or absent when not booked. */}
-      <label>
-        <input
-          type="checkbox"
-          checked={!!stay.booked}
-          onChange={(e) =>
-            flip(
-              { booked: e.target.checked || deleteField() },
-              { booked: stay.booked || deleteField() },
-              e.target.checked ? "Marked booked for everyone." : "No longer booked.",
-            )
-          }
-        />{" "}
-        Booked
-      </label>
+      <div className="toggles">
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={stay.precision === "approximate"}
+            onChange={(e) =>
+              flip(
+                { precision: e.target.checked ? "approximate" : "exact" },
+                { precision: stay.precision },
+                e.target.checked ? "Location marked approximate." : "Location marked exact.",
+              )
+            }
+          />{" "}
+          Approximate location (±400 m)
+        </label>
+        {/* Stored as true, or absent when not booked. */}
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={!!stay.booked}
+            onChange={(e) =>
+              flip(
+                { booked: e.target.checked || deleteField() },
+                { booked: stay.booked || deleteField() },
+                e.target.checked ? "Marked booked for everyone." : "No longer booked.",
+              )
+            }
+          />{" "}
+          Booked
+        </label>
+      </div>
       {undo && (
         <p role="status" className="notice">
           {undo.text}{" "}
