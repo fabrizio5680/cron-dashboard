@@ -7,7 +7,7 @@ import { groupStays, rankStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { errorText } from "./errorText";
-import { HERE_ID, HERE_KEY, useHere } from "./here";
+import { HERE_ID, HERE_KEY, metres, NEAR_METRES, resumeHere, useHere } from "./here";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
@@ -83,7 +83,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const departure = trip ? resolveDeparture(picked, { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
   // My location: on for whoever pressed it on this device, measured from like a Stay but never saved. Its own matrix
   // (one row), so walking 150 m asks Google for that row only, not for every Stay again.
-  const [hereOn, setHereOn] = useState(() => localStorage.getItem(HERE_KEY) === "on");
+  const [hereOn, setHereOn] = useState(false);
+  useEffect(() => {
+    resumeHere().then((on) => on && setHereOn(true));
+  }, []);
   const here = useHere(hereOn);
   const centreOnHere = useRef(false);
   const turnHere = (on: boolean) => {
@@ -103,18 +106,19 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     BICYCLE: withHere(useMatrix("BICYCLE", placedStays, placedPlaces), useMatrix("BICYCLE", herePoint, placedPlaces)),
     TRANSIT: withHere(useMatrix("TRANSIT", placedStays, placedPlaces, departure), useMatrix("TRANSIT", herePoint, placedPlaces, departure)),
   };
-  // The first fix after pressing My location centres the map on it; a blocked or missing location turns it off.
+  // The first fix after pressing My location frames you with the Places about a 15-minute walk away (the minutes may
+  // not be back yet, so it goes by distance). A blocked location turns it off; a passing error is only shown.
   useEffect(() => {
-    if (here.at && centreOnHere.current) {
-      centreOnHere.current = false;
-      setFocus({ at: here.at });
-    }
+    if (!here.at || !centreOnHere.current) return;
+    centreOnHere.current = false;
+    const near = placedPlaces.filter((p) => metres(here.at!, p.position) <= NEAR_METRES).map((p) => p.position);
+    setFocus({ at: here.at, fit: near.length ? near : undefined });
   }, [here.at]);
   useEffect(() => {
     if (!here.error) return;
     setNotice(here.error);
-    turnHere(false);
-  }, [here.error]);
+    if (here.denied) turnHere(false);
+  }, [here.error, here.denied]);
 
   useEffect(
     () =>
@@ -167,9 +171,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     }
   }, [db, google, id, places, stays]);
 
-  // The row of the open card, whether opened from the row or a pin, scrolls into view.
+  // The row of the open card, whether opened from the row or a pin, scrolls into view. On a phone the card takes the
+  // sheet instead, and opens at its top rather than wherever the list was scrolled.
   useEffect(() => {
-    document.querySelector('.trip-panel [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
+    if (phone && openPin) document.querySelector(".trip-panel")?.scrollTo({ top: 0 });
+    else document.querySelector('.trip-panel [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [openPin]);
 
   if (deleting) return <main className="center">Deleting…</main>;
@@ -332,7 +338,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               <>
                 <strong>{selected.name}</strong> ·{" "}
                 {/* Without times from Google, "0 within 15′" would read as a badly placed Stay. */}
-                {selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times" : <><b>{selectedScore.near}</b> of {pinned.length} within <Min text="15′" /></>}
+                {pinned.length > 0 && !matrices[mode].pending && selectedScore.missing === pinned.length ? "times unavailable"
+                  : selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times"
+                  : <><b>{selectedScore.near}</b> of {pinned.length} within <Min text="15′" /></>}
                 {" "}· {MODES.find((m) => m.mode === mode)!.label}
               </>
             ) : (
@@ -519,7 +527,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             })),
             // You, in Google's blue, above the Stays; it moves with you, never by a drag.
             ...herePoint.map((h) => ({
-              id: HERE_ID, name: h.name, position: h.position, color: "#1a73e8", glyph: "●", locked: true,
+              id: HERE_ID, name: h.name, position: h.position, color: "var(--blue)", glyph: "●", locked: true, dot: true,
               ...(h.id === selected?.id ? { scale: 1.3, rank: 3500 } : { rank: 2500 }),
             })),
             // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.

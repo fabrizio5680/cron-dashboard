@@ -61,3 +61,11 @@ test("with nothing booked there is one ranked group", () => {
   expect(groups.booked).toEqual([]);
   expect(groups.notBooked.map((r) => r.stay.id)).toEqual(["dam", "canal", "far"]);
 });
+
+test("a score counts the visible Places with no time yet, so a partial result can say so", () => {
+  const minutes = { a: { p1: 5, p2: null } };
+  const [a] = rankStays([{ id: "a" }], ["p1", "p2", "p3"], minutes);
+  // p2 has no route (a real answer); p3 was never computed.
+  expect(a.missing).toBe(1);
+  expect(rankStays([{ id: "b" }], ["p1"], minutes)[0].missing).toBe(1);
+});

@@ -18,25 +18,36 @@ export function metres(a: LatLng, b: LatLng) {
 // The kept position moves only when a new fix is at least MOVE_METRES from it.
 export const nextHere = (kept: LatLng | undefined, fix: LatLng) => (kept && metres(kept, fix) < MOVE_METRES ? kept : fix);
 
+// On at the last visit: resumes only where the browser already allows the location, so opening the app never prompts.
+export async function resumeHere() {
+  if (localStorage.getItem(HERE_KEY) !== "on") return false;
+  const status = await navigator.permissions?.query({ name: "geolocation" }).catch(() => undefined);
+  return status?.state === "granted";
+}
+
+// Places within this straight-line distance of you (about a 15-minute walk) are framed with you on the first fix.
+export const NEAR_METRES = 1200;
+
 // Watches the device's position while `on`.
 export function useHere(on: boolean) {
-  const [state, setState] = useState<{ at?: LatLng; error?: string }>({});
+  // denied: the site may not read the location, so My location turns off; other errors pass while the watch goes on.
+  const [state, setState] = useState<{ at?: LatLng; error?: string; denied?: boolean }>({});
   useEffect(() => {
     setState({});
     if (!on) return;
-    if (!navigator.geolocation) return setState({ error: "This browser can't share its location." });
+    if (!navigator.geolocation) return setState({ error: "This browser can't share its location.", denied: true });
     const watch = navigator.geolocation.watchPosition(
       (p) => setState((s) => {
         const at = nextHere(s.at, { lat: p.coords.latitude, lng: p.coords.longitude });
-        return at === s.at ? s : { at };
+        return at === s.at && !s.error ? s : { at };
       }),
       (e) =>
-        setState({
-          error: e.code === e.PERMISSION_DENIED
-            ? "Location is blocked for this site. Allow it in the browser's site settings, then try again."
-            : "Your location isn't available right now.",
-        }),
-      { enableHighAccuracy: true, maximumAge: 10_000 },
+        setState((s) =>
+          e.code === e.PERMISSION_DENIED
+            ? { error: "Location is blocked for this site. Allow it in the browser's site settings, then try again.", denied: true }
+            : { ...s, error: "Your location isn't available right now. Still trying." },
+        ),
+      { enableHighAccuracy: true, maximumAge: 10_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(watch);
   }, [on]);

@@ -237,6 +237,14 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
       {places.length > FIND_FROM && (
         <input type="search" className="find" aria-label="Find a Place" placeholder="Find a Place" value={find} onChange={(e) => setFind(e.target.value)} />
       )}
+      {/* Always mounted, so the count is announced as the filter narrows. */}
+      {places.length > FIND_FROM && (
+        <p role="status" className={shown.length ? "sr-only" : "empty"}>
+          {!find.trim() ? "" : shown.length ? `${shown.length} of ${places.length} Places` : `No Place called “${find.trim()}”.`}
+        </p>
+      )}
+      {shown.length > 0 && (
+      <>
       <div className="chips" aria-label="Sort Places">
         <span className="chips-label">Sort</span>
         {SORTS.map((s) => (
@@ -274,7 +282,8 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
           );
         })}
       </ol>
-      {!shown.length && <p className="empty">No Place called “{find.trim()}”.</p>}
+      </>
+      )}
     </section>
   );
 }

@@ -14,6 +14,7 @@ import { pinText } from "./pinText";
 export type MapPin = {
   id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean;
   near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string; locked?: boolean;
+  dot?: boolean; // drawn as the platform's "you are here" dot, not a pin
 };
 type Props = {
   initial: MapView;
@@ -80,7 +81,9 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
               if (e.latLng && !(await onDrag(p.id, e.latLng.toJSON()))) setResets((r) => ({ ...r, [p.id]: (r[p.id] ?? 0) + 1 }));
             }}
           >
-            {p.caption || p.label ? (
+            {p.dot ? (
+              <span className="here-dot" />
+            ) : p.caption || p.label ? (
               // One marker per Place, glyph, name and minutes together, so a label can never drift from or hide behind its pin.
               <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={{ "--pin": p.color } as CSSProperties}>
                 <b>{p.glyph}</b>

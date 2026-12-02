@@ -3,7 +3,8 @@
 export type Minutes = Record<string, Record<string, number | null>>;
 
 // near: Places within 15′. buckets: Places at ≤15′ and 15–30′ (the row's bar, split where the ranking counts). median: null without any route.
-export type StayScore<S> = { stay: S; near: number; median: number | null; buckets: [number, number] };
+// missing: visible Places with no time yet (not computed, or the matrix failed), so the score may be low.
+export type StayScore<S> = { stay: S; near: number; median: number | null; buckets: [number, number]; missing: number };
 
 function median(values: number[]) {
   const a = [...values].sort((x, y) => x - y);
@@ -16,7 +17,8 @@ export function rankStays<S extends { id: string }>(stays: S[], visiblePlaceIds:
   const scores = stays.map((stay): StayScore<S> => {
     const times = visiblePlaceIds.map((p) => minutes[stay.id]?.[p]).filter((v): v is number => v != null);
     const within = (lo: number, hi: number) => times.filter((v) => v > lo && v <= hi).length;
-    return { stay, near: within(-1, 15), median: median(times), buckets: [within(-1, 15), within(15, 30)] };
+    const missing = visiblePlaceIds.filter((p) => minutes[stay.id]?.[p] === undefined).length;
+    return { stay, near: within(-1, 15), median: median(times), buckets: [within(-1, 15), within(15, 30)], missing };
   });
   return scores.sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9));
 }

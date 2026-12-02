@@ -73,3 +73,14 @@ test("My location centres the map, comes first and selected, measures the pins f
   await expect(rows(page)).toHaveText(["Canal flat"]);
   await expect(page.getByRole("button", { name: "Pin: Your location" })).toHaveCount(0);
 });
+
+test.describe("near Places", () => {
+  // Next to Canal flat: Rookies (~100 m) and Dampkring (~650 m) are within a 15-minute walk; Siberië (~1.7 km) is not.
+  test.use({ geolocation: { latitude: COMPARE.stays.canal.lat, longitude: COMPARE.stays.canal.lng } });
+
+  test("the first fix frames you with the Places about a 15-minute walk away", async ({ page }) => {
+    await open(page);
+    await page.getByRole("button", { name: "My location" }).click();
+    await expect(page.getByTestId("map")).toHaveText(`fit ${COMPARE.stays.canal.lat},${COMPARE.stays.canal.lng} with 2 Places`);
+  });
+});

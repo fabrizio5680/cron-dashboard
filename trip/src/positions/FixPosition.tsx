@@ -39,6 +39,7 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
           {hits.map((h) => (
             <li key={h.id}>
               <button
+                aria-label={h.label}
                 onClick={() =>
                   attempt(async () => {
                     const found = await google.getPlaceLocation(h.id);
@@ -47,7 +48,9 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
                   })
                 }
               >
-                {h.label}
+                <span>{h.name}</span>
+                {/* Google's label is "name, address"; the address goes on its own line. */}
+                <small>{h.label.startsWith(h.name) ? h.label.slice(h.name.length).replace(/^,\s*/, "") : h.label}</small>
               </button>
             </li>
           ))}

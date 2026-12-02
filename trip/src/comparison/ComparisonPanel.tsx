@@ -87,26 +87,34 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
   // The best placed Stay of all, booked or not, by the same ranking; tagged only when it has a Place within 15′.
   const all = [...groups.booked, ...groups.notBooked];
   const best = all.length > 1 ? [...all].sort((a, b) => b.near - a.near || (a.median ?? 1e9) - (b.median ?? 1e9))[0] : undefined;
-  // No route to any shown Place: Google had no times (or the request failed), which is not the same as a badly placed Stay.
-  const noTimes = (median: number | null) => median === null && visibleCount > 0 && !matrix.pending;
+  // Three cases that are not a badly placed Stay: no time came back at all (the request failed, e.g. Google's quota);
+  // Google answered but has no route to any shown Place; or some times are missing, so the score is partial.
+  const settled = visibleCount > 0 && !matrix.pending;
+  const unavailable = (s: StayScore<Stay>) => settled && s.missing === visibleCount;
+  const noTimes = (s: StayScore<Stay>) => settled && s.median === null && s.missing === 0;
   const list = (scores: StayScore<Stay>[]) => (
     <ol className="stay-list" aria-busy={matrix.pending}>
-      {scores.map(({ stay, near, median, buckets }) => (
+      {scores.map((s) => { const { stay, near, median, buckets, missing } = s; return (
         <li key={stay.id}>
-          <button className="stay-row" aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
+          <button className={stay.id === HERE_ID ? "stay-row here-row" : "stay-row"} aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
             <span className="stay-name">
               <strong>{stay.name}</strong>
               {stay.booked && <small className="booked">✓ Booked</small>}
               {best?.stay.id === stay.id && best.near > 0 && <small className="best">Best placed</small>}
             </span>
-            {noTimes(median) ? (
+            {unavailable(s) ? (
+              <span className="no-times">Times unavailable right now</span>
+            ) : noTimes(s) ? (
               <span className="no-times">No {mode === "TRANSIT" ? `transit times for ${when}` : `${mode === "WALK" ? "walking" : "cycling"} times`} from Google</span>
             ) : (
               <span className="score">
                 <b>{near}</b> of {visibleCount} within <Min text="15′" />{median !== null && <> · median <Min text={`${Math.round(median)}′`} /></>}
+                <span className="sr-only">, {buckets[1]} at 15–30 minutes</span>
+                {settled && missing > 0 && <span className="partial"> · {missing} without times</span>}
               </span>
             )}
-            <span className="bar" role="img" aria-label={`${buckets[0]} within 15 minutes, ${buckets[1]} at 15–30 minutes`}>
+            {/* The bar repeats the score in a picture; its 15–30′ count is read from the score above. */}
+            <span className="bar" aria-hidden>
               {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
             </span>
             <small>
@@ -114,7 +122,7 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
             </small>
           </button>
         </li>
-      ))}
+      ); })}
     </ol>
   );
   const topNotBooked = groups.notBooked[0];
@@ -143,7 +151,10 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
       {matrix.pending && <span className="spinner" role="status" aria-label="Updating travel times" />}
       {matrix.error && (
         <p role="alert">
-          {mode === "TRANSIT" ? "Transit" : "Travel"} times failed, <button className="link" onClick={matrix.retry}>retry</button>{" "}
+          {mode === "TRANSIT" ? "Transit" : "Travel"} times failed,{" "}
+          <button className="link" aria-label={`Retry ${mode === "TRANSIT" ? "transit" : "travel"} times`} onClick={matrix.retry}>
+            retry
+          </button>{" "}
           <small>{matrix.error}</small>
         </p>
       )}
@@ -159,7 +170,7 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
             <details className="not-booked" open={showRest || groups.notBooked.some((g) => g.stay.id === selectedId)} onToggle={(e) => setShowRest(e.currentTarget.open)}>
               <summary>
                 Not booked ({groups.notBooked.length})
-                {topNotBooked && !noTimes(topNotBooked.median) && (
+                {topNotBooked && !noTimes(topNotBooked) && !unavailable(topNotBooked) && (
                   <span className="summary-best"> · best: {topNotBooked.stay.name}, {topNotBooked.near}{"\u00a0"}within{"\u00a0"}<Min text="15′" /></span>
                 )}
               </summary>
@@ -201,7 +212,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
           {failed.map((m) => (
             <span key={m.mode}>
               {m.label.split(" ")[1]} times unavailable.{" "}
-              <button className="link" onClick={matrices[m.mode].retry}>
+              <button className="link" aria-label={`Retry ${m.label.split(" ")[1].toLowerCase()} times`} onClick={matrices[m.mode].retry}>
                 Retry
               </button>{" "}
             </span>
