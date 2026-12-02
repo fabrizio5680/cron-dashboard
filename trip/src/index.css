@@ -323,42 +323,206 @@ input[type="checkbox"] {
   align-items: flex-start;
   gap: 8px;
 }
-/* Place and Stay forms: each label sits above its input at full width, so a label can't wrap beside the wrong field.
-   The Rating pairs Score with Reviews and Source with Taken; the Stay pairs its dates, and guests with price.
-   Save and Cancel stay at the bottom of the panel while the fields scroll. */
+/* Place and Stay sheets (form.tsx), in Google Maps' own form idiom: one left edge, 40px outlined fields (48px and
+   16px text on a phone, so iOS doesn't zoom), small labels above, 16px between fields, hairline-topped subsections,
+   errors under their field, Cancel as text and Save filled at the right, kept at the bottom while the fields scroll. */
 .item-form {
   align-items: stretch;
+  gap: 16px;
+  min-width: min(20rem, 100%);
 }
-.item-form label {
+.form-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.provenance {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 2px 0 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+.icon {
+  flex: none;
+}
+:is(.provenance, .field-hint) .icon {
+  width: 16px;
+  height: 16px;
+}
+.field {
   display: grid;
+  align-content: start; /* a hint under one field of a pair must not push its neighbour's input down */
   gap: 4px;
+  min-width: 0;
 }
-.item-form :is(input, select, textarea) {
+.field > label {
+  display: grid;
+  gap: 6px;
+}
+.field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.item-form :is(input:not([type="checkbox"]), select, textarea) {
   width: 100%;
+  height: 40px;
   box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid var(--outline-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.item-form textarea {
+  height: auto;
+  min-height: 64px;
+  padding: 10px 12px;
+  line-height: 20px;
+  resize: vertical;
+}
+.item-form :is(input, textarea):hover {
+  border-color: var(--ink-2);
+}
+.item-form :is(input, textarea):focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+  border-color: var(--blue);
+}
+.item-form :is(input, textarea)[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+.field-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+.field-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 12px;
+}
+/* A unit inside the field, before the value: "€ 450". */
+.affix {
+  position: relative;
+  display: block;
+}
+.affix > span {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.item-form .affix input {
+  padding-left: 28px;
+}
+.item-form .pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 12px;
+}
+/* Rating and Dates: a quiet subsection under a hairline, its legend a small heading. */
+.subsection {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+.subsection > legend {
+  float: left;
+  width: 100%;
+  padding: 12px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.subsection > legend + .field-hint {
+  margin-top: -8px;
 }
 .item-form > .link {
   align-self: flex-start;
 }
-.item-form .pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
+/* The Interest as glyph chips, one picked. */
+.item-form .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px 0 4px;
+  border: 1px solid var(--outline);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.item-form .chip[aria-checked="true"] {
+  background: var(--tonal);
+  border-color: var(--tonal);
+  color: var(--on-tonal);
+}
+.item-form .chip[aria-checked="false"] .glyph {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.item-form [role="radiogroup"][aria-invalid="true"] .chip {
+  border-color: var(--danger);
 }
 .item-form .form-actions {
   position: sticky;
   bottom: -12px;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
   margin-bottom: -12px;
   padding: 8px 0 12px;
   background: var(--surface);
 }
-.item-form fieldset {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px 12px;
-  margin: 0;
-  padding: 8px 12px 12px;
+.form-actions button.text {
+  color: var(--blue);
+}
+.form-actions button.text:hover {
+  background: var(--hover);
+}
+/* Search: Google Maps' own pill search box with its magnifier, and the Search button beside it. */
+.search-row {
+  display: flex;
+  gap: 8px;
+}
+.search-field {
+  position: relative;
+  flex: 1;
   min-width: 0;
+}
+.search-field .icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  translate: 0 -50%;
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.item-form .search-field input {
+  padding-left: 44px;
+  border-radius: 999px;
+}
+.search-row button {
+  min-height: 40px;
+}
+.sheet-card > .item-form {
+  justify-self: stretch;
 }
 .fake-map {
   height: 100%;
@@ -460,9 +624,13 @@ input[type="checkbox"] {
   align-self: stretch;
   margin: 0;
   padding: 0;
+  margin-inline: -12px;
 }
 .hits button {
   display: grid;
+  grid-template-columns: 20px 1fr;
+  column-gap: 12px;
+  align-items: center;
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
@@ -478,6 +646,11 @@ input[type="checkbox"] {
   background: var(--hover);
 }
 .hits small {
+  grid-column: 2;
+  color: var(--ink-3);
+}
+.hits .icon {
+  grid-row: span 2;
   color: var(--ink-3);
 }
 /* The platform's "you are here": a blue dot in a white ring with a soft halo. */
@@ -1025,6 +1198,17 @@ input[type="checkbox"] {
   }
   .trip-panel .chip {
     min-height: 44px;
+  }
+  .item-form :is(input:not([type="checkbox"]), select) {
+    height: 48px;
+    font-size: 16px;
+  }
+  .item-form textarea {
+    font-size: 16px;
+  }
+  .search-row button,
+  .item-form .chip {
+    min-height: 48px;
   }
   /* Inline text buttons (Undo, Retry, Add a Rating) keep their line but take a thumb-sized hit area. */
   :where(.trip-panel, .sheet) button.link {

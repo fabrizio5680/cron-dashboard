@@ -42,7 +42,7 @@ test("a Member adds a Stay from a Booking.com link, placed by search", async ({ 
   await expect(page.getByLabel("Check-out")).toHaveValue("2027-05-04");
   await page.getByLabel("Link").fill(BOOKING);
   await expect(page.getByLabel("Guests")).toHaveValue("2");
-  await page.getByLabel("Total price (€)").fill("450");
+  await page.getByLabel("Total price").fill("450");
   await page.getByRole("button", { name: "Save" }).click();
 
   await expect(page.getByRole("heading", { name: "The Savoy" })).toBeVisible();
@@ -122,9 +122,9 @@ test("a Member edits a Stay someone else added, flips its precision and deletes 
   await expect(page.getByText("Added by marco")).toBeVisible();
 
   await page.getByRole("button", { name: "Edit" }).click();
-  await expect(page.getByLabel("Total price (€)")).toHaveValue("450");
+  await expect(page.getByLabel("Total price")).toHaveValue("450");
   await page.getByLabel("Guests").fill("4");
-  await page.getByLabel("Total price (€)").fill("");
+  await page.getByLabel("Total price").fill("");
   await page.getByLabel("Note").fill("Ask for a canal view");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("4 guests")).toBeVisible();
@@ -146,4 +146,19 @@ test("a Member edits a Stay someone else added, flips its precision and deletes 
   await page.getByRole("button", { name: "Yes, delete" }).click();
   await expect(page.getByRole("button", { name: "Pin: The Savoy" })).toHaveCount(0);
   await expect.poll(() => readDoc("trips/ams/stays/s1")).toBeNull();
+});
+
+test("the Stay form shows what a link filled in, the nights and the price a night", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add Stay" }).click();
+  await page.getByLabel("Link").fill(AIRBNB);
+  // Under the link: its site, dates and guests, so the quiet fill-in is visible before the position is picked.
+  await expect(page.getByText("Airbnb · 2–4 May 2027 · 3 guests")).toBeVisible();
+  await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(page.getByLabel("Check-out")).toHaveAccessibleDescription(/^\d+ nights?$/);
+  await page.getByLabel("Check-in").fill("2027-05-01");
+  await page.getByLabel("Check-out").fill("2027-05-04");
+  await page.getByLabel("Total price").fill("450");
+  await expect(page.getByLabel("Check-out")).toHaveAccessibleDescription("3 nights");
+  await expect(page.getByLabel("Total price")).toHaveAccessibleDescription("€150 a night");
 });

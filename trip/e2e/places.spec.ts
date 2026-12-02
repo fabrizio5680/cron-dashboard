@@ -29,7 +29,7 @@ async function open(page: Page) {
 
 async function fillPlace(page: Page, name: string, interest: string, note: string) {
   await page.getByLabel("Name", { exact: true }).fill(name);
-  await page.getByLabel("Interest", { exact: true }).selectOption(interest);
+  await page.getByRole("radiogroup", { name: "Interest" }).getByRole("radio", { name: interest }).click();
   await page.getByLabel("Note").fill(note);
   await page.getByRole("button", { name: "Save" }).click();
 }
@@ -134,4 +134,20 @@ test("Interest chips hide and show Places; a Place with a missing Interest shows
   await expect(page.getByRole("button", { name: /^Pin: / })).toHaveText(["SB", "?"]);
   await chip.click();
   await expect(page.getByRole("button", { name: /^Pin: / })).toHaveCount(3);
+});
+
+test("Save with nothing filled shows each problem under its field and moves to the first; nothing is written", async ({ page }) => {
+  await open(page);
+  await page.getByRole("button", { name: "Add Place" }).click();
+  await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(page.getByRole("heading", { name: "New Place" })).toBeVisible();
+  await expect(page.getByText("A pin you dropped on the map")).toBeVisible();
+  await page.getByRole("button", { name: "Save" }).click();
+  const name = page.getByLabel("Name", { exact: true });
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await expect(name).toHaveAccessibleDescription("Give the Place a name.");
+  await expect(name).toBeFocused();
+  await expect(page.getByText("Choose an Interest.")).toBeVisible();
+  await fillPlace(page, "Hill Street Blues", "Smoker-friendly bar", "");
+  await expect.poll(places).toMatchObject([{ name: "Hill Street Blues", interestId: "bar" }]);
 });

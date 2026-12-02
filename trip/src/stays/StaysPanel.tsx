@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter } from "../editFooter";
@@ -9,6 +9,7 @@ import { positionFields, type Draft } from "../positions/positions";
 import { dateRange } from "../dates";
 import { DeleteButton } from "../DeleteButton";
 import { PinLock, useFlip } from "../toggles";
+import { Field, FormActions, FormHead, Icon, ICON, focusInvalid, type Errors } from "../form";
 import { euros, nights, parseStayLink, perNightCents, staySearchLinks, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
@@ -50,17 +51,19 @@ export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdde
   const [link, setLink] = useState("");
   if (!draft)
     return (
-      <div className="sheet item-form">
-        <label>
-          Link <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Booking.com, Airbnb or any listing (optional)" />
-        </label>
-        <PickPosition label="Add Stay" what="Stay" near={near} onDraft={onDraft} onCancel={onCancel} />
-      </div>
+      <PickPosition label="Add Stay" what="Stay" near={near} onDraft={onDraft} onCancel={onCancel}>
+        <Field label="Listing link" hint={linkFacts(link) ?? "Optional. A Booking.com or Airbnb link fills in the dates and guests."}>
+          <input type="url" inputMode="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Paste a Booking.com, Airbnb or other link" />
+        </Field>
+      </PickPosition>
     );
   const blank = { link: "", name: draft.name ?? "", checkIn: dates.startDate, checkOut: dates.endDate, guests: "", total: "", note: "" };
   return (
     <StayForm
-      title={draft.googlePlaceId ? "New Stay from search" : "New Stay from your tap"}
+      title="New Stay"
+      source={draft.googlePlaceId
+        ? <><Icon d={ICON.place} /> On Google{draft.address && ` · ${draft.address}`}</>
+        : <><Icon d={ICON.touch} /> A pin you dropped on the map</>}
       initial={link ? withLink(blank, link) : blank}
       onCancel={onCancel}
       onSave={async (f) => {
@@ -71,52 +74,87 @@ export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdde
   );
 }
 
-function StayForm({ title, initial, onSave, onCancel }: {
+// What a pasted link told the form, shown under the field so its quiet fill-in is visible: "Airbnb · 2–4 May · 3 guests".
+function linkFacts(link: string) {
+  const { source, checkIn, checkOut, guests } = parseStayLink(link);
+  if (!source) return null;
+  const facts = [source, checkIn && checkOut && dateRange(checkIn, checkOut), guests && (guests === 1 ? "1 guest" : `${guests} guests`)];
+  return (
+    <>
+      <Icon d={ICON.link} /> {facts.filter(Boolean).join(" · ")}
+    </>
+  );
+}
+
+function StayForm({ title, source, initial, onSave, onCancel }: {
   title: string;
+  source?: ReactNode;
   initial: Form;
   onSave: (f: Form) => Promise<unknown>;
   onCancel: () => void;
 }) {
   const [f, setF] = useState(initial);
+  const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
-  const field = (key: keyof Form, label: string, type = "text", extra = {}) => (
-    <label>
-      {label} <input type={type} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
-    </label>
-  );
+  const form = useRef<HTMLFormElement>(null);
+  // Changing a field clears its error; the rest stay until the next Save.
+  const set = (k: keyof Form) => (e: { target: { value: string } }) => {
+    setF({ ...f, [k]: e.target.value });
+    if (errors[k]) setErrors({ ...errors, [k]: undefined });
+  };
+  const stayNights = f.checkIn && f.checkOut && f.checkOut > f.checkIn ? nights(f.checkIn, f.checkOut) : null;
+  const night = f.total ? perNightCents(Math.round(Number(f.total) * 100), f.checkIn, f.checkOut) : null;
+  const check = (): Errors => ({
+    ...(!f.name.trim() && { name: "Give the Stay a name." }),
+    ...(f.checkIn && f.checkOut && f.checkOut <= f.checkIn && { checkOut: "Check-out must be after check-in" }),
+    ...(f.guests !== "" && !(Number(f.guests) >= 1) && { guests: "At least 1 guest." }),
+    ...(f.total !== "" && !(Number(f.total) >= 0) && { total: "A price of 0 or more." }),
+  });
   return (
     <form
+      ref={form}
       className="sheet item-form"
       aria-label={title}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
-        if (f.checkIn && f.checkOut && f.checkOut <= f.checkIn) return setError("Check-out must be after check-in");
+        const found = check();
+        setErrors(found);
+        if (Object.keys(found).length) return focusInvalid(form);
         onSave(f).catch((err) => setError(`Could not save: ${errorText(err)}`));
       }}
     >
-      <strong>{title}</strong>
-      <label>
-        Link <input type="url" value={f.link} onChange={(e) => setF(withLink(f, e.target.value))} placeholder="Booking.com, Airbnb or any listing" />
-      </label>
-      {field("name", "Name", "text", { required: true })}
+      <FormHead title={title} source={source} />
+      <Field label="Name" error={errors.name}>
+        <input value={f.name} onChange={set("name")} required autoComplete="off" />
+      </Field>
+      <Field label="Listing link" hint={linkFacts(f.link) ?? undefined}>
+        <input type="url" inputMode="url" value={f.link} onChange={(e) => setF(withLink(f, e.target.value))} placeholder="Paste a Booking.com, Airbnb or other link" />
+      </Field>
+      <fieldset className="subsection">
+        <legend>Dates</legend>
+        <div className="pair">
+          <Field label="Check-in">
+            <input type="date" value={f.checkIn} onChange={set("checkIn")} />
+          </Field>
+          <Field label="Check-out" error={errors.checkOut} hint={stayNights ? (stayNights === 1 ? "1 night" : `${stayNights} nights`) : undefined}>
+            <input type="date" min={f.checkIn || undefined} value={f.checkOut} onChange={set("checkOut")} />
+          </Field>
+        </div>
+      </fieldset>
       <div className="pair">
-        {field("checkIn", "Check-in", "date")}
-        {field("checkOut", "Check-out", "date")}
+        <Field label="Guests" error={errors.guests}>
+          <input type="number" inputMode="numeric" min={1} step={1} value={f.guests} onChange={set("guests")} />
+        </Field>
+        <Field label="Total price" prefix="€" error={errors.total} hint={night !== null ? `${euros(night)} a night` : undefined}>
+          <input type="number" inputMode="decimal" min={0} step={0.01} value={f.total} onChange={set("total")} />
+        </Field>
       </div>
-      <div className="pair">
-        {field("guests", "Guests", "number", { min: 1, step: 1 })}
-        {field("total", "Total price (€)", "number", { min: 0, step: 0.01 })}
-      </div>
-      <label>
-        Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-      </label>
-      {error && <p role="alert">{error}</p>}
-      <div className="form-actions">
-        <button type="submit">Save</button>{" "}
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+      <Field label="Note">
+        <textarea value={f.note} onChange={set("note")} rows={2} placeholder="Check-in time, door code, who booked it" />
+      </Field>
+      {error && <p role="alert" className="field-error">{error}</p>}
+      <FormActions onCancel={onCancel} />
     </form>
   );
 }
@@ -142,6 +180,7 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
     return (
       <StayForm
         title={`Edit ${stay.name}`}
+        source={stay.googlePlaceId ? <><Icon d={ICON.place} /> On Google</> : <><Icon d={ICON.touch} /> Placed by hand</>}
         initial={{
           link: link ?? "", name: stay.name, checkIn: checkIn ?? "", checkOut: checkOut ?? "", guests: guests?.toString() ?? "",
           total: totalPriceCents === undefined ? "" : String(totalPriceCents / 100), note: stay.note ?? "",

@@ -16,7 +16,8 @@ type Item = Positioned & { id: string; googlePlaceId?: string };
 
 // Where a new Place goes: a picked search hit (Google's ID and position) or a map tap (the Member's own position).
 // name: Google's name for a picked search hit, to start the form with; never stored from here.
-export type Draft = { position: LatLng; googlePlaceId?: string; name?: string };
+// address: Google's, shown while the item is being added; never stored.
+export type Draft = { position: LatLng; googlePlaceId?: string; name?: string; address?: string };
 
 // The Google fields for a searched position, or the Member's own for a tap. Places and Stays store the same ones.
 export const positionFields = (d: Draft) =>

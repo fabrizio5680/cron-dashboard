@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { DeleteButton } from "../DeleteButton";
@@ -12,6 +12,7 @@ import type { PlaceSort } from "./placeOrder";
 import { mapsLink, pinLook, ratingText, type Place, type Rating } from "./places";
 import { PinLock, useFlip } from "../toggles";
 import { Min } from "../comparison/ComparisonPanel";
+import { Field, FormActions, FormHead, Icon, ICON, focusInvalid, type Errors } from "../form";
 
 // The Rating inputs are text while typed; a blank score means no Rating.
 type RatingFields = { score: string; count: string; source: string; takenOn: string };
@@ -55,7 +56,10 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
   if (draft)
     return (
       <PlaceForm
-        title={draft.googlePlaceId ? "New Place from search" : "New Place from your tap"}
+        title="New Place"
+        source={draft.googlePlaceId
+          ? <><Icon d={ICON.place} /> On Google{draft.address && ` · ${draft.address}`}</>
+          : <><Icon d={ICON.touch} /> A pin you dropped on the map</>}
         interests={interests}
         initial={{ name: draft.name ?? "", interestId: "", note: "", ...NO_RATING }}
         onCancel={onCancel}
@@ -68,8 +72,9 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
   return <PickPosition label="Add Place" what="Place" near={near} onDraft={onDraft} onCancel={onCancel} />;
 }
 
-function PlaceForm({ title, interests, initial, onSave, onCancel }: {
+function PlaceForm({ title, source, interests, initial, onSave, onCancel }: {
   title: string;
+  source?: ReactNode;
   interests: Interest[];
   initial: Fields;
   onSave: (fields: Saved) => Promise<unknown>;
@@ -79,65 +84,102 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
   const rated = f.score.trim() !== "";
   // Most Places have no Rating yet, so its four fields wait behind a button and keep the form short.
   const [rating, showRating] = useState(rated);
+  const [errors, setErrors] = useState<Errors>({});
   const [error, setError] = useState<string | null>(null);
+  const form = useRef<HTMLFormElement>(null);
+  // Changing a field clears its error; the rest stay until the next Save.
+  const set = (k: keyof Fields) => (e: { target: { value: string } }) => {
+    setF({ ...f, [k]: e.target.value });
+    if (errors[k]) setErrors({ ...errors, [k]: undefined });
+  };
+  const check = (): Errors => {
+    const score = Number(f.score);
+    return {
+      ...(!f.name.trim() && { name: "Give the Place a name." }),
+      ...(!f.interestId && { interestId: "Choose an Interest." }),
+      ...(rated && (Number.isNaN(score) || score < 0 || score > 5) && { score: "A score from 0 to 5." }),
+      ...(rated && f.count === "" && { count: "How many reviews?" }),
+      ...(rated && !f.source.trim() && { source: "Where is the Rating from?" }),
+      ...(rated && !f.takenOn && { takenOn: "Which month was it taken?" }),
+    };
+  };
   return (
     <form
+      ref={form}
       className="sheet item-form"
       aria-label={title}
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
+        const found = check();
+        setErrors(found);
+        if (Object.keys(found).length) return focusInvalid(form);
         const { score, count, source, takenOn, ...rest } = f;
         const rating = rated ? { score: Number(score), count: Number(count), source: source.trim(), takenOn } : undefined;
         onSave({ ...rest, name: f.name.trim(), note: f.note.trim(), ...(rating && { rating }) }).catch((err) => setError(`Could not save: ${errorText(err)}`));
       }}
     >
-      <strong>{title}</strong>
-      <label>
-        Name <input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} required />
-      </label>
-      <label>
-        Interest{" "}
-        <select aria-label="Interest" value={f.interestId} onChange={(e) => setF({ ...f, interestId: e.target.value })} required>
-          <option value="">Choose…</option>
-          {[...interests].sort(byName).map((i) => (
-            <option key={i.id} value={i.id}>
-              {i.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
-      </label>
+      <FormHead title={title} source={source} />
+      <Field label="Name" error={errors.name}>
+        <input value={f.name} onChange={set("name")} required autoComplete="off" />
+      </Field>
+      <InterestPicker interests={interests} value={f.interestId} error={errors.interestId} onChange={(interestId) => set("interestId")({ target: { value: interestId } })} />
+      <Field label="Note">
+        <textarea value={f.note} onChange={set("note")} rows={2} placeholder="Opening hours, what to order, who suggested it" />
+      </Field>
       {rating ? (
-      <fieldset>
-        <legend>Rating (leave the score blank for none)</legend>
-        <label>
-          Score <input type="number" min="0" max="5" step="0.1" value={f.score} onChange={(e) => setF({ ...f, score: e.target.value })} />
-        </label>{" "}
-        <label>
-          Reviews <input type="number" min="0" step="1" value={f.count} onChange={(e) => setF({ ...f, count: e.target.value })} required={rated} />
-        </label>{" "}
-        <label>
-          Source <input value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} placeholder="Google via Wanderlog" required={rated} />
-        </label>{" "}
-        <label>
-          Taken <input type="month" value={f.takenOn} onChange={(e) => setF({ ...f, takenOn: e.target.value })} required={rated} />
-        </label>
-      </fieldset>
+        <fieldset className="subsection">
+          <legend>Rating</legend>
+          <p className="field-hint">Leave the score blank for no Rating.</p>
+          <div className="pair">
+            <Field label="Score" error={errors.score}>
+              <input type="number" inputMode="decimal" min="0" max="5" step="0.1" value={f.score} onChange={set("score")} placeholder="4.6" />
+            </Field>
+            <Field label="Reviews" error={errors.count}>
+              <input type="number" inputMode="numeric" min="0" step="1" value={f.count} onChange={set("count")} placeholder="3246" />
+            </Field>
+            <Field label="Source" error={errors.source}>
+              <input value={f.source} onChange={set("source")} placeholder="Google via Wanderlog" />
+            </Field>
+            <Field label="Taken" error={errors.takenOn}>
+              <input type="month" value={f.takenOn} onChange={set("takenOn")} />
+            </Field>
+          </div>
+        </fieldset>
       ) : (
-        <button type="button" className="link" onClick={() => showRating(true)}>
+        <button type="button" className="link add-more" onClick={() => showRating(true)}>
           + Add a Rating
         </button>
       )}
-      {error && <p role="alert">{error}</p>}
-      <div className="form-actions">
-        <button type="submit">Save</button>{" "}
-        <button type="button" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
+      {error && <p role="alert" className="field-error">{error}</p>}
+      <FormActions onCancel={onCancel} />
     </form>
+  );
+}
+
+// The Place's Interest as the same glyph chips as the map bar: one tap tags it, like the pin it will get.
+function InterestPicker({ interests, value, error, onChange }: {
+  interests: Interest[];
+  value: string;
+  error?: string;
+  onChange: (id: string) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="field">
+      <span className="field-label" id={`${id}-label`}>
+        Interest
+      </span>
+      <div className="chips" role="radiogroup" aria-labelledby={`${id}-label`} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}>
+        {[...interests].sort(byName).map((i) => (
+          <button key={i.id} type="button" role="radio" aria-checked={i.id === value} className="chip" onClick={() => onChange(i.id)}>
+            <Glyph name={i.name} color={i.color} /> {i.name}
+          </button>
+        ))}
+      </div>
+      {!interests.length && <small className="field-hint">No Interests yet: add one from the Trip menu first.</small>}
+      {error && <small id={`${id}-error`} className="field-error" role="alert">{error}</small>}
+    </div>
   );
 }
 
@@ -165,6 +207,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
     return (
       <PlaceForm
         title={`Edit ${place.name}`}
+        source={place.googlePlaceId ? <><Icon d={ICON.place} /> On Google</> : <><Icon d={ICON.touch} /> Placed by hand</>}
         interests={interests}
         initial={{ name: place.name, interestId: known ? place.interestId : "", note: place.note ?? "", ...ratingFields(place.rating) }}
         onCancel={() => setEditing(false)}
