@@ -130,6 +130,18 @@ test.describe("desktop", () => {
   });
 });
 
+test("a long Place list can be filtered by name; rows read minutes and Ratings as words", async ({ page }) => {
+  await seedTrip();
+  for (let i = 1; i <= 8; i++) await seedDoc(`trips/ams/places/extra${i}`, { ...added, name: `Extra ${i}`, interestId: "bar", position: COMPARE.places.siberie });
+  await open(page);
+  await expect(placeRow(page, "Siberië").getByRole("img", { name: "9 minutes" })).toBeVisible();
+  await expect(placeRow(page, "Siberië")).toContainText("rated 4.7");
+  await page.getByRole("searchbox", { name: "Find a Place" }).fill("sib");
+  await expect(placeRows(page)).toHaveText(["Siberië"]);
+  await page.getByRole("searchbox", { name: "Find a Place" }).fill("zz");
+  await expect(placeList(page).getByText("No Place called “zz”.")).toBeVisible();
+});
+
 test("with no placed Stay the Place list is A–Z and Minutes is disabled", async ({ page }) => {
   await seedTrip({ stays: false });
   await open(page);
@@ -147,7 +159,7 @@ test.describe("mobile", () => {
     const handle = page.getByRole("button", { name: "Lists" });
     await expect(handle).toHaveAttribute("aria-expanded", "false");
     // Peek is one line: the selected Stay's score. The chips and Add actions wait in half.
-    await expect(page.getByRole("button", { name: /^The Savoy · 2 of 3 within 15′/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^The Savoy · 2 of 3 within 15 minutes/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Coffeeshop", exact: true })).toBeHidden();
     await expect(placeList(page)).toBeHidden();
 

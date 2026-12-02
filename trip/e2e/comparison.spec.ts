@@ -53,7 +53,7 @@ test("Stays are ranked by Places within 15′ in the chosen mode, and the top on
   await expect(row(page, "The Savoy")).toContainText("Booking.com · €600 total");
   await expect(row(page, "The Savoy")).toContainText("2 of 3 within 15′ · median 9′");
   await expect(row(page, "Canal flat")).toContainText("Airbnb · €150 a night · approx. location");
-  await expect(row(page, "Canal flat").getByRole("img")).toHaveAccessibleName("2 within 15′, 1 at 15–30′");
+  await expect(row(page, "Canal flat").getByRole("img", { name: "2 within 15 minutes, 1 at 15–30 minutes" })).toBeVisible();
   await expectLabels(page, ["16′", "6′", "9′"]);
   await expect(panel(page).getByText("Walking and cycling routes are in beta and may be missing sidewalks or bike paths.")).toBeVisible();
 

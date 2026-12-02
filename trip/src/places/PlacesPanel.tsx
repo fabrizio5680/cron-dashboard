@@ -10,6 +10,8 @@ import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition
 import { positionFields, type Draft } from "../positions/positions";
 import type { PlaceSort } from "./placeOrder";
 import { mapsLink, pinLook, ratingText, type Place, type Rating } from "./places";
+import { PinLock, useFlip } from "../toggles";
+import { Min } from "../comparison/ComparisonPanel";
 
 // The Rating inputs are text while typed; a blank score means no Rating.
 type RatingFields = { score: string; count: string; source: string; takenOn: string };
@@ -122,7 +124,7 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
       </fieldset>
       ) : (
         <button type="button" className="link" onClick={() => showRating(true)}>
-          Add a Rating
+          + Add a Rating
         </button>
       )}
       {error && <p role="alert">{error}</p>}
@@ -151,6 +153,8 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
+  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "places", place.id, email, fields), failed);
   const look = pinLook(place, interests);
   const known = interests.some((i) => i.id === place.interestId);
 
@@ -184,30 +188,26 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
       </a>
       {error && <p role="alert">{error}</p>}
       <div className="toggles">
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={!!place.locked}
-            onChange={(e) =>
-              editChild(db, tripId, "places", place.id, email, { locked: e.target.checked || deleteField() }).catch((err) =>
-                setError(`Could not save: ${errorText(err)}`),
-              )
-            }
-          />{" "}
-          Pin locked
-        </label>
+        <PinLock
+          locked={!!place.locked}
+          onChange={(on) => flip({ locked: on || deleteField() }, { locked: place.locked || deleteField() }, on ? "Pin locked." : "Pin unlocked.")}
+        />
       </div>
+      {notice}
       <div className="card-actions">
         <button onClick={() => setEditing(true)}>Edit</button> {!place.locked && <FixButtons onFix={onFix} />}{" "}
         <DeleteButton
           name={place.name}
-          onDelete={() => deleteChild(db, tripId, "places", place.id).then(onDeleted, (e) => setError(`Could not delete: ${errorText(e)}`))}
+          onDelete={() => deleteChild(db, tripId, "places", place.id).then(onDeleted, failed("delete"))}
         />
       </div>
       <small>{editFooter({ ...place, memberEmails, now: new Date() })}</small>
     </article>
   );
 }
+
+// The name filter shows once the list is longer than a glance.
+const FIND_FROM = 10;
 
 const SORTS: { sort: PlaceSort; label: string }[] = [
   { sort: "name", label: "A–Z" },
@@ -227,8 +227,13 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
   openId?: string;
   onChoose: (place: Place) => void;
 }) {
+  const [find, setFind] = useState("");
+  const shown = find.trim() ? places.filter((p) => p.name.toLocaleLowerCase().includes(find.trim().toLocaleLowerCase())) : places;
   return (
     <section className="place-list" aria-label="Places">
+      {places.length > FIND_FROM && (
+        <input type="search" className="find" aria-label="Find a Place" placeholder="Find a Place" value={find} onChange={(e) => setFind(e.target.value)} />
+      )}
       <div className="chips" aria-label="Sort Places">
         <span className="chips-label">Sort</span>
         {SORTS.map((s) => (
@@ -243,22 +248,30 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
         <span>★</span>
       </div>
       <ol className="stay-list">
-        {places.map((p) => {
+        {shown.map((p) => {
           const look = pinLook(p, interests);
           return (
             <li key={p.id}>
               <button className="place-row" aria-current={p.id === openId || undefined} onClick={() => onChoose(p)}>
-                <span className="glyph" style={{ background: look.color }}>
+                <span className="glyph" style={{ background: look.color }} aria-hidden>
                   {look.glyph}
                 </span>
                 <strong>{p.name}</strong>
-                <small>{minutes(p.id)}</small>
-                <small>{p.rating?.score.toFixed(1)}</small>
+                <small>{minutes(p.id) && <Min text={minutes(p.id)!} />}</small>
+                <small>
+                  {p.rating && (
+                    <>
+                      <span className="sr-only">rated </span>
+                      {p.rating.score.toFixed(1)}
+                    </>
+                  )}
+                </small>
               </button>
             </li>
           );
         })}
       </ol>
+      {!shown.length && <p className="empty">No Place called “{find.trim()}”.</p>}
     </section>
   );
 }

@@ -8,4 +8,20 @@ import react from "@vitejs/plugin-react";
 const mapsEnv = join(homedir(), ".config/trip-map/maps.env");
 if (existsSync(mapsEnv)) process.loadEnvFile(mapsEnv);
 
-export default defineConfig({ plugins: [react()] });
+// Libraries change far less often than the app, so they get their own files and stay cached across deploys.
+export default defineConfig({
+  plugins: [react()],
+  build: {
+    chunkSizeWarningLimit: 600, // the Firebase SDK alone is ~545 kB; it is cached on its own
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: "firebase", test: /node_modules[\\/](@firebase|firebase)[\\/]/ },
+            { name: "vendor", test: /node_modules[\\/]/ },
+          ],
+        },
+      },
+    },
+  },
+});

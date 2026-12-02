@@ -13,6 +13,18 @@
   --hover: #f0f4f9;
   --danger: #b3261e;
   --elev: 0 1px 2px rgb(60 64 67 / 0.3), 0 2px 6px 2px rgb(60 64 67 / 0.15);
+  --surface: #fff;
+  --on-fill: #fff;
+  --panel: #e8eaed;
+  --track: #f1f3f4;
+  --outline-strong: #747775;
+  --blue-light: #7cacf8;
+  --danger-tonal: #fce8e6;
+  --warning: #b06000;
+  --success: #c4eed0;
+  --on-success: #0d5223;
+  --disabled: rgb(31 31 31 / 0.38);
+  --disabled-line: rgb(31 31 31 / 0.12);
 }
 body {
   margin: 0;
@@ -43,7 +55,7 @@ a:hover {
   font: inherit;
   font-weight: 500;
   color: var(--blue);
-  background: #fff;
+  background: var(--surface);
   border: 1px solid var(--outline);
   border-radius: 999px;
   padding: 0 14px;
@@ -54,15 +66,15 @@ a:hover {
   background: var(--hover);
 }
 :where(.trip-panel, .trip-bar, .center, .place-card, .sheet) button:disabled {
-  color: rgb(31 31 31 / 0.38);
-  border-color: rgb(31 31 31 / 0.12);
+  color: var(--disabled);
+  border-color: var(--disabled-line);
   background: transparent;
   cursor: default;
 }
 button.primary {
   background: var(--blue);
   border-color: var(--blue);
-  color: #fff;
+  color: var(--on-fill);
 }
 button.primary:hover {
   background: var(--blue-hover);
@@ -73,7 +85,7 @@ button.danger {
   background: transparent;
 }
 button.danger:hover {
-  background: #fce8e6;
+  background: var(--danger-tonal);
 }
 button.text,
 button.back-button {
@@ -93,9 +105,9 @@ button.back-button {
 :where(.trip-panel, .center, .place-card, .sheet) :is(input:not([type="checkbox"], [type="radio"]), select, textarea) {
   font: inherit;
   padding: 8px 10px;
-  border: 1px solid #747775;
+  border: 1px solid var(--outline-strong);
   border-radius: 4px;
-  background: #fff;
+  background: var(--surface);
 }
 input[type="checkbox"] {
   accent-color: var(--blue);
@@ -185,7 +197,7 @@ input[type="checkbox"] {
 .trip-panel {
   position: relative;
   z-index: 1;
-  background: #fff;
+  background: var(--surface);
   box-shadow: 4px 0 8px -4px rgb(60 64 67 / 0.3);
 }
 .trip-bar {
@@ -224,7 +236,7 @@ input[type="checkbox"] {
   right: 8px;
   min-width: 14rem;
   padding: 8px 0;
-  background: #fff;
+  background: var(--surface);
   border-radius: 8px;
   box-shadow: var(--elev);
   display: grid;
@@ -286,6 +298,12 @@ input[type="checkbox"] {
 .toggle:hover {
   background: var(--hover);
 }
+.toggle-hint {
+  padding: 0 4px 10px 36px;
+  margin-top: -6px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
 .toggle input {
   width: 20px;
   height: 20px;
@@ -331,7 +349,7 @@ input[type="checkbox"] {
   bottom: -12px;
   margin-bottom: -12px;
   padding: 8px 0 12px;
-  background: #fff;
+  background: var(--surface);
 }
 .item-form fieldset {
   display: grid;
@@ -347,7 +365,7 @@ input[type="checkbox"] {
   place-content: center;
   overflow-y: auto;
   box-sizing: border-box;
-  background: #e8eaed;
+  background: var(--panel);
 }
 .glyph {
   display: inline-grid;
@@ -356,10 +374,10 @@ input[type="checkbox"] {
   height: 1.6rem;
   padding: 0 0.2rem;
   box-sizing: border-box;
-  border: 2px solid #fff;
+  border: 2px solid var(--surface);
   border-radius: 999px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
-  color: #fff;
+  color: var(--on-fill);
   font: bold 0.7rem Roboto, Arial, sans-serif;
   vertical-align: middle;
 }
@@ -384,7 +402,7 @@ input[type="checkbox"] {
   outline-offset: 2px;
 }
 .warning {
-  color: #b06000;
+  color: var(--warning);
   margin: 0;
 }
 .places-bar {
@@ -409,7 +427,7 @@ input[type="checkbox"] {
 .picker .chip {
   border: 1px solid var(--outline);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink-2);
   padding: 0 12px;
   min-height: 32px;
@@ -479,7 +497,7 @@ input[type="checkbox"] {
   color: var(--ink);
 }
 .fake-card {
-  background: #fff;
+  background: var(--surface);
   padding: 0.75rem;
   margin-top: 0.5rem;
 }
@@ -511,6 +529,12 @@ input[type="checkbox"] {
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
+/* Still turning, so the wait still shows, but slowly. */
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
 @keyframes spin {
   to {
     transform: rotate(360deg);
@@ -523,7 +547,7 @@ input[type="checkbox"] {
   text-align: left;
   font: inherit;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   border: none;
   border-radius: 12px;
   padding: 10px 12px;
@@ -557,12 +581,12 @@ input[type="checkbox"] {
   font-weight: 500;
 }
 .stay-row .booked {
-  color: #0d5223;
-  background: #c4eed0;
+  color: var(--on-success);
+  background: var(--success);
 }
 .stay-row .best {
   color: var(--blue);
-  background: #fff;
+  background: var(--surface);
   box-shadow: inset 0 0 0 1px var(--blue);
 }
 .score {
@@ -587,7 +611,7 @@ input[type="checkbox"] {
   display: flex;
   height: 6px;
   border-radius: 3px;
-  background: #f1f3f4;
+  background: var(--track);
   overflow: hidden;
 }
 .bar span:nth-child(1),
@@ -596,7 +620,7 @@ input[type="checkbox"] {
 }
 .bar span:nth-child(2),
 .bar-legend i:nth-of-type(2) {
-  background: #7cacf8;
+  background: var(--blue-light);
 }
 .bar span:nth-child(3),
 .bar-legend i:nth-of-type(3) {
@@ -622,7 +646,7 @@ input[type="checkbox"] {
 }
 .beta {
   color: var(--ink-3);
-  font-size: 11px;
+  font-size: 12px;
 }
 /* Once any Stay is booked, the rest are dimmed but kept. */
 .not-booked .stay-row,
@@ -669,7 +693,7 @@ input[type="checkbox"] {
   text-align: left;
   font: inherit;
   color: var(--ink);
-  background: #fff;
+  background: var(--surface);
   border: none;
   border-radius: 12px;
   padding: 6px 12px;
@@ -695,7 +719,7 @@ input[type="checkbox"] {
   gap: 4px;
   margin-bottom: 7px;
   padding: 2px 8px 2px 2px;
-  background: #fff;
+  background: var(--surface);
   color: var(--ink-2);
   border-radius: 999px;
   box-shadow: 0 1px 2px rgb(60 64 67 / 0.4), 0 1px 3px 1px rgb(60 64 67 / 0.2);
@@ -712,8 +736,8 @@ input[type="checkbox"] {
   box-sizing: border-box;
   border-radius: 999px;
   background: var(--pin);
-  color: #fff;
-  font-size: 11px;
+  color: var(--on-fill);
+  font-size: 12px;
   font-weight: 700;
 }
 .minutes-pin::after {
@@ -724,16 +748,16 @@ input[type="checkbox"] {
   translate: -50% 0;
   border: 6px solid transparent;
   border-bottom: 0;
-  border-top-color: #fff;
+  border-top-color: var(--surface);
 }
 /* Within 15′: filled in the Interest's colour, so the near ones read from across the map. */
 .minutes-pin[data-near] {
   background: var(--pin);
-  color: #fff;
+  color: var(--on-fill);
   font-weight: 700;
 }
 .minutes-pin[data-near] b {
-  background: #fff;
+  background: var(--surface);
   color: var(--pin);
 }
 .minutes-pin[data-near]::after {
@@ -759,15 +783,17 @@ input[type="checkbox"] {
   bottom: 32px;
   padding: 8px 14px;
   border: 0;
-  background: #fff;
+  background: var(--surface);
   border-radius: 999px;
   box-shadow: var(--elev);
   color: var(--ink-2);
   font: 500 13px/18px Roboto, Arial, sans-serif;
   cursor: pointer;
 }
-.map-toggle[aria-pressed="false"] {
-  text-decoration: line-through;
+/* On: the tonal fill every pressed chip here uses. */
+.map-toggle[aria-pressed="true"] {
+  background: var(--tonal);
+  color: var(--on-tonal);
 }
 .map-chip {
   position: absolute;
@@ -776,7 +802,7 @@ input[type="checkbox"] {
   translate: -50% 0;
   margin: 0;
   padding: 8px 16px;
-  background: #fff;
+  background: var(--surface);
   border-radius: 999px;
   box-shadow: var(--elev);
   white-space: nowrap;
@@ -784,7 +810,7 @@ input[type="checkbox"] {
 }
 .map-chip[data-tap] {
   background: var(--ink);
-  color: #fff;
+  color: var(--on-fill);
 }
 .map-chip[data-tap] strong {
   color: inherit;
@@ -877,7 +903,7 @@ input[type="checkbox"] {
     padding: 0;
     border: none;
     border-radius: 0;
-    background: linear-gradient(var(--outline), var(--outline)) center / 32px 4px no-repeat, #fff;
+    background: linear-gradient(var(--outline), var(--outline)) center / 32px 4px no-repeat, var(--surface);
     touch-action: none;
   }
   .trip-panel > .peek-summary {
@@ -890,7 +916,7 @@ input[type="checkbox"] {
     text-align: left;
     font-weight: 400;
     color: var(--ink-2);
-    background: #fff;
+    background: var(--surface);
   }
   .peek-summary strong {
     font-weight: 500;
@@ -978,4 +1004,32 @@ input[type="checkbox"] {
   flex: 1;
   color: var(--ink-2);
   font-size: 12px;
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* The Place list's name filter, shown once the list is long. */
+.place-list .find {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 8px;
+}
+.place-list .empty {
+  padding: 0 12px;
+  color: var(--ink-3);
+}
+@media (max-width: 640px) {
+  /* A card's text links get a thumb-sized row too. */
+  .place-card a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }

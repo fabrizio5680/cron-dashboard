@@ -8,6 +8,7 @@ import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition
 import { positionFields, type Draft } from "../positions/positions";
 import { dateRange } from "../dates";
 import { DeleteButton } from "../DeleteButton";
+import { PinLock, useFlip } from "../toggles";
 import { euros, nights, parseStayLink, perNightCents, staySearchLinks, type Stay } from "./stays";
 
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
@@ -133,10 +134,7 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
-  // A box saves for every Member on one tap, so each save says what changed and offers the way back.
-  const [undo, setUndo] = useState<{ text: string; back: Record<string, unknown> } | null>(null);
-  const flip = (fields: Record<string, unknown>, back: Record<string, unknown>, text: string) =>
-    editChild(db, tripId, "stays", stay.id, email, fields).then(() => setUndo({ text, back }), failed("save"));
+  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "stays", stay.id, email, fields), failed);
   const { link, checkIn, checkOut, guests, totalPriceCents } = stay;
   const perNight = perNightCents(totalPriceCents, checkIn, checkOut);
 
@@ -206,28 +204,12 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           />{" "}
           Booked
         </label>
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={!!stay.locked}
-            onChange={(e) =>
-              flip({ locked: e.target.checked || deleteField() }, { locked: stay.locked || deleteField() }, e.target.checked ? "Pin locked." : "Pin unlocked.")
-            }
-          />{" "}
-          Pin locked
-        </label>
+        <PinLock
+          locked={!!stay.locked}
+          onChange={(on) => flip({ locked: on || deleteField() }, { locked: stay.locked || deleteField() }, on ? "Pin locked." : "Pin unlocked.")}
+        />
       </div>
-      {undo && (
-        <p role="status" className="notice">
-          {undo.text}{" "}
-          <button
-            className="link"
-            onClick={() => editChild(db, tripId, "stays", stay.id, email, undo.back).then(() => setUndo(null), failed("undo"))}
-          >
-            Undo
-          </button>
-        </p>
-      )}
+      {notice}
       {stay.note && <p>{stay.note}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="card-actions">

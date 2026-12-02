@@ -68,12 +68,17 @@ test("an error answer that isn't JSON still names Google's status", async () => 
   await expect(createLiveGoogle("KEY").computeMatrix("WALK", [pt(0)], [pt(1)])).rejects.toThrow("Google answered 502");
 });
 
+test("Google's quota answer (429) reads as a wait, not as Google's wording", async () => {
+  answer(429, { error: { message: "Resource has been exhausted (e.g. check quota)." } });
+  await expect(createLiveGoogle("KEY").computeMatrix("WALK", [pt(0)], [pt(1)])).rejects.toThrow("Google is busy. Wait a minute, then retry");
+});
+
 test("place location is null when Google no longer knows the place; other errors throw", async () => {
   answer(404, { error: { status: "NOT_FOUND" } });
   expect(await createLiveGoogle("KEY").getPlaceLocation("gone")).toBeNull();
-  answer(429, { error: { status: "RESOURCE_EXHAUSTED", message: "quota" } });
-  await expect(createLiveGoogle("KEY").getPlaceLocation("x")).rejects.toThrow("quota");
-  await expect(createLiveGoogle("KEY").searchPlaces("x")).rejects.toThrow("quota");
+  answer(500, { error: { status: "INTERNAL", message: "internal" } });
+  await expect(createLiveGoogle("KEY").getPlaceLocation("x")).rejects.toThrow("internal");
+  await expect(createLiveGoogle("KEY").searchPlaces("x")).rejects.toThrow("internal");
 });
 
 const ROUTES = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix";

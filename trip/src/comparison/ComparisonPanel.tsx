@@ -13,6 +13,13 @@ export const MODES: { mode: Mode; label: string }[] = [
 
 // 12′ for minutes, — for no route, nothing while not computed yet.
 export const minutesText = (m: number | null | undefined) => (m === undefined ? "" : m === null ? "—" : `${m}′`);
+// Screen readers say ′ as "prime": the text is shown as is and read as words.
+const spoken = (t: string) => t.replace(/(\d+(?:–\d+)?)′/g, "$1 minutes").replace(/^—$/, "no route");
+export const Min = ({ text }: { text: string }) => (
+  <span role="img" aria-label={spoken(text)}>
+    {text}
+  </span>
+);
 export const minutesOf = (minutes: Minutes, stayId: string, placeId: string) => minutes[stayId]?.[placeId];
 
 function price(stay: Stay) {
@@ -72,6 +79,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
   onDeparture: (d: Departure | null) => void;
 }) {
   const [picking, setPicking] = useState(false);
+  const [showRest, setShowRest] = useState(false);
   const share = (n: number) => `${visibleCount ? (100 * n) / visibleCount : 0}%`;
   const when = departureText(departure ?? fallback);
   // The best placed Stay of all, booked or not, by the same ranking; tagged only when it has a Place within 15′.
@@ -93,10 +101,10 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
               <span className="no-times">No {mode === "TRANSIT" ? `transit times for ${when}` : `${mode === "WALK" ? "walking" : "cycling"} times`} from Google</span>
             ) : (
               <span className="score">
-                <b>{near}</b> of {visibleCount} within 15′{median !== null && ` · median ${Math.round(median)}′`}
+                <b>{near}</b> of {visibleCount} within <Min text="15′" />{median !== null && <> · median <Min text={`${Math.round(median)}′`} /></>}
               </span>
             )}
-            <span className="bar" role="img" aria-label={`${buckets[0]} within 15′, ${buckets[1]} at 15–30′`}>
+            <span className="bar" role="img" aria-label={`${buckets[0]} within 15 minutes, ${buckets[1]} at 15–30 minutes`}>
               {buckets.map((n, i) => <span key={i} style={{ width: share(n) }} />)}
             </span>
             <small>
@@ -144,11 +152,12 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
         <>
           {list(groups.booked)}
           {groups.notBooked.length > 0 && (
-            <details className="not-booked">
+            // Opened while the selected Stay is in it, so the Stay the minutes are from is always in view.
+            <details className="not-booked" open={showRest || groups.notBooked.some((g) => g.stay.id === selectedId)} onToggle={(e) => setShowRest(e.currentTarget.open)}>
               <summary>
                 Not booked ({groups.notBooked.length})
                 {topNotBooked && !noTimes(topNotBooked.median) && (
-                  <span className="summary-best"> · best: {topNotBooked.stay.name}, {topNotBooked.near}{"\u00a0"}within{"\u00a0"}15′</span>
+                  <span className="summary-best"> · best: {topNotBooked.stay.name}, {topNotBooked.near}{"\u00a0"}within{"\u00a0"}<Min text="15′" /></span>
                 )}
               </summary>
               {list(groups.notBooked)}
@@ -178,7 +187,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
   const cell = (m: MatrixState, stayId: string) => {
     const v = minutesOf(m.minutes, stayId, placeId);
     if (v === undefined) return <span title={m.error ? "Times failed" : "Not computed yet"}>…</span>;
-    return v === null ? <span title="No route">—</span> : minutesText(v);
+    return <Min text={minutesText(v)} />;
   };
   const failed = MODES.filter((m) => matrices[m.mode].error);
   const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && "unbooked"].filter(Boolean).join(" ") || undefined;

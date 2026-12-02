@@ -41,6 +41,9 @@ test("a locked pin can't be dragged or moved until a Member unlocks it, and the 
   await page.getByRole("button", { name: "Pin: Rookies" }).click();
   await page.getByRole("checkbox", { name: "Pin locked" }).click();
   await expect.poll(async () => (await readDoc(PLACE))?.locked).toBe(true);
+  // The save is announced with a way back, and the card says how to move the pin again.
+  await expect(page.getByRole("status").filter({ hasText: "Pin locked." })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: "Pin locked" })).toHaveAccessibleDescription("Untick to move the pin or change its place.");
   await expect(page.getByRole("button", { name: "Drag Rookies" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Move pin" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Change place" })).toHaveCount(0);

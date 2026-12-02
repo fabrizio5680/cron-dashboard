@@ -15,7 +15,9 @@ export function createLiveGoogle(mapsKey: string): GoogleAdapter {
       body: body && JSON.stringify(body),
     });
     const json = await res.json().catch(() => ({})); // an error page from a proxy is not JSON
-    return { status: res.status, json, error: () => new Error(json.error?.message ?? `Google answered ${res.status}`) };
+    // 429 is our per-minute quota, which Google words as "Resource has been exhausted".
+    const text = res.status === 429 ? "Google is busy. Wait a minute, then retry" : (json.error?.message ?? `Google answered ${res.status}`);
+    return { status: res.status, json, error: () => new Error(text) };
   }
 
   return {

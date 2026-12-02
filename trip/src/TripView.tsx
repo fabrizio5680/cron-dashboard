@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild } from "./children";
-import { ComparisonPanel, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
+import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
@@ -242,7 +242,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               onFix={(mode) => fix("places", open.id, open.name, mode)}
             >
               <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
-              <FindStays at={open.position} dates={trip} />
+              {/* Once a Stay is booked the search is over. */}
+              {!stays.some((s) => s.booked) && <FindStays at={open.position} dates={trip} />}
             </PlaceCard>
         ),
       };
@@ -298,7 +299,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               <>
                 <strong>{selected.name}</strong> ·{" "}
                 {/* Without times from Google, "0 within 15′" would read as a badly placed Stay. */}
-                {selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times" : <><b>{selectedScore.near}</b> of {pinned.length} within 15′</>}
+                {selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times" : <><b>{selectedScore.near}</b> of {pinned.length} within <Min text="15′" /></>}
                 {" "}· {MODES.find((m) => m.mode === mode)!.label}
               </>
             ) : (

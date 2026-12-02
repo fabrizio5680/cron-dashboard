@@ -110,3 +110,20 @@ test("before any booked dates, the next upcoming booked Stay is selected", async
   await open(page);
   await expect(row(page, "Canal flat")).toHaveAttribute("aria-pressed", "true");
 });
+
+test("a selected unbooked Stay keeps Not booked open, and Find Stays goes once a Stay is booked", async ({ page }) => {
+  await seed({ canal: { booked: true } });
+  await open(page);
+  await panel(page).getByText("Not booked (2)").click();
+  await row(page, "The Savoy").click();
+  await page.getByRole("button", { name: "Close" }).click();
+  // The panel is rebuilt after Add Place; the Stay the minutes are from is still in view, not folded away.
+  await page.getByRole("button", { name: "Add Place" }).click();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(row(page, "The Savoy")).toBeVisible();
+  await expect(row(page, "The Savoy")).toHaveAttribute("aria-pressed", "true");
+
+  await pin(page, "Siberië").click();
+  await expect(page.getByRole("heading", { name: "Siberië" })).toBeVisible();
+  await expect(page.getByText("Find Stays near here")).toHaveCount(0);
+});
