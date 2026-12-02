@@ -43,6 +43,9 @@ test("a Member adds a Place by search: the form starts with Google's name (ADR 0
   await page.getByRole("button", { name: "Search" }).click();
   await page.getByRole("button", { name: ROOKIES.label }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Rookies");
+  // The map moves to the pick, so its + pin is in view before Save.
+  await expect(page.getByTestId("map")).toHaveText(`center ${ROOKIES.location.lat},${ROOKIES.location.lng} zoom 16`);
+  await expect(page.getByRole("button", { name: "Pin: New Place" })).toHaveText("+");
   await fillPlace(page, "Rookies", "Coffeeshop", "Reconfirm smoking");
 
   // The new Place's card opens on its pin.
@@ -73,6 +76,11 @@ test("a Member adds a Place by tapping the map", async ({ page }) => {
   await expect(chip).toHaveCount(0);
   // A pin marks the tapped spot until the Place is saved.
   await expect(page.getByRole("button", { name: "Pin: New Place" })).toHaveText("+");
+  await expect(page.getByRole("status").filter({ hasText: "Drag the + or tap the map to move it" })).toBeVisible();
+  // The Rating fields wait behind a button.
+  await expect(page.getByLabel("Score")).toHaveCount(0);
+  await page.getByRole("button", { name: "Add a Rating" }).click();
+  await expect(page.getByLabel("Score")).toBeVisible();
   await fillPlace(page, "Hill Street Blues", "Smoker-friendly bar", "");
   await expect(page.getByRole("button", { name: "Pin: Hill Street Blues" })).toHaveText("SB");
   await expect(page.getByRole("button", { name: "Pin: New Place" })).toHaveCount(0);

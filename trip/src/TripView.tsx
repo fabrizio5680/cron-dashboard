@@ -197,6 +197,12 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const tapFor = adding && !draft ? (panel === "addPlace" ? "the Place" : "the Stay")
     : fixing && fixing.mode !== "change" ? fixing.name : undefined;
   const selectedScore = selected && [...groups.booked, ...groups.notBooked].find((g) => g.stay.id === selected.id);
+  // A new draft is brought into view: a search pick may be off-screen, and on a phone the sheet grows to the form,
+  // squeezing the map under a tapped spot. A tap on a desktop leaves the map where it is.
+  const placeDraft = (d: Draft, tapped = false) => {
+    setDraft(d);
+    if (!tapped || phone) setFocus({ at: d.position });
+  };
   const closeAdd = () => {
     setPanel(null);
     setDraft(null);
@@ -383,7 +389,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             interests={interests}
             near={camera.current?.center}
             draft={draft}
-            onDraft={setDraft}
+            onDraft={placeDraft}
             onCancel={closeAdd}
             onAdded={(placeId) => {
               closeAdd();
@@ -399,7 +405,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             dates={trip}
             near={camera.current?.center}
             draft={draft}
-            onDraft={setDraft}
+            onDraft={placeDraft}
             onCancel={closeAdd}
             onAdded={(stayId) => {
               closeAdd();
@@ -492,7 +498,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
           onTap={
-            adding ? (position) => setDraft({ position })
+            adding ? (position) => placeDraft({ position }, true)
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }
@@ -514,6 +520,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         {tapFor ? (
           <p className="map-chip" role="status" data-tap>
             Tap the map where <strong>{tapFor}</strong> is
+          </p>
+        ) : adding && draft ? (
+          <p className="map-chip" role="status" data-tap>
+            Drag the <strong>+</strong> or tap the map to move it
           </p>
         ) : selected && !card && (
           <p className="map-chip" role="status">

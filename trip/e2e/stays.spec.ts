@@ -65,11 +65,15 @@ test("a Member adds a Stay from a Booking.com link, placed by search", async ({ 
   expect(typeof saved.positionFetchedAt).toBe("string");
 });
 
-test("a Member adds a Stay from an Airbnb link, placed by a tap: it starts approximate with a circle", async ({ page }) => {
+test("a Member pastes an Airbnb link first, then places the Stay by a tap: it starts approximate with a circle", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Add Stay" }).click();
-  await page.getByRole("button", { name: "Tap the map" }).click();
+  // The link comes before the position, as when coming back from Find Stays; the form keeps it and its dates.
   await page.getByLabel("Link").fill(AIRBNB);
+  await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(page.getByLabel("Link")).toHaveValue(AIRBNB);
+  await expect(page.getByLabel("Check-in")).toHaveValue("2027-05-02");
+  await expect(page.getByLabel("Guests")).toHaveValue("3");
   await page.getByLabel("Name", { exact: true }).fill("Canal flat");
   await page.getByRole("button", { name: "Save" }).click();
 

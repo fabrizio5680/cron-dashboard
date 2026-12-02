@@ -304,20 +304,36 @@ input[type="checkbox"] {
   align-items: flex-start;
   gap: 8px;
 }
-/* Place form: each label sits above its input at full width, so a label can't wrap beside the wrong field.
-   The Rating pairs Score with Reviews and Source with Taken. */
-.place-form {
+/* Place and Stay forms: each label sits above its input at full width, so a label can't wrap beside the wrong field.
+   The Rating pairs Score with Reviews and Source with Taken; the Stay pairs its dates, and guests with price.
+   Save and Cancel stay at the bottom of the panel while the fields scroll. */
+.item-form {
   align-items: stretch;
 }
-.place-form label {
+.item-form label {
   display: grid;
   gap: 4px;
 }
-.place-form :is(input, select, textarea) {
+.item-form :is(input, select, textarea) {
   width: 100%;
   box-sizing: border-box;
 }
-.place-form fieldset {
+.item-form > .link {
+  align-self: flex-start;
+}
+.item-form .pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.item-form .form-actions {
+  position: sticky;
+  bottom: -12px;
+  margin-bottom: -12px;
+  padding: 8px 0 12px;
+  background: #fff;
+}
+.item-form fieldset {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px 12px;

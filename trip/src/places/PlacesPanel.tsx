@@ -72,10 +72,12 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
 }) {
   const [f, setF] = useState(initial);
   const rated = f.score.trim() !== "";
+  // Most Places have no Rating yet, so its four fields wait behind a button and keep the form short.
+  const [rating, showRating] = useState(rated);
   const [error, setError] = useState<string | null>(null);
   return (
     <form
-      className="sheet place-form"
+      className="sheet item-form"
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
@@ -102,6 +104,7 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
       <label>
         Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </label>
+      {rating ? (
       <fieldset>
         <legend>Rating (leave the score blank for none)</legend>
         <label>
@@ -117,8 +120,13 @@ function PlaceForm({ title, interests, initial, onSave, onCancel }: {
           Taken <input type="month" value={f.takenOn} onChange={(e) => setF({ ...f, takenOn: e.target.value })} required={rated} />
         </label>
       </fieldset>
+      ) : (
+        <button type="button" className="link" onClick={() => showRating(true)}>
+          Add a Rating
+        </button>
+      )}
       {error && <p role="alert">{error}</p>}
-      <div>
+      <div className="form-actions">
         <button type="submit">Save</button>{" "}
         <button type="button" onClick={onCancel}>
           Cancel

@@ -13,6 +13,12 @@ import { euros, nights, parseStayLink, perNightCents, staySearchLinks, type Stay
 // Every field as typed; empty optional ones are left out on create and deleted on edit.
 type Form = { link: string; name: string; checkIn: string; checkOut: string; guests: string; total: string; note: string };
 
+// What a Booking.com or Airbnb link's URL says (dates, guests) laid over the form; the Member can still change it.
+function withLink(f: Form, link: string): Form {
+  const { checkIn, checkOut, guests } = parseStayLink(link);
+  return { ...f, link, ...(checkIn && { checkIn }), ...(checkOut && { checkOut }), ...(guests && { guests: String(guests) }) };
+}
+
 function stayDoc(f: Form, missing?: () => unknown) {
   const optional = {
     link: f.link.trim(),
@@ -25,8 +31,10 @@ function stayDoc(f: Form, missing?: () => unknown) {
   return { name: f.name.trim(), note: f.note.trim(), ...Object.fromEntries(kept) };
 }
 
-// Pick a position like a Place, then type the Stay. Its link sets the starting precision, once, here.
-// The form starts with Google's name for a searched Stay and the Trip's dates (`dates`) as check-in and check-out.
+// Paste the listing link (optional) and pick a position like a Place, then type the Stay. Its link sets the starting
+// precision, once, here. The form starts with Google's name for a searched Stay and the Trip's dates (`dates`) as
+// check-in and check-out, unless the link says other dates.
+// The link comes first: a Member coming back from Find Stays has it on the clipboard.
 export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdded, onCancel }: {
   db: Firestore;
   tripId: string;
@@ -38,11 +46,21 @@ export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdde
   onAdded: (id: string) => void;
   onCancel: () => void;
 }) {
-  if (!draft) return <PickPosition label="Add Stay" what="Stay" near={near} onDraft={onDraft} onCancel={onCancel} />;
+  const [link, setLink] = useState("");
+  if (!draft)
+    return (
+      <div className="sheet item-form">
+        <label>
+          Link <input type="url" value={link} onChange={(e) => setLink(e.target.value)} placeholder="Booking.com, Airbnb or any listing (optional)" />
+        </label>
+        <PickPosition label="Add Stay" what="Stay" near={near} onDraft={onDraft} onCancel={onCancel} />
+      </div>
+    );
+  const blank = { link: "", name: draft.name ?? "", checkIn: dates.startDate, checkOut: dates.endDate, guests: "", total: "", note: "" };
   return (
     <StayForm
       title={draft.googlePlaceId ? "New Stay from search" : "New Stay from your tap"}
-      initial={{ link: "", name: draft.name ?? "", checkIn: dates.startDate, checkOut: dates.endDate, guests: "", total: "", note: "" }}
+      initial={link ? withLink(blank, link) : blank}
       onCancel={onCancel}
       onSave={async (f) => {
         const fields = { ...stayDoc(f), precision: parseStayLink(f.link).precision, ...positionFields(draft) };
@@ -65,14 +83,9 @@ function StayForm({ title, initial, onSave, onCancel }: {
       {label} <input type={type} value={f[key]} onChange={(e) => setF({ ...f, [key]: e.target.value })} {...extra} />
     </label>
   );
-  // A Booking.com or Airbnb link fills in what its URL says; the Member can still change it.
-  const pasteLink = (link: string) => {
-    const { checkIn, checkOut, guests } = parseStayLink(link);
-    setF({ ...f, link, ...(checkIn && { checkIn }), ...(checkOut && { checkOut }), ...(guests && { guests: String(guests) }) });
-  };
   return (
     <form
-      className="sheet"
+      className="sheet item-form"
       aria-label={title}
       onSubmit={(e) => {
         e.preventDefault();
@@ -82,18 +95,22 @@ function StayForm({ title, initial, onSave, onCancel }: {
     >
       <strong>{title}</strong>
       <label>
-        Link <input type="url" value={f.link} onChange={(e) => pasteLink(e.target.value)} placeholder="Booking.com, Airbnb or any listing" />
+        Link <input type="url" value={f.link} onChange={(e) => setF(withLink(f, e.target.value))} placeholder="Booking.com, Airbnb or any listing" />
       </label>
       {field("name", "Name", "text", { required: true })}
-      {field("checkIn", "Check-in", "date")}
-      {field("checkOut", "Check-out", "date")}
-      {field("guests", "Guests", "number", { min: 1, step: 1 })}
-      {field("total", "Total price (€)", "number", { min: 0, step: 0.01 })}
+      <div className="pair">
+        {field("checkIn", "Check-in", "date")}
+        {field("checkOut", "Check-out", "date")}
+      </div>
+      <div className="pair">
+        {field("guests", "Guests", "number", { min: 1, step: 1 })}
+        {field("total", "Total price (€)", "number", { min: 0, step: 0.01 })}
+      </div>
       <label>
         Note <textarea value={f.note} onChange={(e) => setF({ ...f, note: e.target.value })} />
       </label>
       {error && <p role="alert">{error}</p>}
-      <div>
+      <div className="form-actions">
         <button type="submit">Save</button>{" "}
         <button type="button" onClick={onCancel}>
           Cancel
