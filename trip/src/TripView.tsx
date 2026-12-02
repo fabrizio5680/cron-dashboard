@@ -51,8 +51,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // Where a chosen list row moves the map; the phone sheet's height (a panel open raises it to half).
   const [focus, setFocus] = useState<{ at: LatLng; fit?: LatLng[] } | null>(null);
   const [sheet, setSheet] = useState<"peek" | "half">("peek");
-  // Google's own places shown or hidden, remembered on this device for every Trip.
-  const [googlePlaces, setGooglePlaces] = useState(() => localStorage.getItem(GOOGLE_PLACES_KEY) !== "off");
+  // Google's own places (building and shop names) shown or hidden, remembered on this device for every Trip.
+  // Hidden until a Member turns them on, so the map starts with only the Trip's pins.
+  const [googlePlaces, setGooglePlaces] = useState(() => localStorage.getItem(GOOGLE_PLACES_KEY) === "on");
   // The Place list sort a Member picked on this device (null: the default). Never written to Firestore.
   const [placeSort, setPlaceSort] = useState<PlaceSort | null>(() => savedSort(id));
   const google = useGoogle();
@@ -503,7 +504,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             : undefined
           }
           card={phone ? undefined : card}
-          quiet={!googlePlaces}
+          // Without a quiet Map ID there is no toggle, so nothing (not even the transit layer) is hidden.
+          quiet={!googlePlaces && !!import.meta.env.VITE_MAP_ID_QUIET}
         />
         {import.meta.env.VITE_MAP_ID_QUIET && (
           <button
@@ -514,7 +516,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               setGooglePlaces(!googlePlaces);
             }}
           >
-            Google places
+            Place names
           </button>
         )}
         {tapFor ? (
