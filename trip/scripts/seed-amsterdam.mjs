@@ -126,7 +126,7 @@ export async function seed(db, { start, end, search, ask, log = console.log }) {
   for (const { name, interest, hit } of keep)
     batch.create(trip.collection("places").doc(), {
       name, note: NOTES[name] ?? "", interestId: interestId[interest], rating: RATINGS[name],
-      googlePlaceId: hit.id, position: hit.location, positionSource: "google", positionFetchedAt: now, ...added,
+      googlePlaceId: hit.id, position: hit.location, positionSource: "google", positionFetchedAt: now, locked: true, ...added,
     });
   batch.set(db.doc("config/tripCreators"), { emails: FieldValue.arrayUnion(OWNER) }, { merge: true });
   await batch.commit();

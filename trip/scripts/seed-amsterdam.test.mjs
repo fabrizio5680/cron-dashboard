@@ -57,7 +57,7 @@ test("seeds Amsterdam with its Interests and confirmed Places, merges the allowl
     {
       id: undefined, name: "The Rookies", note: "", interestId: "Coffeeshop", googlePlaceId: "gid-Rookies", position: { lat: 52.37, lng: 4.89 },
       rating: { score: 4.6, count: 3246, source: "Google via Wanderlog", takenOn: "2026-11" },
-      positionSource: "google", positionFetchedAt: undefined, addedBy: OWNER, addedAt: undefined,
+      positionSource: "google", positionFetchedAt: undefined, locked: true, addedBy: OWNER, addedAt: undefined,
     },
   );
   assert.ok(places.every((p) => p.rating?.score > 0));

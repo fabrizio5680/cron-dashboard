@@ -108,10 +108,10 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
             />
           ))}
         {card && (
-          // A focused pin stays centred: the card opens where it is instead of panning the map. A framed view may put the
-          // pin near an edge, so there the card pans the map just enough to show itself.
+          // The card pans the map just enough to show itself: a centred pin leaves only half the map above it, too
+          // little for a card with its minutes table, which then opened with its top and close button cut off.
           // onCloseClick, not onClose: 'close' also fires when the window moves to another pin, which would drop the new card.
-          <InfoWindow position={card.at} pixelOffset={[0, -40]} onCloseClick={card.onClose} disableAutoPan={!!focus && !focus.fit?.length}>
+          <InfoWindow position={card.at} pixelOffset={[0, -40]} onCloseClick={card.onClose}>
             {card.content}
           </InfoWindow>
         )}

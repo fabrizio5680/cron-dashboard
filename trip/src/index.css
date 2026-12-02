@@ -946,6 +946,16 @@ input[type="checkbox"] {
     max-width: none;
     width: 100%;
   }
+  /* The name stays under the grip while a long card scrolls, so it's always clear whose card it is. */
+  .sheet-card .place-card > h2 {
+    position: sticky;
+    top: 36px;
+    z-index: 1;
+    align-self: stretch;
+    margin-inline: -16px;
+    padding: 0 16px 8px;
+    background: var(--surface);
+  }
   .trip-bar .menu-button {
     border-color: transparent;
   }

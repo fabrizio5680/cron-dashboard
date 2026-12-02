@@ -70,7 +70,7 @@ test("an error answer that isn't JSON still names Google's status", async () => 
 
 test("Google's quota answer (429) reads as a wait, not as Google's wording", async () => {
   answer(429, { error: { message: "Resource has been exhausted (e.g. check quota)." } });
-  await expect(createLiveGoogle("KEY").computeMatrix("WALK", [pt(0)], [pt(1)])).rejects.toThrow("Google is busy. Wait a minute, then retry");
+  await expect(createLiveGoogle("KEY").computeMatrix("WALK", [pt(0)], [pt(1)])).rejects.toThrow("Google is busy for a minute");
 });
 
 test("place location is null when Google no longer knows the place; other errors throw", async () => {

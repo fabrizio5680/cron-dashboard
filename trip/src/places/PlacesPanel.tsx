@@ -59,7 +59,10 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
         interests={interests}
         initial={{ name: draft.name ?? "", interestId: "", note: "", ...NO_RATING }}
         onCancel={onCancel}
-        onSave={async (fields) => onAdded((await addChild(db, tripId, "places", email, { ...fields, ...positionFields(draft) })).id)}
+        // A Place matched on Google starts locked: Google's position is the right one, so a stray drag can't move it.
+        onSave={async (fields) =>
+          onAdded((await addChild(db, tripId, "places", email, { ...fields, ...positionFields(draft), ...(draft.googlePlaceId && { locked: true }) })).id)
+        }
       />
     );
   return <PickPosition label="Add Place" what="Place" near={near} onDraft={onDraft} onCancel={onCancel} />;

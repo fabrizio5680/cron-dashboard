@@ -129,7 +129,7 @@ service cloud.firestore {
           && (!('locked' in d) || d.locked == true);
       }
       match /places/{id} {
-        allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
+        allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt', 'locked']) && validPlace();
         allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt', 'locked']) && validPlace() && holdsPosition();
         allow update: if isMember(tripId) && positionRefresh();
       }

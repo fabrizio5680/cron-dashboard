@@ -59,7 +59,7 @@ test("a Member adds a Place by search: the form starts with Google's name (ADR 0
 
   await expect.poll(places).toMatchObject([{
     name: "Rookies", note: "Reconfirm smoking", interestId: "coffee", googlePlaceId: ROOKIES.id,
-    position: ROOKIES.location, positionSource: "google", addedBy: ANA,
+    position: ROOKIES.location, positionSource: "google", locked: true, addedBy: ANA,
   }]);
   const [saved] = await places();
   expect(typeof saved.positionFetchedAt).toBe("string");
@@ -90,6 +90,8 @@ test("a Member adds a Place by tapping the map", async ({ page }) => {
   );
   await expect.poll(places).toMatchObject([{ name: "Hill Street Blues", interestId: "bar", position: FAKE_TAP, positionSource: "member", addedBy: ANA }]);
   const [saved] = await places();
+  // Only a Google match starts locked; a tapped pin may still need moving.
+  expect(saved).not.toHaveProperty("locked");
   expect(saved).not.toHaveProperty("googlePlaceId");
   expect(saved).not.toHaveProperty("positionFetchedAt");
 });
