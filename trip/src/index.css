@@ -790,6 +790,10 @@ input[type="checkbox"] {
   font: 500 13px/18px Roboto, Arial, sans-serif;
   cursor: pointer;
 }
+/* My location sits just above Place names. */
+.here-toggle {
+  bottom: 76px;
+}
 /* On: the tonal fill every pressed chip here uses. */
 .map-toggle[aria-pressed="true"] {
   background: var(--tonal);

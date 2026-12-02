@@ -4,6 +4,7 @@ import { euros, parseStayLink, perNightCents, type Stay } from "../stays/stays";
 import { departureText, WEEKDAYS, type Departure } from "./departure";
 import type { Minutes, StayGroups, StayScore } from "./ranking";
 import type { MatrixState } from "./useMatrix";
+import { HERE_ID } from "../here";
 
 export const MODES: { mode: Mode; label: string }[] = [
   { mode: "WALK", label: "🚶 Walk" },
@@ -64,7 +65,8 @@ function DeparturePicker({ departure, fallback, onDone }: {
 // Mode chips, the Stay list, and Google's required beta warning for walking and cycling.
 // Once any Stay is booked, the booked ones come first and the ranked rest fold into a collapsed, dimmed "Not booked (n)".
 // openId: the Stay whose card is open, highlighted.
-export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, fallsBack, onDeparture }: {
+export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, selectedId, openId, onSelect, matrix, departure, fallback, fallsBack, onDeparture }: {
+  here?: StayScore<Stay>; // your location, always the first row and never ranked with the Stays
   mode: Mode;
   onMode: (m: Mode) => void;
   groups: StayGroups<Stay>;
@@ -148,6 +150,7 @@ export function ComparisonPanel({ mode, onMode, groups, visibleCount, selectedId
       <p className="bar-legend" aria-hidden>
         <i /> within 15′ <i /> 15–30′
       </p>
+      {here && list([here])}
       {!groups.booked.length ? list(groups.notBooked) : (
         <>
           {list(groups.booked)}
@@ -190,7 +193,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
     return <Min text={minutesText(v)} />;
   };
   const failed = MODES.filter((m) => matrices[m.mode].error);
-  const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && "unbooked"].filter(Boolean).join(" ") || undefined;
+  const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && s.id !== HERE_ID && "unbooked"].filter(Boolean).join(" ") || undefined;
   return (
     <table className="minutes">
       {failed.length > 0 && (

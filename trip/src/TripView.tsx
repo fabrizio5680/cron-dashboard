@@ -3,10 +3,11 @@ import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore"
 import { readChild } from "./children";
 import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
-import { groupStays } from "./comparison/ranking";
+import { groupStays, rankStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
 import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { errorText } from "./errorText";
+import { HERE_ID, HERE_KEY, useHere } from "./here";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
@@ -80,11 +81,40 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const fallback = defaultDeparture(trip?.startDate);
   const picked = chosen ?? fallback;
   const departure = trip ? resolveDeparture(picked, { startDate: trip.startDate, timeZone: trip.timeZone, now: new Date() }) : undefined;
-  const matrices: Record<Mode, MatrixState> = {
-    WALK: useMatrix("WALK", placedStays, placedPlaces),
-    BICYCLE: useMatrix("BICYCLE", placedStays, placedPlaces),
-    TRANSIT: useMatrix("TRANSIT", placedStays, placedPlaces, departure),
+  // My location: on for whoever pressed it on this device, measured from like a Stay but never saved. Its own matrix
+  // (one row), so walking 150 m asks Google for that row only, not for every Stay again.
+  const [hereOn, setHereOn] = useState(() => localStorage.getItem(HERE_KEY) === "on");
+  const here = useHere(hereOn);
+  const centreOnHere = useRef(false);
+  const turnHere = (on: boolean) => {
+    localStorage.setItem(HERE_KEY, on ? "on" : "off");
+    centreOnHere.current = on;
+    setHereOn(on);
   };
+  const herePoint = hereOn && here.at ? [{ id: HERE_ID, name: "Your location", position: here.at, precision: "exact" } as Stay & { position: LatLng }] : [];
+  const withHere = (stays: MatrixState, mine: MatrixState): MatrixState => ({
+    minutes: { ...stays.minutes, ...mine.minutes },
+    pending: stays.pending || mine.pending,
+    error: stays.error ?? mine.error,
+    retry: () => (stays.retry(), mine.retry()),
+  });
+  const matrices: Record<Mode, MatrixState> = {
+    WALK: withHere(useMatrix("WALK", placedStays, placedPlaces), useMatrix("WALK", herePoint, placedPlaces)),
+    BICYCLE: withHere(useMatrix("BICYCLE", placedStays, placedPlaces), useMatrix("BICYCLE", herePoint, placedPlaces)),
+    TRANSIT: withHere(useMatrix("TRANSIT", placedStays, placedPlaces, departure), useMatrix("TRANSIT", herePoint, placedPlaces, departure)),
+  };
+  // The first fix after pressing My location centres the map on it; a blocked or missing location turns it off.
+  useEffect(() => {
+    if (here.at && centreOnHere.current) {
+      centreOnHere.current = false;
+      setFocus({ at: here.at });
+    }
+  }, [here.at]);
+  useEffect(() => {
+    if (!here.error) return;
+    setNotice(here.error);
+    turnHere(false);
+  }, [here.error]);
 
   useEffect(
     () =>
@@ -164,7 +194,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const groups = groupStays(placedStays, pinned.map((p) => p.id), matrices[mode].minutes);
   const anyBooked = groups.booked.length > 0;
   const panelOrder = [...groups.booked, ...groups.notBooked].map((s) => s.stay);
-  const selected = placedStays.find((s) => s.id === selectedId) ?? defaultStay(groups, todayIn(trip.timeZone, now));
+  // Your location, when on, is always the first row and selected until another Stay is chosen.
+  const hereScore = herePoint.length ? rankStays(herePoint, pinned.map((p) => p.id), matrices[mode].minutes)[0] : undefined;
+  const origins = [...herePoint, ...placedStays];
+  const selected = origins.find((s) => s.id === selectedId) ?? herePoint[0] ?? defaultStay(groups, todayIn(trip.timeZone, now));
   const label = (placeId: string) => (selected && minutesText(minutesOf(matrices[mode].minutes, selected.id, placeId))) || undefined;
   const sort = sortFor(placeSort, !!selected);
   const listed = placeOrder(pinned, sort, (p) => selected && minutesOf(matrices[mode].minutes, selected.id, p.id));
@@ -197,7 +230,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // While a map tap would place something, the chip over the map says what, in place of the minutes.
   const tapFor = adding && !draft ? (panel === "addPlace" ? "the Place" : "the Stay")
     : fixing && fixing.mode !== "change" ? fixing.name : undefined;
-  const selectedScore = selected && [...groups.booked, ...groups.notBooked].find((g) => g.stay.id === selected.id);
+  const selectedScore = selected && [...(hereScore ? [hereScore] : []), ...groups.booked, ...groups.notBooked].find((g) => g.stay.id === selected.id);
   // A new draft is brought into view: a search pick may be off-screen, and on a phone the sheet grows to the form,
   // squeezing the map under a tapped spot. A tap on a desktop leaves the map where it is.
   const placeDraft = (d: Draft, tapped = false) => {
@@ -241,7 +274,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               onDeleted={() => setOpenPin(null)}
               onFix={(mode) => fix("places", open.id, open.name, mode)}
             >
-              <MinutesTable placeId={open.id} stays={panelOrder} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
+              <MinutesTable placeId={open.id} stays={[...herePoint, ...panelOrder]} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
               {/* Once a Stay is booked the search is over. */}
               {!stays.some((s) => s.booked) && <FindStays at={open.position} dates={trip} />}
             </PlaceCard>
@@ -312,8 +345,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             {notice} <button className="link" onClick={() => setNotice(null)}>Dismiss</button>
           </p>
         )}
-        {!sub && placedStays.length > 0 && (
+        {!sub && (placedStays.length > 0 || hereScore) && (
           <ComparisonPanel
+            here={hereScore}
             mode={mode}
             onMode={setMode}
             groups={groups}
@@ -322,7 +356,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             openId={openPin?.kind === "stays" ? openPin.id : undefined}
             onSelect={(stayId) => {
               setSelectedId(stayId);
-              const s = placedStays.find((x) => x.id === stayId);
+              const s = origins.find((x) => x.id === stayId);
               if (s) choose({ kind: "stays", id: s.id }, s.position, pinned.filter((p) => (minutesOf(matrices[mode].minutes, s.id, p.id) ?? Infinity) <= 15).map((p) => p.position));
             }}
             matrix={matrices[mode]}
@@ -483,6 +517,11 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
               ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),
+            // You, in Google's blue, above the Stays; it moves with you, never by a drag.
+            ...herePoint.map((h) => ({
+              id: HERE_ID, name: h.name, position: h.position, color: "#1a73e8", glyph: "●", locked: true,
+              ...(h.id === selected?.id ? { scale: 1.3, rank: 3500 } : { rank: 2500 }),
+            })),
             // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.
             ...(adding && draft
               ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#1f1f1f", glyph: "+", scale: 1.2, rank: 4000 }]
@@ -490,6 +529,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           ]}
           onPin={(pin) => {
             if (pin === DRAFT_PIN) return;
+            if (pin === HERE_ID) return setFocus({ at: here.at! });
             setOpenPin(pinRef(pin));
             setFocus(null);
           }}
@@ -520,6 +560,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             Place names
           </button>
         )}
+        <button className="map-toggle here-toggle" aria-pressed={hereOn} onClick={() => turnHere(!hereOn)}>
+          My location
+        </button>
         {tapFor ? (
           <p className="map-chip" role="status" data-tap>
             Tap the map where <strong>{tapFor}</strong> is
