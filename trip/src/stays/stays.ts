@@ -20,6 +20,8 @@ export type Stay = Authorship & {
   position?: LatLng;
   positionSource: "google" | "member";
   positionFetchedAt?: Date;
+  // A locked pin can't be dragged or moved until a Member unlocks it. Stored as true, or absent when unlocked.
+  locked?: boolean;
 };
 
 export type StayLink = { source: string | null; checkIn?: string; checkOut?: string; guests?: number; precision: Precision };

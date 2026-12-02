@@ -183,8 +183,22 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
         Open in Google Maps ↗
       </a>
       {error && <p role="alert">{error}</p>}
+      <div className="toggles">
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={!!place.locked}
+            onChange={(e) =>
+              editChild(db, tripId, "places", place.id, email, { locked: e.target.checked || deleteField() }).catch((err) =>
+                setError(`Could not save: ${errorText(err)}`),
+              )
+            }
+          />{" "}
+          Pin locked
+        </label>
+      </div>
       <div className="card-actions">
-        <button onClick={() => setEditing(true)}>Edit</button> <FixButtons onFix={onFix} />{" "}
+        <button onClick={() => setEditing(true)}>Edit</button> {!place.locked && <FixButtons onFix={onFix} />}{" "}
         <DeleteButton
           name={place.name}
           onDelete={() => deleteChild(db, tripId, "places", place.id).then(onDeleted, (e) => setError(`Could not delete: ${errorText(e)}`))}

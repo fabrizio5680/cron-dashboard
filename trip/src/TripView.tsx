@@ -472,13 +472,13 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
               return {
                 id: pinId({ kind: "places", id: p.id }), name: p.name, caption: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
-                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined,
+                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined, locked: p.locked,
               };
             }),
             // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
             // Places, and the Stay the minutes are measured from is drawn larger.
             ...placedStays.map((s) => ({
-              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate",
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", locked: s.locked,
               ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
               ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),

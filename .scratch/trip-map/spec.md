@@ -79,6 +79,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 40. As a Member, I want "Open in Google Maps" to open the matched Google place, or a search for its coordinates when it has no Google match, so that I can see reviews, hours and photos there.
 41. As a Member, I want "Change place" to reopen Places search with the name filled in, so that I can fix a wrong match without retyping.
 42. As a Member, I want to drag a pin (or use "Move pin" and tap) to nudge its position, so that I can mark the right building or entrance while keeping the Google link.
+    - Added 2 Dec 2026: a Member can lock a Place's or Stay's pin ("Pin locked" on its card). A locked pin can't be dragged, its card hides Change place and Move pin, and the rules refuse a Member edit that moves it until a separate edit unlocks it. Stored as `locked: true`, absent when unlocked.
 43. As a Member, I want "Not on Google: place by hand" inside Change place, so that I can drop the Google match entirely and tap a position.
 44. As a Member, I want to edit and delete any Place, so that the list stays tidy.
 

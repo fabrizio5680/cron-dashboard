@@ -50,6 +50,13 @@ service cloud.firestore {
         && (!('positionFetchedAt' in d) || d.positionFetchedAt == request.time);
     }
 
+    // A locked pin holds its position: a Member edit can't move it until a separate edit unlocks it.
+    // An item that lost its position (a failed refresh) can still be placed again.
+    function holdsPosition() {
+      return !(resource.data.get('locked', false) == true && 'position' in resource.data
+        && request.resource.data.diff(resource.data).affectedKeys().hasAny(['position', 'positionSource', 'googlePlaceId']));
+    }
+
     // Who may create Trips. Edited in the console only.
     match /config/tripCreators {
       allow get: if verified() && me() in resource.data.emails;
@@ -118,11 +125,12 @@ service cloud.firestore {
           && d.interestId is string
           && d.positionSource in ['google', 'member']
           && (!('positionFetchedAt' in d) || d.positionSource == 'google')
-          && (!('rating' in d) || validRating(d.rating));
+          && (!('rating' in d) || validRating(d.rating))
+          && (!('locked' in d) || d.locked == true);
       }
       match /places/{id} {
         allow create: if isMember(tripId) && childCreate(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
-        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validPlace();
+        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'interestId', 'rating', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt', 'locked']) && validPlace() && holdsPosition();
         allow update: if isMember(tripId) && positionRefresh();
       }
 
@@ -138,11 +146,12 @@ service cloud.firestore {
           && (!('checkIn' in d && 'checkOut' in d) || d.checkOut > d.checkIn)
           && (!('guests' in d) || d.guests is int)
           && (!('totalPriceCents' in d) || d.totalPriceCents is int)
-          && (!('booked' in d) || d.booked is bool);
+          && (!('booked' in d) || d.booked is bool)
+          && (!('locked' in d) || d.locked == true);
       }
       match /stays/{id} {
         allow create: if isMember(tripId) && childCreate(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
-        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt']) && validStay();
+        allow update: if isMember(tripId) && memberEdit(['name', 'note', 'link', 'checkIn', 'checkOut', 'guests', 'totalPriceCents', 'precision', 'booked', 'googlePlaceId', 'position', 'positionSource', 'positionFetchedAt', 'locked']) && validStay() && holdsPosition();
         allow update: if isMember(tripId) && positionRefresh();
       }
     }

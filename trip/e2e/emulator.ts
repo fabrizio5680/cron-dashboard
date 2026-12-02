@@ -58,6 +58,23 @@ export async function seedDoc(path: string, data: object) {
   expect(res.ok, await res.clone().text()).toBe(true);
 }
 
+// A Member's edit of `fields` on a document, through the rules: signed with an unsigned emulator token for `email`, and
+// stamped editedBy/editedAt as the app does. Returns the HTTP status (200 allowed, 403 denied).
+export async function memberEdit(path: string, email: string, fields: object) {
+  const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const token = `${b64({ alg: "none", typ: "JWT" })}.${b64({
+    iss: `https://securetoken.google.com/${PROJECT}`, aud: PROJECT, sub: email, user_id: email, email, email_verified: true,
+    iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: "google.com", identities: {} },
+  })}.`;
+  const update = { name: `${DB}/documents/${path}`, fields: toFields({ ...fields, editedBy: email }) };
+  const write = { update, updateMask: { fieldPaths: [...Object.keys(fields), "editedBy"] }, updateTransforms: [{ fieldPath: "editedAt", setToServerValue: "REQUEST_TIME" }] };
+  const res = await fetch(`${HOST}/v1/${DB}/documents:commit`, {
+    method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify({ writes: [write] }),
+  });
+  return res.status;
+}
+
 // Reads a document back as the owner; null when it does not exist. Timestamps come back as ISO strings.
 export async function readDoc(path: string): Promise<Record<string, any> | null> {
   const res = await fetch(`${FS}/${path}`, { headers: OWNER });

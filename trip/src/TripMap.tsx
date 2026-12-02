@@ -10,9 +10,10 @@ import { pinText } from "./pinText";
 // (its matrix recomputes). near: within the ranking's 15′, drawn filled and in front; rank: stacking order, nearer higher.
 // scale: below 1 for a dimmed (not booked) Stay; hollow: drawn white with a coloured outline (a not booked Stay).
 // caption: a Place's name, written on its pin once the map is zoomed in far enough (see pinText).
+// locked: the pin can't be dragged.
 export type MapPin = {
   id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean;
-  near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string;
+  near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string; locked?: boolean;
 };
 type Props = {
   initial: MapView;
@@ -71,6 +72,7 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
             position={p.position}
             title={p.label ? `${p.name}, ${p.label}` : p.name}
             zIndex={p.rank}
+            draggable={!p.locked}
             // A pin with text, unless within 15′, gives way where it would cover another; zooming in brings it back.
             collisionBehavior={text && !p.near ? CollisionBehavior.OPTIONAL_AND_HIDES_LOWER_PRIORITY : undefined}
             onClick={() => onPin(p.id)}
@@ -155,7 +157,7 @@ function Focus({ focus }: { focus: Props["focus"] }) {
 }
 
 // E2E stand-in (VITE_FAKE_GOOGLE=1): prints the view it was given, can zoom and tap at FAKE_TAP, and draws pins as
-// buttons ("Pin: <name>", text = glyph), drags each pin to FAKE_DRAG with "Drag <name>", draws labels as
+// buttons ("Pin: <name>", text = glyph), drags each unlocked pin to FAKE_DRAG with "Drag <name>", draws labels as
 // "Label on <name>" and approximate circles as "±400 m around <name>", so no Google call is made.
 // A focus moves the printed centre to the pin, so e2e sees it centred; a framed focus prints "fit <at> with <n> Places".
 function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focus }: Props) {
@@ -195,7 +197,7 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focu
             {p.glyph}
           </button>
         ))}
-        {pins.map((p) => (
+        {pins.filter((p) => !p.locked).map((p) => (
           <button key={`drag-${p.id}`} onClick={() => onDrag(p.id, FAKE_DRAG)}>
             Drag {p.name}
           </button>

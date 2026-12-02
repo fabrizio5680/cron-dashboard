@@ -206,6 +206,16 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           />{" "}
           Booked
         </label>
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={!!stay.locked}
+            onChange={(e) =>
+              flip({ locked: e.target.checked || deleteField() }, { locked: stay.locked || deleteField() }, e.target.checked ? "Pin locked." : "Pin unlocked.")
+            }
+          />{" "}
+          Pin locked
+        </label>
       </div>
       {undo && (
         <p role="status" className="notice">
@@ -221,7 +231,7 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
       {stay.note && <p>{stay.note}</p>}
       {error && <p role="alert">{error}</p>}
       <div className="card-actions">
-        <button onClick={() => setEditing(true)}>Edit</button> <FixButtons onFix={onFix} />{" "}
+        <button onClick={() => setEditing(true)}>Edit</button> {!stay.locked && <FixButtons onFix={onFix} />}{" "}
         <DeleteButton name={stay.name} onDelete={() => deleteChild(db, tripId, "stays", stay.id).then(onDeleted, failed("delete"))} />
       </div>
       <small>{editFooter({ ...stay, memberEmails, now: new Date() })}</small>

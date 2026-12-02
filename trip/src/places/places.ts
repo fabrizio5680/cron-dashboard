@@ -17,6 +17,8 @@ export type Place = Authorship & {
   position?: LatLng;
   positionSource: "google" | "member";
   positionFetchedAt?: Date;
+  // A locked pin can't be dragged or moved until a Member unlocks it. Stored as true, or absent when unlocked.
+  locked?: boolean;
 };
 
 // query_place_id opens the matched Google place; query is the fallback Google uses when it can't find the ID.

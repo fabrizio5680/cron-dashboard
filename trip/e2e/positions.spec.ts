@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_FIXTURES, FAKE_DRAG, FAKE_TAP } from "../src/google/e2e-fixtures";
-import { readDoc, seedDoc, signIn, wipe } from "./emulator";
+import { memberEdit, readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -34,6 +34,27 @@ async function open(page: Page) {
 }
 
 const fetchedAt = async (path: string) => new Date((await readDoc(path))?.positionFetchedAt ?? 0).getTime();
+
+test("a locked pin can't be dragged or moved until a Member unlocks it, and the rules hold its position", async ({ page }) => {
+  await seedPlace({ googlePlaceId: ROOKIES.id, position: ROOKIES.location, positionFetchedAt: daysAgo(1) });
+  await open(page);
+  await page.getByRole("button", { name: "Pin: Rookies" }).click();
+  await page.getByRole("checkbox", { name: "Pin locked" }).click();
+  await expect.poll(async () => (await readDoc(PLACE))?.locked).toBe(true);
+  await expect(page.getByRole("button", { name: "Drag Rookies" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Move pin" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Change place" })).toHaveCount(0);
+
+  // A client that skips the app still can't move it, but may edit the rest.
+  expect(await memberEdit(PLACE, MARCO, { position: FAKE_DRAG, positionSource: "member" })).toBe(403);
+  expect(await memberEdit(PLACE, MARCO, { note: "Still here" })).toBe(200);
+  expect(await readDoc(PLACE)).toMatchObject({ position: ROOKIES.location, note: "Still here", locked: true });
+
+  await page.getByRole("checkbox", { name: "Pin locked" }).click();
+  await expect.poll(async () => "locked" in ((await readDoc(PLACE)) ?? {})).toBe(false);
+  await page.getByRole("button", { name: "Drag Rookies" }).click();
+  await expect.poll(() => readDoc(PLACE)).toMatchObject({ position: FAKE_DRAG, positionSource: "member" });
+});
 
 test("a position over 25 days old is refreshed on open, taking Google's new place ID, and is not an edit", async ({ page }) => {
   await seedPlace({ googlePlaceId: "g-rookies-old", position: OFF, positionFetchedAt: daysAgo(26) });
