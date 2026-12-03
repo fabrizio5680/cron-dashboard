@@ -57,6 +57,7 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
     return (
       <PlaceForm
         title="New Place"
+      needsSignal
         source={draft.googlePlaceId
           ? <><Icon d={ICON.place} /> On Google{draft.address && ` · ${draft.address}`}</>
           : <><Icon d={ICON.touch} /> A pin you dropped on the map</>}
@@ -72,13 +73,14 @@ export function AddPlace({ db, tripId, email, interests, near, draft, onDraft, o
   return <PickPosition label="Add Place" what="Place" near={near} onDraft={onDraft} onCancel={onCancel} />;
 }
 
-function PlaceForm({ title, source, interests, initial, onSave, onCancel }: {
+function PlaceForm({ title, source, interests, initial, onSave, onCancel, needsSignal }: {
   title: string;
   source?: ReactNode;
   interests: Interest[];
   initial: Fields;
   onSave: (fields: Saved) => Promise<unknown>;
   onCancel: () => void;
+  needsSignal?: boolean;
 }) {
   const [f, setF] = useState(initial);
   const rated = f.score.trim() !== "";
@@ -152,7 +154,7 @@ function PlaceForm({ title, source, interests, initial, onSave, onCancel }: {
         </button>
       )}
       {error && <p role="alert" className="field-error">{error}</p>}
-      <FormActions onCancel={onCancel} />
+      <FormActions onCancel={onCancel} needsSignal={needsSignal} />
     </form>
   );
 }

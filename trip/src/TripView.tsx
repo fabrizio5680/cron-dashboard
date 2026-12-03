@@ -560,8 +560,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             const { kind, id: itemId } = pinRef(pin);
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
+          // Offline no tap places anything: a create or a move opened online must not queue once signal drops.
           onTap={
-            adding ? (position) => placeDraft({ position }, true)
+            !online ? undefined
+            : adding ? (position) => placeDraft({ position }, true)
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }

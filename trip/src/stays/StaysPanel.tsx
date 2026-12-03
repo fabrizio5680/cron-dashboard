@@ -61,6 +61,7 @@ export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdde
   return (
     <StayForm
       title="New Stay"
+      needsSignal
       source={draft.googlePlaceId
         ? <><Icon d={ICON.place} /> On Google{draft.address && ` · ${draft.address}`}</>
         : <><Icon d={ICON.touch} /> A pin you dropped on the map</>}
@@ -86,12 +87,13 @@ function linkFacts(link: string) {
   );
 }
 
-function StayForm({ title, source, initial, onSave, onCancel }: {
+function StayForm({ title, source, initial, onSave, onCancel, needsSignal }: {
   title: string;
   source?: ReactNode;
   initial: Form;
   onSave: (f: Form) => Promise<unknown>;
   onCancel: () => void;
+  needsSignal?: boolean;
 }) {
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -154,7 +156,7 @@ function StayForm({ title, source, initial, onSave, onCancel }: {
         <textarea value={f.note} onChange={set("note")} rows={2} placeholder="Check-in time, door code, who booked it" />
       </Field>
       {error && <p role="alert" className="field-error">{error}</p>}
-      <FormActions onCancel={onCancel} />
+      <FormActions onCancel={onCancel} needsSignal={needsSignal} />
     </form>
   );
 }

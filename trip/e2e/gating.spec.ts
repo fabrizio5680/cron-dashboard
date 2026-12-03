@@ -88,6 +88,25 @@ test("offline, every action that needs signal is disabled with its label; online
   await expect.poll(async () => (await readDoc("trips/ams"))!.memberEmails).toEqual([ANA]);
 });
 
+test("a flow opened online can't save once signal drops: Add Place, then Move pin", async ({ page }) => {
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await page.getByRole("button", { name: "Add Place" }).click();
+  await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(page.getByRole("heading", { name: "New Place" })).toBeVisible();
+  await offline(page, true);
+  await expect(gated(page, "Save")).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // Move pin opened online: offline, a map tap no longer places it.
+  await offline(page, false);
+  await page.getByRole("button", { name: "Pin: Rookies" }).click();
+  await page.getByRole("button", { name: "Move pin" }).click();
+  await offline(page, true);
+  await expect(page.getByRole("button", { name: "Tap the map" })).toHaveCount(0);
+  await expect(page.getByText("Placing needs signal")).toBeVisible();
+});
+
 test("offline, Leave is disabled for a Member who isn't the creator", async ({ page }) => {
   await page.goto("/trips/ams");
   await signIn(page, MARCO);
