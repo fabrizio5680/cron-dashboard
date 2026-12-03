@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+/// <reference types="vite-plugin-pwa/react" />
 
 interface ImportMetaEnv {
   // From ~/.config/trip-map/maps.env at build time (see vite.config.ts). Public in the bundle; the key's allowed websites protect it.
