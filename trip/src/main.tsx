@@ -7,6 +7,7 @@ import { createFakeGoogle } from "./google/fake";
 import { E2E_FIXTURES } from "./google/e2e-fixtures";
 import { createLiveGoogle } from "./google/live";
 import { OfflineBanner } from "./online";
+import { UpdateToast } from "./UpdateToast";
 import "./index.css";
 
 const { auth, db } = connectFirebase();
@@ -20,6 +21,7 @@ createRoot(document.getElementById("root")!).render(
     <GoogleContext value={google}>
       <App auth={auth} db={db} />
       <OfflineBanner />
+      <UpdateToast />
     </GoogleContext>
   </StrictMode>,
 );
