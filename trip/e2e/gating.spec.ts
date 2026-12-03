@@ -29,7 +29,7 @@ const menu = async (page: Page, item: string) => {
   await page.getByRole("button", { name: item }).click();
 };
 
-test("offline, New Trip is disabled with Needs signal, and works again once online", async ({ page }) => {
+test("offline, New Trip is disabled with Needs signal, and is enabled again once online", async ({ page }) => {
   await page.goto("/");
   await signIn(page, ANA);
   await expect(page.getByRole("button", { name: "New Trip" })).toBeEnabled();
@@ -60,6 +60,7 @@ test("offline, every action that needs signal is disabled with its label; online
 
   // The menu: Trip settings and Delete Trip.
   await page.getByRole("button", { name: "Trip menu" }).click();
+  await expect(gated(page, "Save this view")).toBeDisabled();
   await expect(gated(page, "Trip settings")).toBeDisabled();
   await expect(gated(page, "Delete Trip")).toBeDisabled();
   await page.getByRole("button", { name: "Members", exact: true }).click();

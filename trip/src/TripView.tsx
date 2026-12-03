@@ -309,14 +309,14 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         </button>
         {panel === "menu" && (
           <nav className="menu" onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
-            <button
+            <SignalButton
               onClick={() => {
                 setPanel(null);
                 if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
               }}
             >
               Save this view
-            </button>
+            </SignalButton>
             <button onClick={() => setPanel("members")}>Members</button>
             <button onClick={() => setPanel("interests")}>Interests</button>
             <SignalButton onClick={() => setPanel("settings")}>Trip settings</SignalButton>

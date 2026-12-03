@@ -105,7 +105,7 @@ Push notifications are not part of this. They are a later feature.
   - creating a Trip, Interest, Place or Stay
   - any delete
   - add Member, leave, remove
-  - Trip settings
+  - Trip settings and Save this view
   - Change place, Move pin, pin drag and Not on Google (they need Google or the map)
 
 ### Map offline
