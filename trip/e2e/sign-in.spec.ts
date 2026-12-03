@@ -19,3 +19,30 @@ test("a Member signs in with Google, sees an empty Trip list, and signs out", as
   await expect(page.getByRole("button", { name: /google/i })).toBeVisible();
   await expect(page.getByText("No Trips yet")).toHaveCount(0);
 });
+
+test("in the installed app, sign-in redirects to Google and back instead of opening a popup", async ({ page }) => {
+  await wipe();
+  // Emulate display-mode: standalone (Playwright's emulateMedia has no display-mode).
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) =>
+      /display-mode:\s*standalone/.test(q) ? ({ ...real(q), matches: true, media: q } as MediaQueryList) : real(q);
+  });
+  await page.goto("/");
+  let popup = false;
+  page.on("popup", () => (popup = true));
+
+  await page.getByRole("button", { name: /google/i }).click();
+  // The page itself goes to the Auth emulator's sign-in widget.
+  await expect(async () => {
+    await page.locator("#add-account-button").click();
+    await expect(page.locator("#email-input")).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  await page.locator("#email-input").fill("ana@example.com");
+  await page.locator("#sign-in").click();
+
+  await expect(page).toHaveURL("/");
+  await expect(page.getByText("No Trips yet")).toBeVisible();
+  await expect(page.getByText("ana@example.com")).toBeVisible();
+  expect(popup).toBe(false);
+});

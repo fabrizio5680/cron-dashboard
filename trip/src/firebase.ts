@@ -5,7 +5,8 @@ import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
 // Same project (and so the same Auth) as the cron dashboard; the web config is public.
 const firebaseConfig = {
   apiKey: "AIzaSyB1vOVsEXKglQIggxMRyeU_go6T-Wq-VtE",
-  authDomain: "cron-dashboard-fb5680.firebaseapp.com",
+  // The trip site itself serves /__/auth/*, so redirect sign-in in the installed app stays first-party.
+  authDomain: "trip-map-fb5680.web.app",
   projectId: "cron-dashboard-fb5680",
   appId: "1:374857071609:web:c52a5a92f97447bd815b28",
 };
