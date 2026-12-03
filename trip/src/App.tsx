@@ -4,6 +4,7 @@ import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } fro
 import { copyInterests } from "./children";
 import { dateRange } from "./dates";
 import { InstallItem } from "./install";
+import { SignalButton } from "./online";
 import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
@@ -93,7 +94,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   return (
     <>
       {canCreate && !creating && (
-        <button
+        <SignalButton
           className="primary"
           onClick={() => {
             createdId.current = null; // a new form creates a new Trip
@@ -102,7 +103,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
           }}
         >
           New Trip
-        </button>
+        </SignalButton>
       )}
       {creating && (
         <TripForm

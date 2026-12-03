@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { arrayRemove, arrayUnion, doc, updateDoc, type Firestore } from "firebase/firestore";
+import { SignalButton } from "../online";
 import { normaliseEmail } from "./email";
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -56,9 +57,9 @@ export function MembersPanel({ db, tripId, tripName, email, memberEmails, create
             {email === createdBy && m !== createdBy && (
               <>
                 {" "}
-                <button aria-label={`Remove ${m}`} onClick={() => attempt(() => write(arrayRemove(m)))}>
+                <SignalButton aria-label={`Remove ${m}`} onClick={() => attempt(() => write(arrayRemove(m)))}>
                   Remove
-                </button>
+                </SignalButton>
               </>
             )}
           </li>
@@ -74,7 +75,7 @@ export function MembersPanel({ db, tripId, tripName, email, memberEmails, create
         <label>
           Add by email <input type="text" inputMode="email" value={input} onChange={(e) => setInput(e.target.value)} required />
         </label>{" "}
-        <button type="submit">Add</button>
+        <SignalButton type="submit">Add</SignalButton>
       </form>
       {added && (
         <p>
@@ -88,11 +89,11 @@ export function MembersPanel({ db, tripId, tripName, email, memberEmails, create
         (confirmLeave ? (
           <p>
             Leave {tripName}? You lose access until someone adds you again.{" "}
-            <button onClick={() => attempt(() => write(arrayRemove(email)))}>Yes, leave</button>{" "}
+            <SignalButton onClick={() => attempt(() => write(arrayRemove(email)))}>Yes, leave</SignalButton>{" "}
             <button onClick={() => setConfirmLeave(false)}>Cancel</button>
           </p>
         ) : (
-          <button onClick={() => setConfirmLeave(true)}>Leave Trip</button>
+          <SignalButton onClick={() => setConfirmLeave(true)}>Leave Trip</SignalButton>
         ))}
     </section>
   );
