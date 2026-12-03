@@ -1,4 +1,5 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, updateDoc, writeBatch, type Firestore } from "firebase/firestore";
+import { todayIn } from "./comparison/selection";
 import type { LatLng } from "./google/adapter";
 
 export type TripSettings = { name: string; startDate: string; endDate: string; timeZone: string };
@@ -19,6 +20,9 @@ export function initialView(trip: Partial<Pick<Trip, "mapCenter" | "mapZoom">>, 
 
 export const byStartDate = (a: { startDate?: string }, b: { startDate?: string }) =>
   (a.startDate ?? "￿").localeCompare(b.startDate ?? "￿");
+
+// Current and upcoming Trips keep their lists on the device, so they open without signal.
+export const preloads = (trip: Pick<Trip, "endDate" | "timeZone">, now: Date) => trip.endDate >= todayIn(trip.timeZone, now);
 
 export async function createTrip(db: Firestore, email: string, settings: TripSettings) {
   const ref = await addDoc(collection(db, "trips"), { ...settings, memberEmails: [email], createdBy: email, createdAt: serverTimestamp() });

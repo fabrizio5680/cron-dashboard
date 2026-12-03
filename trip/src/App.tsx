@@ -6,7 +6,7 @@ import { dateRange } from "./dates";
 import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
-import { byStartDate, createTrip, type Trip } from "./trips";
+import { byStartDate, createTrip, preloads, type Trip } from "./trips";
 
 // The only routes: "/" (Trip list) and "/trips/<id>" (Trip view or no-access). Links are full page loads.
 const tripPath = (id: string) => `/trips/${id}`;
@@ -82,6 +82,16 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
       ),
     [db, email],
   );
+  // Listening keeps the lists of current and upcoming Trips in the offline cache, so they open with no signal. The list
+  // unmounts on sign-out, which stops them.
+  const preloadIds = trips?.filter((t) => preloads(t, new Date())).map((t) => t.id).join(" ") ?? "";
+  useEffect(() => {
+    if (!preloadIds) return;
+    const stops = preloadIds.split(" ").flatMap((id) =>
+      ["interests", "places", "stays"].map((kind) => onSnapshot(collection(db, "trips", id, kind), () => {}, () => {})),
+    );
+    return () => stops.forEach((stop) => stop());
+  }, [db, preloadIds]);
   // The rules let only those on the allowlist read it, so a successful read is the permission check.
   useEffect(() => {
     getDoc(doc(db, "config/tripCreators")).then(() => setCanCreate(true), () => setCanCreate(false));
