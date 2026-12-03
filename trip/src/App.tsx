@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type Auth, type User } from "firebase/auth";
+import { getRedirectResult, onAuthStateChanged, signOut, type Auth, type User } from "firebase/auth";
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
 import { copyInterests } from "./children";
 import { dateRange } from "./dates";
+import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
 import { byStartDate, createTrip, type Trip } from "./trips";
@@ -14,6 +15,11 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
   // undefined: Auth has not answered yet.
   const [user, setUser] = useState<User | null | undefined>(undefined);
   useEffect(() => onAuthStateChanged(auth, setUser), [auth]);
+  // The installed app signs in by redirect: its outcome arrives on this load. Success also reaches onAuthStateChanged.
+  const [redirectError, setRedirectError] = useState<string | null>(null);
+  useEffect(() => {
+    getRedirectResult(auth).catch((e: Error) => setRedirectError(e.message));
+  }, [auth]);
 
   if (user === undefined) return null;
   // Signed out: sign in first; the URL is kept, so a Trip link lands on the Trip afterwards.
@@ -26,7 +32,8 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
             ? "Sign in to open the Trip that was shared with you."
             : "Plan where to stay and what's close by, with the friends you're travelling with."}
         </p>
-        <button className="primary" onClick={() => signInWithPopup(auth, new GoogleAuthProvider())}>Sign in with Google</button>
+        <button className="primary" onClick={() => googleSignIn(auth)}>Sign in with Google</button>
+        {redirectError && <p role="alert">Sign-in failed: {redirectError}</p>}
       </main>
     );
   const email = user.email.toLowerCase();
@@ -47,11 +54,7 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
 
 // Shared by "not a Member" and "Trip missing": it says nothing about the Trip, not even whether it exists.
 function NoAccess({ auth, email }: { auth: Auth; email: string }) {
-  const switchAccount = () => {
-    const provider = new GoogleAuthProvider();
-    provider.setCustomParameters({ prompt: "select_account" });
-    return signInWithPopup(auth, provider);
-  };
+  const switchAccount = () => googleSignIn(auth, { selectAccount: true });
   return (
     <main className="center">
       <h1>No access to this Trip</h1>
