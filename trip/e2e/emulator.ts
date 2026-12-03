@@ -111,3 +111,13 @@ export async function signIn(page: Page, email: string) {
   await popup.locator("#email-input").fill(email);
   await popup.locator("#sign-in").click();
 }
+
+// From the next load on, the page runs as the installed app: display-mode: standalone matches. Playwright's
+// emulateMedia has no display-mode.
+export async function fakeStandalone(page: Page) {
+  await page.addInitScript(() => {
+    const real = window.matchMedia.bind(window);
+    window.matchMedia = (q: string) =>
+      /display-mode:\s*standalone/.test(q) ? ({ ...real(q), matches: true, media: q } as MediaQueryList) : real(q);
+  });
+}

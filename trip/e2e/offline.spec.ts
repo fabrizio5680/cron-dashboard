@@ -7,6 +7,7 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 
 const ANA = "ana@example.com";
 const [ROOKIES] = E2E_FIXTURES.places;
+const SAVOY = E2E_FIXTURES.places.find((p) => p.id === "g-savoy")!;
 const OWNER = { Authorization: "Bearer owner" };
 
 test.beforeEach(async () => {
@@ -59,4 +60,27 @@ test("a queued edit to a Place deleted meanwhile names it in a toast once online
   await expect(page.getByText(/^Couldn't sync your edit to Rookies: /)).toBeVisible({ timeout: 20_000 });
   await expect(page.getByRole("region", { name: "Places" })).toHaveCount(0);
   expect(await readDoc("trips/ams/places/p1")).toBeNull();
+});
+
+test("a Stay edited offline shows not synced in Compare Stays, and syncs once online", async ({ page }) => {
+  await seedDoc("trips/ams/stays/s1", {
+    name: "The Savoy", note: "", precision: "exact", position: SAVOY.location, positionSource: "member", addedBy: ANA,
+  });
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  const compare = page.getByRole("region", { name: "Compare Stays" });
+  await expect(compare).toContainText("The Savoy");
+  await page.context().setOffline(true);
+  await expect(page.getByRole("status").filter({ hasText: /^Offline$/ })).toBeVisible();
+  await page.getByRole("button", { name: "Pin: The Savoy" }).click();
+  await page.getByRole("button", { name: "Edit" }).click();
+  await page.getByLabel("Note").fill("Ask for a canal view");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("form", { name: "Edit The Savoy" })).toHaveCount(0);
+  await expect(compare).toContainText("not synced");
+  expect((await readDoc("trips/ams/stays/s1"))?.note).toBe("");
+
+  await page.context().setOffline(false);
+  await expect(compare).not.toContainText("not synced", { timeout: 20_000 });
+  await expect.poll(() => readDoc("trips/ams/stays/s1")).toMatchObject({ note: "Ask for a canal view", editedBy: ANA });
 });

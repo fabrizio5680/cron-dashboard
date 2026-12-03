@@ -236,20 +236,20 @@ const MapImpl = FAKE ? FakeTripMap : GoogleTripMap;
 
 // Set once the Maps script has loaded; it never unloads, so a map shown once stays up when signal drops.
 let mapsLoaded = false;
-let loading: Promise<void> | undefined;
+let mapsLoad: Promise<void> | undefined; // the load in flight or done; cleared by a failure
 
 // Loads the Maps script before <APIProvider> mounts. vis.gl keeps a failed load for the page's life (module state), so
 // the provider can't retry one; given a loaded `google.maps` it only adopts it. A failed script is removed for the retry.
 function loadMaps(): Promise<void> {
   if (FAKE) return Promise.resolve();
-  return (loading ??= new Promise<void>((resolve, reject) => {
+  return (mapsLoad ??= new Promise<void>((resolve, reject) => {
     const script = document.createElement("script");
     const callback = "__tripMapsLoaded";
     (window as unknown as Record<string, () => void>)[callback] = resolve;
     script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(import.meta.env.VITE_MAPS_KEY)}&loading=async&callback=${callback}`;
     script.onerror = () => {
       script.remove();
-      loading = undefined;
+      mapsLoad = undefined;
       reject(new Error("The Maps script could not load"));
     };
     document.head.append(script);

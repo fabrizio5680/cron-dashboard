@@ -8,59 +8,62 @@ export type InstallPath = "install" | "prompt" | "ios" | null;
 
 // How "Install app" installs, in order: navigator.install(), the saved beforeinstallprompt, the iOS Share hint.
 // null hides the item: already installed, or no way applies (e.g. Firefox desktop).
-export function installPath(can: { install: boolean; deferred: boolean; iosSafari: boolean; standalone: boolean }): InstallPath {
-  if (can.standalone) return null;
-  if (can.install) return "install";
-  if (can.deferred) return "prompt";
-  return can.iosSafari ? "ios" : null;
+export function installPath(env: { install: boolean; deferred: boolean; iosSafari: boolean; standalone: boolean }): InstallPath {
+  if (env.standalone) return null;
+  if (env.install) return "install";
+  if (env.deferred) return "prompt";
+  return env.iosSafari ? "ios" : null;
 }
+
+// Running as the installed app (Home Screen), not in a browser tab.
+export const isStandalone = () => matchMedia("(display-mode: standalone)").matches;
 
 // iPadOS Safari reports a Mac user agent; touch tells it apart. Chrome, Firefox and Edge on iOS name themselves.
 export const isIosSafari = (ua: string, touchPoints: number) =>
   (/iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) && !/CriOS|FxiOS|EdgiOS/.test(ua);
 
-let saved: InstallPromptEvent | null = null;
-const changed = new Set<() => void>();
-const set = (e: InstallPromptEvent | null) => {
-  saved = e;
-  changed.forEach((f) => f());
+let deferredPrompt: InstallPromptEvent | null = null;
+const promptListeners = new Set<() => void>();
+const setDeferredPrompt = (e: InstallPromptEvent | null) => {
+  deferredPrompt = e;
+  promptListeners.forEach((f) => f());
 };
 
 // Called once at startup: the browser fires beforeinstallprompt early, before any Install item renders.
 export function captureInstallPrompt() {
   addEventListener("beforeinstallprompt", (e) => {
     e.preventDefault();
-    set(e as InstallPromptEvent);
+    setDeferredPrompt(e as InstallPromptEvent);
   });
-  addEventListener("appinstalled", () => set(null));
+  addEventListener("appinstalled", () => setDeferredPrompt(null));
 }
 
 const subscribe = (f: () => void) => {
-  changed.add(f);
-  return () => changed.delete(f);
+  promptListeners.add(f);
+  return () => promptListeners.delete(f);
 };
 
 // "Install app", next to Sign out. className lets the Trips header style it as a text button.
 export function InstallItem({ className }: { className?: string }) {
-  const deferred = useSyncExternalStore(subscribe, () => saved);
+  const deferred = useSyncExternalStore(subscribe, () => deferredPrompt);
   const [hint, setHint] = useState(false);
   const nav = navigator as Navigator & { install?: () => Promise<unknown> };
   const path = installPath({
     install: typeof nav.install === "function",
     deferred: deferred !== null,
     iosSafari: isIosSafari(navigator.userAgent, navigator.maxTouchPoints),
-    standalone: matchMedia("(display-mode: standalone)").matches,
+    standalone: isStandalone(),
   });
   if (!path) return null;
-  const go = () => {
+  const onInstall = () => {
     if (path === "install") nav.install!().catch(() => {});
     // A prompt works once; the browser fires a fresh event if the Member dismisses it.
-    else if (path === "prompt") deferred!.prompt().finally(() => set(null));
+    else if (path === "prompt") deferred!.prompt().finally(() => setDeferredPrompt(null));
     else setHint(true);
   };
   return (
     <>
-      <button className={className} onClick={go}>Install app</button>
+      <button className={className} onClick={onInstall}>Install app</button>
       {/* Portalled so the Trip menu's button styles don't reach it. */}
       {hint &&
         createPortal(

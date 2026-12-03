@@ -29,7 +29,7 @@ const menu = async (page: Page, item: string) => {
   await page.getByRole("button", { name: item }).click();
 };
 
-test("offline, New Trip is disabled with Needs signal, and works again once online", async ({ page }) => {
+test("offline, New Trip is disabled with Needs signal, and is enabled again once online", async ({ page }) => {
   await page.goto("/");
   await signIn(page, ANA);
   await expect(page.getByRole("button", { name: "New Trip" })).toBeEnabled();
@@ -60,6 +60,7 @@ test("offline, every action that needs signal is disabled with its label; online
 
   // The menu: Trip settings and Delete Trip.
   await page.getByRole("button", { name: "Trip menu" }).click();
+  await expect(gated(page, "Save this view")).toBeDisabled();
   await expect(gated(page, "Trip settings")).toBeDisabled();
   await expect(gated(page, "Delete Trip")).toBeDisabled();
   await page.getByRole("button", { name: "Members", exact: true }).click();
@@ -86,6 +87,25 @@ test("offline, every action that needs signal is disabled with its label; online
   await menu(page, "Members");
   await page.getByRole("button", { name: `Remove ${MARCO}` }).click();
   await expect.poll(async () => (await readDoc("trips/ams"))!.memberEmails).toEqual([ANA]);
+});
+
+test("a flow opened online can't save once signal drops: Add Place, then Move pin", async ({ page }) => {
+  await page.goto("/trips/ams");
+  await signIn(page, ANA);
+  await page.getByRole("button", { name: "Add Place" }).click();
+  await page.getByRole("button", { name: "Tap the map" }).click();
+  await expect(page.getByRole("heading", { name: "New Place" })).toBeVisible();
+  await offline(page, true);
+  await expect(gated(page, "Save")).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+
+  // Move pin opened online: offline, a map tap no longer places it.
+  await offline(page, false);
+  await page.getByRole("button", { name: "Pin: Rookies" }).click();
+  await page.getByRole("button", { name: "Move pin" }).click();
+  await offline(page, true);
+  await expect(page.getByRole("button", { name: "Tap the map" })).toHaveCount(0);
+  await expect(page.getByText("Placing needs signal")).toBeVisible();
 });
 
 test("offline, Leave is disabled for a Member who isn't the creator", async ({ page }) => {

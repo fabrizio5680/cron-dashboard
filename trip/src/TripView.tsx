@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
-import { readChild } from "./children";
+import { readChild, type SyncErrorHandler } from "./children";
 import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays, rankStays } from "./comparison/ranking";
@@ -101,6 +101,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const withHere = (stays: MatrixState, mine: MatrixState): MatrixState => ({
     minutes: { ...stays.minutes, ...mine.minutes },
     pending: stays.pending || mine.pending,
+    offline: stays.offline || mine.offline,
     error: stays.error ?? mine.error,
     retry: () => (stays.retry(), mine.retry()),
   });
@@ -189,7 +190,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   if (!trip || !places) return null;
 
   // An offline-allowed edit the server turned down once it arrived; Firestore has already rolled the local copy back.
-  const syncFailed = (name: string, e: unknown) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
+  const syncFailed: SyncErrorHandler = (name, e) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
   // Resolves false on failure, after showing it.
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {
@@ -309,14 +310,14 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         </button>
         {panel === "menu" && (
           <nav className="menu" onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
-            <button
+            <SignalButton
               onClick={() => {
                 setPanel(null);
                 if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
               }}
             >
               Save this view
-            </button>
+            </SignalButton>
             <button onClick={() => setPanel("members")}>Members</button>
             <button onClick={() => setPanel("interests")}>Interests</button>
             <SignalButton onClick={() => setPanel("settings")}>Trip settings</SignalButton>
@@ -560,8 +561,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             const { kind, id: itemId } = pinRef(pin);
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
+          // Offline no tap places anything: a create or a move opened online must not queue once signal drops.
           onTap={
-            adding ? (position) => placeDraft({ position }, true)
+            !online ? undefined
+            : adding ? (position) => placeDraft({ position }, true)
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }

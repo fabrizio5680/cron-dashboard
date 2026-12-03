@@ -1,4 +1,5 @@
 import { cloneElement, useId, type ReactElement, type ReactNode, type RefObject } from "react";
+import { SignalButton } from "./online";
 
 // The Add and Edit sheets for Places and Stays, in Google Maps' own form idiom: a title naming the thing with where it
 // came from beneath, outlined fields of one height with small labels above, errors under their field, Save on the right.
@@ -58,16 +59,20 @@ export function Field({ label, hint, error, prefix, children }: {
 }
 
 // Cancel as text, Save filled, at the right: the one way forward is the obvious one.
-export const FormActions = ({ onCancel, save = "Save" }: { onCancel: () => void; save?: string }) => (
-  <div className="form-actions">
-    <button type="button" className="text" onClick={onCancel}>
-      Cancel
-    </button>
-    <button type="submit" className="primary">
-      {save}
-    </button>
-  </div>
-);
+// needsSignal: a create, so Save is disabled offline even if the form was opened online (only edits queue).
+export const FormActions = ({ onCancel, save = "Save", needsSignal }: { onCancel: () => void; save?: string; needsSignal?: boolean }) => {
+  const Save = needsSignal ? SignalButton : "button";
+  return (
+    <div className="form-actions">
+      <button type="button" className="text" onClick={onCancel}>
+        Cancel
+      </button>
+      <Save type="submit" className="primary">
+        {save}
+      </Save>
+    </div>
+  );
+};
 
 // After a failed Save, focus moves to the first field with an error (for a chip group, its first chip). Called from
 // the submit handler, once the errors have rendered, so clearing an error while typing never moves focus.
