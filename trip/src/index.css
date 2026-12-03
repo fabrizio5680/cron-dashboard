@@ -1314,3 +1314,21 @@ input[type="checkbox"] {
     min-height: 44px;
   }
 }
+/* "Update available · Reload" (UpdateToast.tsx): Google Maps' snackbar, dark at the bottom, above the sheet and the map. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--on-fill);
+  box-shadow: var(--elev);
+  white-space: nowrap;
+}
+.toast .link {
+  color: var(--blue-light);
+}

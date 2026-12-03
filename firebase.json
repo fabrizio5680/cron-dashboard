@@ -21,6 +21,12 @@
       "target": "trip",
       "public": "trip/dist",
       "ignore": ["firebase.json", "**/.*"],
+      "headers": [
+        {
+          "source": "/@(sw.js|manifest.webmanifest)",
+          "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        }
+      ],
       "rewrites": [{ "source": "**", "destination": "/index.html" }]
     }
   ],
