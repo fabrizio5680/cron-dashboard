@@ -3,6 +3,7 @@ import { getRedirectResult, onAuthStateChanged, signOut, type Auth, type User } 
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
 import { copyInterests } from "./children";
 import { dateRange } from "./dates";
+import { InstallItem } from "./install";
 import { SignalButton } from "./online";
 import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
@@ -46,7 +47,7 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
     <main className="center">
       <header className="list-bar">
         <h1>Your Trips</h1>
-        <span>{email}</span> <button className="text" onClick={out}>Sign out</button>
+        <span>{email}</span> <InstallItem className="text" /> <button className="text" onClick={out}>Sign out</button>
       </header>
       <TripList db={db} email={email} />
     </main>

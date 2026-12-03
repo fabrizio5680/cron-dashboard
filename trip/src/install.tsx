@@ -1,0 +1,74 @@
+import { useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
+
+// Chromium's install prompt event; not in TypeScript's DOM types.
+type InstallPromptEvent = Event & { prompt: () => Promise<unknown> };
+
+export type InstallPath = "install" | "prompt" | "ios" | null;
+
+// How "Install app" installs, in order: navigator.install(), the saved beforeinstallprompt, the iOS Share hint.
+// null hides the item: already installed, or no way applies (e.g. Firefox desktop).
+export function installPath(can: { install: boolean; deferred: boolean; iosSafari: boolean; standalone: boolean }): InstallPath {
+  if (can.standalone) return null;
+  if (can.install) return "install";
+  if (can.deferred) return "prompt";
+  return can.iosSafari ? "ios" : null;
+}
+
+// iPadOS Safari reports a Mac user agent; touch tells it apart. Chrome, Firefox and Edge on iOS name themselves.
+export const isIosSafari = (ua: string, touchPoints: number) =>
+  (/iP(hone|ad|od)/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) && !/CriOS|FxiOS|EdgiOS/.test(ua);
+
+let saved: InstallPromptEvent | null = null;
+const changed = new Set<() => void>();
+const set = (e: InstallPromptEvent | null) => {
+  saved = e;
+  changed.forEach((f) => f());
+};
+
+// Called once at startup: the browser fires beforeinstallprompt early, before any Install item renders.
+export function captureInstallPrompt() {
+  addEventListener("beforeinstallprompt", (e) => {
+    e.preventDefault();
+    set(e as InstallPromptEvent);
+  });
+  addEventListener("appinstalled", () => set(null));
+}
+
+const subscribe = (f: () => void) => {
+  changed.add(f);
+  return () => changed.delete(f);
+};
+
+// "Install app", next to Sign out. className lets the Trips header style it as a text button.
+export function InstallItem({ className }: { className?: string }) {
+  const deferred = useSyncExternalStore(subscribe, () => saved);
+  const [hint, setHint] = useState(false);
+  const nav = navigator as Navigator & { install?: () => Promise<unknown> };
+  const path = installPath({
+    install: typeof nav.install === "function",
+    deferred: deferred !== null,
+    iosSafari: isIosSafari(navigator.userAgent, navigator.maxTouchPoints),
+    standalone: matchMedia("(display-mode: standalone)").matches,
+  });
+  if (!path) return null;
+  const go = () => {
+    if (path === "install") nav.install!().catch(() => {});
+    // A prompt works once; the browser fires a fresh event if the Member dismisses it.
+    else if (path === "prompt") deferred!.prompt().finally(() => set(null));
+    else setHint(true);
+  };
+  return (
+    <>
+      <button className={className} onClick={go}>Install app</button>
+      {/* Portalled so the Trip menu's button styles don't reach it. */}
+      {hint &&
+        createPortal(
+          <div role="dialog" aria-label="Install app" className="toast">
+            Tap Share, then Add to Home Screen · <button className="link" onClick={() => setHint(false)}>OK</button>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
