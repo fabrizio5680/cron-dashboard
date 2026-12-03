@@ -91,7 +91,7 @@ Push notifications are not part of this. They are a later feature.
 ### Offline data
 
 - `trip/src/firebase.ts` swaps `getFirestore(app, TRIP_DATABASE)` for `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }, TRIP_DATABASE)`. The emulator connection is unchanged.
-- **Preload:** on each online load of the Trips list, the app keeps listeners on the Interests, Places and Stays of every Trip whose end date is today or later in the Trip's time zone. Opening a Trip already caches it.
+- **Preload:** on each online load of the Trips list, the app keeps listeners on the Interests, Places and Stays of every Trip whose end date is today or later in the Trip's time zone. Opening a Trip already caches it. The listeners also run when the list loads offline: they read the cache, and resume syncing when signal returns.
 - **Online state:** one small module wraps `navigator.onLine` plus the `online` and `offline` events. The banner, the disabled actions, the map retry and the refresh skip all read it.
   - shortcut: `navigator.onLine` says the network link is up, not that Firestore is reachable; upgrade to Firestore snapshot `fromCache` metadata if captive portals mislead it.
 
@@ -100,6 +100,7 @@ Push notifications are not part of this. They are a later feature.
 - Allowed offline: Member edits to existing Places and Stays (including `booked`), and renaming an Interest. They use the existing Member-edit path (`editedBy` plus `editedAt` as `serverTimestamp()`). The rules then see `request.time` when the write lands.
 - Forms for allowed edits don't `await` the write. They close once Firestore has accepted it locally. A rejection is caught and shown as a toast, "Couldn't sync your edit to <name>: <reason>", with the reason from `errorText`. Firestore rolls the local copy back itself.
 - **"Not synced" mark:** from `doc.metadata.hasPendingWrites` on the list rows and cards (snapshots need `includeMetadataChanges: true`).
+- **Known limit:** a queued write that the server rejects after the app was reloaded or closed rolls back with no toast. The toast lives in the page that made the edit; Firestore replays the write later on its own.
 - **Clashes:** last write wins. Only the last edit is kept, as today (the trip map spec keeps no history beyond the last edit). An offline clash loses the earlier edit with no trace. The owner accepted this for a few Members.
 - **Disabled offline, labelled "Needs signal"** (Add Place and Add Stay say "Adding needs signal"):
   - creating a Trip, Interest, Place or Stay
@@ -111,14 +112,16 @@ Push notifications are not part of this. They are a later feature.
 ### Map offline
 
 - When the Maps script fails to load, or the app starts offline, the map slot shows "Map needs signal" and the lists render as normal. On the `online` event the map mounts again.
+  - Known limit: a Maps load that hangs while online (no load, no error) leaves the slot grey until the next `online` event or a reload.
 - A map already loaded stays up when signal drops. Tiles in memory keep showing, and new areas stay grey. That is Google's behaviour; the app doesn't intervene.
 - Travel times: the comparison shows "Travel times need signal" when offline and nothing is in session memory. Minutes already in session memory stay shown (they are not stored).
-- Position refresh (`trip/src/positions/positions.ts:39`) skips when offline and runs on the next online load.
+- Position refresh (`trip/src/positions/positions.ts:39`) skips when offline and runs on the next online load. It also re-runs on the `online` event.
 
 ### Sign-in
 
 - `authDomain` becomes `trip-map-fb5680.web.app`. Firebase Hosting serves `/__/auth/*` on that site already. The dashboard's own config is untouched.
 - Standalone (`display-mode: standalone`): `signInWithRedirect`, with the result read through `getRedirectResult` at startup. In the browser: `signInWithPopup`, as today. "Switch Google account" (`App.tsx:50`) follows the same rule and keeps `prompt: select_account`.
+- A redirect that comes back with an error shows a "Sign-in failed: <reason>" alert under the sign-in button.
 - **Manual, before deploy:** add `https://trip-map-fb5680.web.app/__/auth/handler` to the OAuth client's authorised redirect URIs in the Google Cloud console. Check that `trip-map-fb5680.web.app` is in the Auth authorised domains (ticket 26 of the trip map added it). Deploying first breaks sign-in.
 
 ### Banner and toasts
