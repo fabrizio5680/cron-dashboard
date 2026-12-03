@@ -9,6 +9,7 @@ import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { errorText } from "./errorText";
 import { HERE_ID, HERE_KEY, metres, NEAR_METRES, resumeHere, useHere } from "./here";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
+import { InstallItem } from "./install";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
 import { pinLook, type Place } from "./places/places";
@@ -317,6 +318,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             <button onClick={() => setPanel("interests")}>Interests</button>
             <button onClick={() => setPanel("settings")}>Trip settings</button>
             <hr />
+            <InstallItem />
             <button onClick={onSignOut}>Sign out</button>
             {trip.createdBy === email && (
               <>

@@ -6,10 +6,12 @@ import { GoogleContext } from "./google/adapter";
 import { createFakeGoogle } from "./google/fake";
 import { E2E_FIXTURES } from "./google/e2e-fixtures";
 import { createLiveGoogle } from "./google/live";
+import { captureInstallPrompt } from "./install";
 import { OfflineBanner } from "./online";
 import { UpdateToast } from "./UpdateToast";
 import "./index.css";
 
+captureInstallPrompt();
 const { auth, db } = connectFirebase();
 const fake = import.meta.env.VITE_FAKE_GOOGLE === "1" ? createFakeGoogle(E2E_FIXTURES) : undefined;
 // e2e reads the fake's matrix call counts and makes a mode fail through this handle.
