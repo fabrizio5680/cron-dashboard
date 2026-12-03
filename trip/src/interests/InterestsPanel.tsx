@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild } from "../children";
 import { editFooter, type Authorship } from "../editFooter";
+import { SignalButton } from "../online";
 import { clashWith, glyphFor, PALETTE, pickColour } from "./colour";
 
 export type Interest = Authorship & { id: string; name: string; color: string };
@@ -85,7 +86,7 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
         <label>
           New Interest <input value={name} onChange={(e) => setName(e.target.value)} required />
         </label>{" "}
-        <button type="submit">Add</button>
+        <SignalButton type="submit">Add</SignalButton>
       </form>
       {error && <p role="alert">{error}</p>}
     </section>
@@ -146,9 +147,9 @@ function InterestSheet({ interest, others, footer, usedBy, onSave, onDelete, onC
       {error && <p role="alert">{error}</p>}
       <div>
         <button type="submit">Save</button>{" "}
-        <button type="button" onClick={remove}>
+        <SignalButton type="button" onClick={remove}>
           Delete
-        </button>{" "}
+        </SignalButton>{" "}
         <button type="button" onClick={onCancel}>
           Cancel
         </button>

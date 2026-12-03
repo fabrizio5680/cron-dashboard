@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { errorText } from "../errorText";
 import { useGoogle, type LatLng, type PlaceHit } from "../google/adapter";
 import { FormHead, Icon, ICON } from "../form";
+import { SignalButton } from "../online";
 import type { Draft, PositionKind } from "./positions";
 
 // The first step of adding a Place or a Stay: pick a Google search hit, or tap the map (TripView passes the tap on).
@@ -87,7 +88,7 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
 export type FixMode = "change" | "move";
 export const FixButtons = ({ onFix }: { onFix: (mode: FixMode) => void }) => (
   <>
-    <button onClick={() => onFix("change")}>Change place</button> <button onClick={() => onFix("move")}>Move pin</button>
+    <SignalButton onClick={() => onFix("change")}>Change place</SignalButton> <SignalButton onClick={() => onFix("move")}>Move pin</SignalButton>
   </>
 );
 
@@ -111,7 +112,7 @@ export function FixPosition({ fixing, near, onMode, onDraft, onCancel }: {
         initialQuery={fixing.name}
         onDraft={onDraft}
         onCancel={onCancel}
-        alternative={<button className="link" onClick={() => onMode("hand")}>Not on Google: place by hand</button>}
+        alternative={<SignalButton className="link" onClick={() => onMode("hand")}>Not on Google: place by hand</SignalButton>}
       />
     );
   return (

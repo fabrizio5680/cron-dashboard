@@ -339,6 +339,14 @@ input[type="checkbox"] {
   font-size: 12px;
   font-weight: 500;
 }
+
+/* Why an action is disabled offline: on the button after its text, or once beside Add Place and Add Stay. */
+.needs-signal {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  align-self: center;
+}
 .sheet {
   display: flex;
   flex-direction: column;
@@ -553,6 +561,15 @@ input[type="checkbox"] {
   overflow-y: auto;
   box-sizing: border-box;
   background: var(--panel);
+}
+/* The map slot with no map: the map's grey, with a quiet line in the middle. */
+.map-needs-signal {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  background: var(--panel);
+  color: var(--ink-3);
+  font-size: 14px;
 }
 .glyph {
   display: inline-grid;
@@ -1313,4 +1330,22 @@ input[type="checkbox"] {
     align-items: center;
     min-height: 44px;
   }
+}
+/* "Update available · Reload" (UpdateToast.tsx): Google Maps' snackbar, dark at the bottom, above the sheet and the map. */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 1000;
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--on-fill);
+  box-shadow: var(--elev);
+  white-space: nowrap;
+}
+.toast .link {
+  color: var(--blue-light);
 }
