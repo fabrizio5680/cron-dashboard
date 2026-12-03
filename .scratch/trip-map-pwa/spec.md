@@ -108,6 +108,7 @@ Push notifications are not part of this. They are a later feature.
   - add Member, leave, remove
   - Trip settings and Save this view
   - Change place, Move pin, pin drag and Not on Google (they need Google or the map)
+  - A flow opened online refuses at its commit step once signal drops: the Save of Add Place and Add Stay, the Google search and pick, and the map tap of Move pin and Not on Google ("Placing needs signal").
 
 ### Map offline
 
