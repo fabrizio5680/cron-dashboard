@@ -3,13 +3,23 @@ import { useId, useState } from "react";
 type Fields = Record<string, unknown>;
 
 // A card's one-tap boxes save for every Member at once, so each save says what changed and offers the way back.
-export function useFlip(save: (fields: Fields) => Promise<unknown>, failed: (what: string) => (e: unknown) => void) {
+// Neither waits for the server (offline it answers only once signal returns); a later rejection goes to `failed`.
+export function useFlip(save: (fields: Fields) => Promise<unknown>, failed: (e: unknown) => void) {
   const [undo, setUndo] = useState<{ text: string; back: Fields } | null>(null);
-  const flip = (fields: Fields, back: Fields, text: string) => save(fields).then(() => setUndo({ text, back }), failed("save"));
+  const flip = (fields: Fields, back: Fields, text: string) => {
+    save(fields).catch(failed);
+    setUndo({ text, back });
+  };
   const notice = undo && (
     <p role="status" className="notice">
       {undo.text}{" "}
-      <button className="link" onClick={() => save(undo.back).then(() => setUndo(null), failed("undo"))}>
+      <button
+        className="link"
+        onClick={() => {
+          save(undo.back).catch(failed);
+          setUndo(null);
+        }}
+      >
         Undo
       </button>
     </p>

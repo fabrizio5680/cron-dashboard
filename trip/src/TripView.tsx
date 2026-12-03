@@ -134,6 +134,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     () =>
       onSnapshot(
         collection(db, "trips", id, "places"),
+        { includeMetadataChanges: true },
         (snap) => setPlaces(snap.docs.map((d) => readChild<Place>(d))),
         () => setPlaces([]),
       ),
@@ -143,6 +144,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     () =>
       onSnapshot(
         collection(db, "trips", id, "stays"),
+        { includeMetadataChanges: true },
         (snap) => setStays(snap.docs.map((d) => readChild<Stay>(d))),
         () => setStays([]),
       ),
@@ -182,6 +184,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
 
+  // An offline-allowed edit the server turned down once it arrived; Firestore has already rolled the local copy back.
+  const syncFailed = (name: string, e: unknown) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
   // Resolves false on failure, after showing it.
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {
@@ -263,6 +267,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             stay={openStay}
             onDeleted={() => setOpenPin(null)}
             onFix={(mode) => fix("stays", openStay.id, openStay.name, mode)}
+            onSyncError={syncFailed}
           />
         ),
       } : open && {
@@ -279,6 +284,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               interests={interests}
               onDeleted={() => setOpenPin(null)}
               onFix={(mode) => fix("places", open.id, open.name, mode)}
+              onSyncError={syncFailed}
             >
               <MinutesTable placeId={open.id} stays={[...herePoint, ...panelOrder]} matrices={matrices} selectedId={selected?.id} departure={departureText(picked)} />
               {/* Once a Stay is booked the search is over. */}
@@ -473,6 +479,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               memberEmails={trip.memberEmails}
               interests={interests}
               placeInterestIds={places.map((p) => p.interestId)}
+              onSyncError={syncFailed}
             />
           </div>
         )}

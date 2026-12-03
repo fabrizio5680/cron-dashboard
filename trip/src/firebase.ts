@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase/app";
 import { connectAuthEmulator, getAuth } from "firebase/auth";
-import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectFirestoreEmulator, initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from "firebase/firestore";
 
 // Same project (and so the same Auth) as the cron dashboard; the web config is public.
 const firebaseConfig = {
@@ -20,7 +20,8 @@ export const EMULATOR_PORTS = { auth: 9399, firestore: 8188 };
 export function connectFirebase() {
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
-  const db = getFirestore(app, TRIP_DATABASE);
+  // The cache lives on the device (IndexedDB, shared by open tabs), so a Trip opens and edits queue with no signal.
+  const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }, TRIP_DATABASE);
   // E2E builds (VITE_EMULATORS=1) talk to the local Auth/Firestore emulators.
   if (import.meta.env.VITE_EMULATORS === "1") {
     connectAuthEmulator(auth, `http://127.0.0.1:${EMULATOR_PORTS.auth}`, { disableWarnings: true });
