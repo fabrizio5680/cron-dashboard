@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { SignalButton } from "./online";
 import type { TripSettings } from "./trips";
 
 const TIME_ZONES = Intl.supportedValuesOf("timeZone");
@@ -52,9 +53,9 @@ export function TripForm({ initial, submitLabel, onSubmit, onCancel, children }:
       {children}
       {error && <p role="alert">Could not save: {error}</p>}
       <div>
-        <button type="submit" disabled={busy}>
+        <SignalButton type="submit" disabled={busy}>
           {submitLabel}
-        </button>{" "}
+        </SignalButton>{" "}
         <button type="button" onClick={onCancel}>
           Cancel
         </button>
