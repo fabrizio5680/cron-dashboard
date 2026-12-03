@@ -33,7 +33,23 @@ test.beforeEach(async () => {
 
 const places = (page: Page) => page.getByRole("region", { name: "Places" });
 
-test.setTimeout(60_000);
+// Which of a Trip's lists have a doc in Firestore's IndexedDB cache. Document keys hold the path segments, so the Trip
+// id and the collection name show in a key's JSON. shortcut: reads Firestore's private store layout; if an SDK upgrade
+// renames the store, this times out rather than passing.
+const cachedKinds = (page: Page, tripId: string) =>
+  page.evaluate(async (tripId) => {
+    const keys: string[] = [];
+    for (const { name } of await indexedDB.databases()) {
+      if (!name?.startsWith("firestore/")) continue;
+      const db = await new Promise<IDBDatabase>((ok, fail) => Object.assign(indexedDB.open(name), { onsuccess: (e: Event) => ok((e.target as IDBOpenDBRequest).result), onerror: fail }));
+      for (const store of Array.from(db.objectStoreNames).filter((n) => n.startsWith("remoteDocuments"))) {
+        const req = db.transaction(store).objectStore(store).getAllKeys();
+        keys.push(...(await new Promise<IDBValidKey[]>((ok) => (req.onsuccess = () => ok(req.result)))).map((k) => JSON.stringify(k)));
+      }
+      db.close();
+    }
+    return ["interests", "places", "stays"].filter((kind) => keys.some((k) => k.includes(tripId) && k.includes(kind)));
+  }, tripId);
 
 test("an upcoming Trip never opened shows its lists offline after the Trips list loaded online; a past Trip shows none", async ({ page, context }) => {
   await page.goto("/");
@@ -41,19 +57,11 @@ test("an upcoming Trip never opened shows its lists offline after the Trips list
   await expect(page.getByRole("link", { name: "Paris" })).toBeVisible();
   expect(await page.evaluate(async () => !!(await navigator.serviceWorker.ready).active)).toBe(true);
 
-  // The preload listeners have no visible sign: give them a moment on the list online, then try the Trip offline, and
-  // retry the pair if they hadn't landed yet.
-  let settle = 0;
-  await expect(async () => {
-    await context.setOffline(false);
-    await page.goto("/");
-    await expect(page.getByRole("link", { name: "Paris" })).toBeVisible();
-    await page.waitForTimeout((settle += 1000));
-    await context.setOffline(true);
-    await page.goto("/trips/rome");
-    await expect(page.getByRole("heading", { name: "Rome" })).toBeVisible({ timeout: 5000 });
-    await expect(places(page).getByRole("button", { name: /Rookies rome/ })).toBeVisible({ timeout: 5000 });
-  }).toPass({ timeout: 40_000 });
+  // The preload listeners have no visible sign: wait until Rome's lists are in the offline cache, then go offline.
+  await expect.poll(() => cachedKinds(page, "rome"), { timeout: 20_000 }).toEqual(["interests", "places", "stays"]);
+  await context.setOffline(true);
+  await page.goto("/trips/rome");
+  await expect(places(page).getByRole("button", { name: /Rookies rome/ })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: /^Offline$/ })).toBeVisible();
   await expect(page.getByRole("region", { name: "Compare Stays" })).toContainText("Savoy rome");
   await page.getByRole("button", { name: "Trip menu" }).click();
