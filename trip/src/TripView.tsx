@@ -101,6 +101,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const withHere = (stays: MatrixState, mine: MatrixState): MatrixState => ({
     minutes: { ...stays.minutes, ...mine.minutes },
     pending: stays.pending || mine.pending,
+    offline: stays.offline || mine.offline,
     error: stays.error ?? mine.error,
     retry: () => (stays.retry(), mine.retry()),
   });

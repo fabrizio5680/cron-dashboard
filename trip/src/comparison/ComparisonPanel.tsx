@@ -3,7 +3,9 @@ import type { Mode } from "../google/adapter";
 import { euros, parseStayLink, perNightCents, type Stay } from "../stays/stays";
 import { departureText, WEEKDAYS, type Departure } from "./departure";
 import type { Minutes, StayGroups, StayScore } from "./ranking";
-import { NEEDS_SIGNAL, type MatrixState } from "./useMatrix";
+import type { MatrixState } from "./useMatrix";
+
+const NEEDS_SIGNAL = "Travel times need signal";
 import { HERE_ID } from "../here";
 
 export const MODES: { mode: Mode; label: string }[] = [
@@ -150,8 +152,8 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
         }} />
       )}
       {matrix.pending && <span className="spinner" role="status" aria-label="Updating travel times" />}
-      {matrix.error === NEEDS_SIGNAL && <p role="status">{NEEDS_SIGNAL}</p>}
-      {matrix.error && matrix.error !== NEEDS_SIGNAL && (
+      {matrix.offline && <p role="status">{NEEDS_SIGNAL}</p>}
+      {matrix.error && (
         <p role="alert">
           {mode === "TRANSIT" ? "Transit" : "Travel"} times failed,{" "}
           <button className="link" aria-label={`Retry ${mode === "TRANSIT" ? "transit" : "travel"} times`} onClick={matrix.retry}>
@@ -202,11 +204,11 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
   // A time, "—" for no route, "…" while not computed (or when that mode's matrix failed, which the note below says).
   const cell = (m: MatrixState, stayId: string) => {
     const v = minutesOf(m.minutes, stayId, placeId);
-    if (v === undefined) return <span title={m.error === NEEDS_SIGNAL ? NEEDS_SIGNAL : m.error ? "Times failed" : "Not computed yet"}>…</span>;
+    if (v === undefined) return <span title={m.offline ? NEEDS_SIGNAL : m.error ? "Times failed" : "Not computed yet"}>…</span>;
     return <Min text={minutesText(v)} />;
   };
-  const offline = MODES.some((m) => matrices[m.mode].error === NEEDS_SIGNAL);
-  const failed = MODES.filter((m) => matrices[m.mode].error && matrices[m.mode].error !== NEEDS_SIGNAL);
+  const offline = MODES.some((m) => matrices[m.mode].offline);
+  const failed = MODES.filter((m) => matrices[m.mode].error);
   const rowClass = (s: Stay) => [s.id === selectedId && "selected", anyBooked && !s.booked && s.id !== HERE_ID && "unbooked"].filter(Boolean).join(" ") || undefined;
   return (
     <table className="minutes">
