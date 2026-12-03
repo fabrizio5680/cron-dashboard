@@ -339,6 +339,14 @@ input[type="checkbox"] {
   font-size: 12px;
   font-weight: 500;
 }
+
+/* Why an action is disabled offline: on the button after its text, or once beside Add Place and Add Stay. */
+.needs-signal {
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 500;
+  align-self: center;
+}
 .sheet {
   display: flex;
   flex-direction: column;
