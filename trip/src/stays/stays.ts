@@ -22,6 +22,8 @@ export type Stay = Authorship & {
   positionFetchedAt?: Date;
   // A locked pin can't be dragged or moved until a Member unlocks it. Stored as true, or absent when unlocked.
   locked?: boolean;
+  // Not stored: an edit on this device the server hasn't confirmed (readChild).
+  pending?: boolean;
 };
 
 export type StayLink = { source: string | null; checkIn?: string; checkOut?: string; guests?: number; precision: Precision };

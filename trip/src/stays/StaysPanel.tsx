@@ -160,7 +160,8 @@ function StayForm({ title, source, initial, onSave, onCancel }: {
 }
 
 // The Stay card, shown in the pin's info window. The source is derived from the link here, never stored.
-export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onFix }: {
+// onSyncError: an edit the server rejected after the card let it go (the Stay was deleted, or the Member removed).
+export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onFix, onSyncError }: {
   db: Firestore;
   tripId: string;
   email: string;
@@ -168,11 +169,12 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
   stay: Stay;
   onDeleted: () => void;
   onFix: (mode: FixMode) => void;
+  onSyncError: (name: string, e: unknown) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
-  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "stays", stay.id, email, fields), failed);
+  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "stays", stay.id, email, fields), (e) => onSyncError(stay.name, e));
   const { link, checkIn, checkOut, guests, totalPriceCents } = stay;
   const perNight = perNightCents(totalPriceCents, checkIn, checkOut);
 
@@ -186,13 +188,18 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           total: totalPriceCents === undefined ? "" : String(totalPriceCents / 100), note: stay.note ?? "",
         }}
         onCancel={() => setEditing(false)}
-        onSave={(f) => editChild(db, tripId, "stays", stay.id, email, stayDoc(f, deleteField)).then(() => setEditing(false))}
+        // Not awaited: offline the write resolves only once signal returns, so the form closes as soon as Firestore has it.
+        onSave={async (f) => {
+          editChild(db, tripId, "stays", stay.id, email, stayDoc(f, deleteField)).catch((e) => onSyncError(stay.name, e));
+          setEditing(false);
+        }}
       />
     );
 
   return (
     <article className="sheet place-card">
       <h2>{stay.name}</h2>
+      {stay.pending && <p className="unsynced">Not synced</p>}
       {link && (
         <p>
           <span>{parseStayLink(link).source}</span>{" "}

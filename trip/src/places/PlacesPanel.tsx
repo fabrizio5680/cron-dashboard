@@ -185,7 +185,8 @@ function InterestPicker({ interests, value, error, onChange }: {
 
 // The Place card, shown in the pin's info window. Any Member edits or deletes the Place.
 // children: the minutes table, shown right under the Place's facts and above its actions.
-export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted, onFix, children }: {
+// onSyncError: an edit the server rejected after the card let it go (the Place was deleted, or the Member removed).
+export function PlaceCard({ db, tripId, email, memberEmails, place, interests, onDeleted, onFix, onSyncError, children }: {
   db: Firestore;
   tripId: string;
   email: string;
@@ -194,12 +195,13 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
   interests: Interest[];
   onDeleted: () => void;
   onFix: (mode: FixMode) => void;
+  onSyncError: (name: string, e: unknown) => void;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const failed = (what: string) => (e: unknown) => setError(`Could not ${what}: ${errorText(e)}`);
-  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "places", place.id, email, fields), failed);
+  const { flip, notice } = useFlip((fields) => editChild(db, tripId, "places", place.id, email, fields), (e) => onSyncError(place.name, e));
   const look = pinLook(place, interests);
   const known = interests.some((i) => i.id === place.interestId);
 
@@ -211,15 +213,18 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
         interests={interests}
         initial={{ name: place.name, interestId: known ? place.interestId : "", note: place.note ?? "", ...ratingFields(place.rating) }}
         onCancel={() => setEditing(false)}
-        onSave={(fields) =>
-          editChild(db, tripId, "places", place.id, email, { ...fields, rating: fields.rating ?? deleteField() }).then(() => setEditing(false))
-        }
+        // Not awaited: offline the write resolves only once signal returns, so the form closes as soon as Firestore has it.
+        onSave={async (fields) => {
+          editChild(db, tripId, "places", place.id, email, { ...fields, rating: fields.rating ?? deleteField() }).catch((e) => onSyncError(place.name, e));
+          setEditing(false);
+        }}
       />
     );
 
   return (
     <article className="sheet place-card">
       <h2>{place.name}</h2>
+      {place.pending && <p className="unsynced">Not synced</p>}
       <p>
         <span className="glyph" style={{ background: look.color }} aria-hidden>
           {look.glyph}
@@ -310,7 +315,9 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
                 <span className="glyph" style={{ background: look.color }} aria-hidden>
                   {look.glyph}
                 </span>
-                <strong>{p.name}</strong>
+                <strong>
+                  {p.name} {p.pending && <span className="unsynced">not synced</span>}
+                </strong>
                 <small>{minutes(p.id) && <Min text={minutes(p.id)!} />}</small>
                 <small>
                   {p.rating && (

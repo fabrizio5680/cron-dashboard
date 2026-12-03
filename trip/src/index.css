@@ -317,6 +317,28 @@ input[type="checkbox"] {
 .notice .link {
   margin-left: 8px;
 }
+/* Offline: a small dark chip over the top of the page, like Google Maps' own snackbars; it never takes a tap. */
+.offline-banner {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  margin: 0;
+  padding: 6px 16px;
+  border-radius: 8px;
+  color: #f2f2f2;
+  background: #303030;
+  box-shadow: var(--elev);
+  font-size: 14px;
+  pointer-events: none;
+}
+/* An edit this device saved that the server hasn't confirmed yet. */
+.unsynced {
+  color: var(--warning);
+  font-size: 12px;
+  font-weight: 500;
+}
 .sheet {
   display: flex;
   flex-direction: column;

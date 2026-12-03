@@ -20,13 +20,15 @@ export function Glyph({ name, color }: { name: string; color: string }) {
   );
 }
 
-export function InterestsPanel({ db, tripId, email, memberEmails, interests, placeInterestIds }: {
+// onSyncError: a rename the server rejected after the sheet closed.
+export function InterestsPanel({ db, tripId, email, memberEmails, interests, placeInterestIds, onSyncError }: {
   db: Firestore;
   tripId: string;
   email: string;
   memberEmails: string[];
   interests: Interest[];
   placeInterestIds: (string | undefined)[];
+  onSyncError: (name: string, e: unknown) => void;
 }) {
   // By id, so the sheet shows the live doc (its footer included) and closes if someone else deletes it.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -42,7 +44,11 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
         others={interests.filter((i) => i.id !== editing.id)}
         footer={editFooter({ ...editing, memberEmails, now: new Date() })}
         usedBy={placeInterestIds.filter((id) => id === editing.id).length}
-        onSave={(fields) => editChild(db, tripId, "interests", editing.id, email, fields).then(() => setEditingId(null))}
+        // Not awaited: offline the write resolves only once signal returns, so the sheet closes as soon as Firestore has it.
+        onSave={async (fields) => {
+          editChild(db, tripId, "interests", editing.id, email, fields).catch((e) => onSyncError(editing.name, e));
+          setEditingId(null);
+        }}
         onDelete={() => deleteChild(db, tripId, "interests", editing.id).then(() => setEditingId(null))}
         onCancel={() => setEditingId(null)}
       />

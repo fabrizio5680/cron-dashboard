@@ -100,6 +100,7 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
             <span className="stay-name">
               <strong>{stay.name}</strong>
               {stay.booked && <small className="booked">✓ Booked</small>}
+              {stay.pending && <small className="unsynced">not synced</small>}
               {best?.stay.id === stay.id && best.near > 0 && <small className="best">Best placed</small>}
             </span>
             {unavailable(s) ? (
