@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
-import { readChild } from "./children";
+import { readChild, type SyncErrorHandler } from "./children";
 import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays, rankStays } from "./comparison/ranking";
@@ -9,8 +9,10 @@ import { useMatrix, type MatrixState } from "./comparison/useMatrix";
 import { errorText } from "./errorText";
 import { HERE_ID, HERE_KEY, metres, NEAR_METRES, resumeHere, useHere } from "./here";
 import { useGoogle, type LatLng, type Mode } from "./google/adapter";
+import { InstallItem } from "./install";
 import { InterestsPanel, type Interest } from "./interests/InterestsPanel";
 import { MembersPanel } from "./members/MembersPanel";
+import { SignalButton, useOnline } from "./online";
 import { pinLook, type Place } from "./places/places";
 import { placeOrder, saveSort, savedSort, sortFor, type PlaceSort } from "./places/placeOrder";
 import { AddPlace, InterestChips, PlaceCard, PlaceList } from "./places/PlacesPanel";
@@ -58,6 +60,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   // The Place list sort a Member picked on this device (null: the default). Never written to Firestore.
   const [placeSort, setPlaceSort] = useState<PlaceSort | null>(() => savedSort(id));
   const google = useGoogle();
+  const online = useOnline();
   const phone = usePhone();
   // Items whose refresh this open of the Trip already started, so a snapshot doesn't start it again.
   const refreshing = useRef(new Set<string>());
@@ -98,6 +101,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   const withHere = (stays: MatrixState, mine: MatrixState): MatrixState => ({
     minutes: { ...stays.minutes, ...mine.minutes },
     pending: stays.pending || mine.pending,
+    offline: stays.offline || mine.offline,
     error: stays.error ?? mine.error,
     retry: () => (stays.retry(), mine.retry()),
   });
@@ -160,8 +164,9 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     [db, id],
   );
 
-  // Google positions over 25 days old are refreshed as soon as the Trip's items load, in any Member's client.
+  // Google positions over 25 days old are refreshed as soon as the Trip's items load with signal, in any Member's client.
   useEffect(() => {
+    if (!online) return;
     const now = new Date();
     const items = [...(places ?? []).map((p) => ["places", p] as const), ...stays.map((s) => ["stays", s] as const)];
     for (const [kind, item] of items) {
@@ -171,7 +176,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
       refreshing.current.add(key);
       refreshPosition(db, google, id, kind, item, state === "expired").catch((e) => setNotice(`Could not refresh ${item.name}: ${errorText(e)}`));
     }
-  }, [db, google, id, places, stays]);
+  }, [db, google, id, places, stays, online]);
 
   // The row of the open card, whether opened from the row or a pin, scrolls into view. On a phone the card takes the
   // sheet instead, and opens at its top rather than wherever the list was scrolled.
@@ -185,7 +190,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   if (!trip || !places) return null;
 
   // An offline-allowed edit the server turned down once it arrived; Firestore has already rolled the local copy back.
-  const syncFailed = (name: string, e: unknown) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
+  const syncFailed: SyncErrorHandler = (name, e) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
   // Resolves false on failure, after showing it.
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {
@@ -305,23 +310,24 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         </button>
         {panel === "menu" && (
           <nav className="menu" onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
-            <button
+            <SignalButton
               onClick={() => {
                 setPanel(null);
                 if (camera.current) run(() => updateTrip(db, id, camera.current!), "View saved");
               }}
             >
               Save this view
-            </button>
+            </SignalButton>
             <button onClick={() => setPanel("members")}>Members</button>
             <button onClick={() => setPanel("interests")}>Interests</button>
-            <button onClick={() => setPanel("settings")}>Trip settings</button>
+            <SignalButton onClick={() => setPanel("settings")}>Trip settings</SignalButton>
             <hr />
+            <InstallItem />
             <button onClick={onSignOut}>Sign out</button>
             {trip.createdBy === email && (
               <>
                 <hr />
-                <button className="danger" onClick={() => setPanel("delete")}>Delete Trip</button>
+                <SignalButton className="danger" onClick={() => setPanel("delete")}>Delete Trip</SignalButton>
               </>
             )}
           </nav>
@@ -388,16 +394,17 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
             />
             <div className="add-actions">
-              <button onClick={() => setPanel("addPlace")}>Add Place</button>
-              <button onClick={() => setPanel("addStay")}>Add Stay</button>
+              <button disabled={!online} onClick={() => setPanel("addPlace")}>Add Place</button>
+              <button disabled={!online} onClick={() => setPanel("addStay")}>Add Stay</button>
+              {!online && <small className="needs-signal">Adding needs signal</small>}
             </div>
             {unplaced.length > 0 && (
               <div aria-label="Not on the map">
                 Not on the map:{" "}
                 {unplaced.map((u) => (
-                  <button key={pinId(u)} onClick={() => fix(u.kind, u.id, u.name, "change")}>
+                  <SignalButton key={pinId(u)} onClick={() => fix(u.kind, u.id, u.name, "change")}>
                     Place again: {u.name}
-                  </button>
+                  </SignalButton>
                 ))}
               </div>
             )}
@@ -522,13 +529,13 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               const m = selected ? minutesOf(matrices[mode].minutes, selected.id, p.id) : undefined;
               return {
                 id: pinId({ kind: "places", id: p.id }), name: p.name, caption: p.name, position: p.position, ...pinLook(p, interests), label: label(p.id),
-                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined, locked: p.locked,
+                pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined, locked: p.locked || !online,
               };
             }),
             // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
             // Places, and the Stay the minutes are measured from is drawn larger.
             ...placedStays.map((s) => ({
-              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", locked: s.locked,
+              id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", locked: s.locked || !online,
               ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
               ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),
@@ -554,8 +561,10 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             const { kind, id: itemId } = pinRef(pin);
             return run(() => movePin(db, id, kind, itemId, email, at), "Pin moved");
           }}
+          // Offline no tap places anything: a create or a move opened online must not queue once signal drops.
           onTap={
-            adding ? (position) => placeDraft({ position }, true)
+            !online ? undefined
+            : adding ? (position) => placeDraft({ position }, true)
             : fixing && fixing.mode !== "change" ? (position) => placed(fixing, { position })
             : undefined
           }
@@ -605,9 +614,9 @@ function DeleteTrip({ name, onDelete, onCancel }: { name: string; onDelete: () =
         Type the Trip name <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={name} />
       </label>
       <div>
-        <button disabled={typed !== name} onClick={onDelete}>
+        <SignalButton disabled={typed !== name} onClick={onDelete}>
           Delete this Trip
-        </button>{" "}
+        </SignalButton>{" "}
         <button onClick={onCancel}>Cancel</button>
       </div>
     </div>

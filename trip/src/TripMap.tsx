@@ -4,6 +4,7 @@ import { FAKE_DRAG, FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 import { pinText } from "./pinText";
+import { useOnline } from "./online";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
 // label: a Place's minutes from the selected Stay, drawn inside the pin, greyed with a pending mark while `pending`
@@ -230,4 +231,50 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focu
   );
 }
 
-export const TripMap = import.meta.env.VITE_FAKE_GOOGLE === "1" ? FakeTripMap : GoogleTripMap;
+const FAKE = import.meta.env.VITE_FAKE_GOOGLE === "1";
+const MapImpl = FAKE ? FakeTripMap : GoogleTripMap;
+
+// Set once the Maps script has loaded; it never unloads, so a map shown once stays up when signal drops.
+let mapsLoaded = false;
+let mapsLoad: Promise<void> | undefined; // the load in flight or done; cleared by a failure
+
+// Loads the Maps script before <APIProvider> mounts. vis.gl keeps a failed load for the page's life (module state), so
+// the provider can't retry one; given a loaded `google.maps` it only adopts it. A failed script is removed for the retry.
+function loadMaps(): Promise<void> {
+  if (FAKE) return Promise.resolve();
+  return (mapsLoad ??= new Promise<void>((resolve, reject) => {
+    const script = document.createElement("script");
+    const callback = "__tripMapsLoaded";
+    (window as unknown as Record<string, () => void>)[callback] = resolve;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(import.meta.env.VITE_MAPS_KEY)}&loading=async&callback=${callback}`;
+    script.onerror = () => {
+      script.remove();
+      mapsLoad = undefined;
+      reject(new Error("The Maps script could not load"));
+    };
+    document.head.append(script);
+  }));
+}
+
+// The map slot: the map once Maps has loaded; "Map needs signal" while offline or after a failed load. A failed or never
+// tried load runs again on the `online` event, without a reload.
+export function TripMap(props: Props) {
+  const online = useOnline();
+  const [state, setState] = useState<"loading" | "failed" | "ready">(mapsLoaded ? "ready" : "loading");
+  useEffect(() => {
+    if (!online || mapsLoaded) return;
+    let live = true;
+    loadMaps().then(
+      () => {
+        mapsLoaded = true;
+        if (live) setState("ready");
+      },
+      () => live && setState("failed"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [online]);
+  if (state === "ready") return <MapImpl {...props} />;
+  return <div className="map-needs-signal">{(!online || state === "failed") && "Map needs signal"}</div>;
+}

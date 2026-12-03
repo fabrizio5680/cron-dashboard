@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useGoogle, type LatLng, type Mode } from "../google/adapter";
+import { useOnline } from "../online";
 import type { Minutes } from "./ranking";
 
 type Point = { id: string; position: LatLng };
 // minutes: the latest result, kept while a new one is pending and after it fails, so the map never goes blank.
 // retry: asks Google again after a failure (a failed run is not memoised).
-export type MatrixState = { minutes: Minutes; pending: boolean; error?: string; retry: () => void };
+// offline: no signal and nothing for this run in session memory; it reruns by itself on the `online` event.
+export type MatrixState = { minutes: Minutes; pending: boolean; offline?: boolean; error?: string; retry: () => void };
 
 // One Routes matrix (Stays × Places) for one mode. It reruns only when a position or the departure changes, and
 // results are memoised for this session by mode, departure and positions, so returning to an earlier transit
@@ -15,12 +17,15 @@ export function useMatrix(mode: Mode, stays: Point[], places: Point[], departure
   const memo = useRef(new Map<string, Promise<Minutes>>());
   const at = (ps: Point[]) => ps.map((p) => [p.id, p.position.lat, p.position.lng]);
   const key = JSON.stringify([mode, departure?.toISOString(), at(stays), at(places)]);
-  const [result, setResult] = useState<{ key?: string; minutes: Minutes; error?: string }>({ minutes: {} });
+  const [result, setResult] = useState<{ key?: string; minutes: Minutes; offline?: boolean; error?: string }>({ minutes: {} });
   const [attempt, setAttempt] = useState(0);
+  const online = useOnline();
 
   useEffect(() => {
     let live = true;
     let run = memo.current.get(key);
+    // No minutes rather than another run's stale ones.
+    if (!run && !online) return setResult({ key, minutes: {}, offline: true });
     if (!run) {
       run = !stays.length || !places.length
         ? Promise.resolve({})
@@ -37,12 +42,13 @@ export function useMatrix(mode: Mode, stays: Point[], places: Point[], departure
     return () => {
       live = false;
     };
-    // `key` captures everything the effect reads; `attempt` reruns it on retry.
-  }, [key, attempt]);
+    // `key` captures everything the effect reads; `attempt` reruns it on retry, `online` when signal comes back.
+  }, [key, attempt, online]);
 
   const retry = () => {
     setResult((old) => ({ minutes: old.minutes })); // pending again until the new run answers
     setAttempt((n) => n + 1);
   };
-  return { minutes: result.minutes, pending: result.key !== key, error: result.key === key ? result.error : undefined, retry };
+  const now = result.key === key;
+  return { minutes: result.minutes, pending: !now, offline: now && result.offline, error: now ? result.error : undefined, retry };
 }

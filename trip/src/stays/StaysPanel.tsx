@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
-import { addChild, deleteChild, editChild } from "../children";
+import { addChild, deleteChild, editChild, saveQueued, type SyncErrorHandler } from "../children";
 import { editFooter } from "../editFooter";
 import { errorText } from "../errorText";
 import type { LatLng } from "../google/adapter";
@@ -61,6 +61,7 @@ export function AddStay({ db, tripId, email, dates, near, draft, onDraft, onAdde
   return (
     <StayForm
       title="New Stay"
+      needsSignal
       source={draft.googlePlaceId
         ? <><Icon d={ICON.place} /> On Google{draft.address && ` · ${draft.address}`}</>
         : <><Icon d={ICON.touch} /> A pin you dropped on the map</>}
@@ -86,12 +87,13 @@ function linkFacts(link: string) {
   );
 }
 
-function StayForm({ title, source, initial, onSave, onCancel }: {
+function StayForm({ title, source, initial, onSave, onCancel, needsSignal }: {
   title: string;
   source?: ReactNode;
   initial: Form;
   onSave: (f: Form) => Promise<unknown>;
   onCancel: () => void;
+  needsSignal?: boolean;
 }) {
   const [f, setF] = useState(initial);
   const [errors, setErrors] = useState<Errors>({});
@@ -154,7 +156,7 @@ function StayForm({ title, source, initial, onSave, onCancel }: {
         <textarea value={f.note} onChange={set("note")} rows={2} placeholder="Check-in time, door code, who booked it" />
       </Field>
       {error && <p role="alert" className="field-error">{error}</p>}
-      <FormActions onCancel={onCancel} />
+      <FormActions onCancel={onCancel} needsSignal={needsSignal} />
     </form>
   );
 }
@@ -169,7 +171,7 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
   stay: Stay;
   onDeleted: () => void;
   onFix: (mode: FixMode) => void;
-  onSyncError: (name: string, e: unknown) => void;
+  onSyncError: SyncErrorHandler;
 }) {
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -188,11 +190,7 @@ export function StayCard({ db, tripId, email, memberEmails, stay, onDeleted, onF
           total: totalPriceCents === undefined ? "" : String(totalPriceCents / 100), note: stay.note ?? "",
         }}
         onCancel={() => setEditing(false)}
-        // Not awaited: offline the write resolves only once signal returns, so the form closes as soon as Firestore has it.
-        onSave={async (f) => {
-          editChild(db, tripId, "stays", stay.id, email, stayDoc(f, deleteField)).catch((e) => onSyncError(stay.name, e));
-          setEditing(false);
-        }}
+        onSave={async (f) => saveQueued(editChild(db, tripId, "stays", stay.id, email, stayDoc(f, deleteField)), stay.name, onSyncError, () => setEditing(false))}
       />
     );
 

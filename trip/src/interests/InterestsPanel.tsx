@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { Firestore } from "firebase/firestore";
-import { addChild, deleteChild, editChild } from "../children";
+import { addChild, deleteChild, editChild, saveQueued, type SyncErrorHandler } from "../children";
 import { editFooter, type Authorship } from "../editFooter";
+import { SignalButton } from "../online";
 import { clashWith, glyphFor, PALETTE, pickColour } from "./colour";
 
 export type Interest = Authorship & { id: string; name: string; color: string };
@@ -28,7 +29,7 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
   memberEmails: string[];
   interests: Interest[];
   placeInterestIds: (string | undefined)[];
-  onSyncError: (name: string, e: unknown) => void;
+  onSyncError: SyncErrorHandler;
 }) {
   // By id, so the sheet shows the live doc (its footer included) and closes if someone else deletes it.
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -44,11 +45,7 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
         others={interests.filter((i) => i.id !== editing.id)}
         footer={editFooter({ ...editing, memberEmails, now: new Date() })}
         usedBy={placeInterestIds.filter((id) => id === editing.id).length}
-        // Not awaited: offline the write resolves only once signal returns, so the sheet closes as soon as Firestore has it.
-        onSave={async (fields) => {
-          editChild(db, tripId, "interests", editing.id, email, fields).catch((e) => onSyncError(editing.name, e));
-          setEditingId(null);
-        }}
+        onSave={async (fields) => saveQueued(editChild(db, tripId, "interests", editing.id, email, fields), editing.name, onSyncError, () => setEditingId(null))}
         onDelete={() => deleteChild(db, tripId, "interests", editing.id).then(() => setEditingId(null))}
         onCancel={() => setEditingId(null)}
       />
@@ -85,7 +82,7 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
         <label>
           New Interest <input value={name} onChange={(e) => setName(e.target.value)} required />
         </label>{" "}
-        <button type="submit">Add</button>
+        <SignalButton type="submit">Add</SignalButton>
       </form>
       {error && <p role="alert">{error}</p>}
     </section>
@@ -146,9 +143,9 @@ function InterestSheet({ interest, others, footer, usedBy, onSave, onDelete, onC
       {error && <p role="alert">{error}</p>}
       <div>
         <button type="submit">Save</button>{" "}
-        <button type="button" onClick={remove}>
+        <SignalButton type="button" onClick={remove}>
           Delete
-        </button>{" "}
+        </SignalButton>{" "}
         <button type="button" onClick={onCancel}>
           Cancel
         </button>

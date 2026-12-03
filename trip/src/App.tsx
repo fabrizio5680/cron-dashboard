@@ -3,10 +3,12 @@ import { getRedirectResult, onAuthStateChanged, signOut, type Auth, type User } 
 import { collection, doc, getDoc, onSnapshot, query, where, type Firestore } from "firebase/firestore";
 import { copyInterests } from "./children";
 import { dateRange } from "./dates";
+import { InstallItem } from "./install";
+import { SignalButton } from "./online";
 import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
-import { byStartDate, createTrip, type Trip } from "./trips";
+import { byStartDate, createTrip, preloads, type Trip } from "./trips";
 
 // The only routes: "/" (Trip list) and "/trips/<id>" (Trip view or no-access). Links are full page loads.
 const tripPath = (id: string) => `/trips/${id}`;
@@ -45,7 +47,7 @@ export function App({ auth, db }: { auth: Auth; db: Firestore }) {
     <main className="center">
       <header className="list-bar">
         <h1>Your Trips</h1>
-        <span>{email}</span> <button className="text" onClick={out}>Sign out</button>
+        <span>{email}</span> <InstallItem className="text" /> <button className="text" onClick={out}>Sign out</button>
       </header>
       <TripList db={db} email={email} />
     </main>
@@ -82,6 +84,17 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
       ),
     [db, email],
   );
+  // Listening keeps the lists of current and upcoming Trips in the offline cache, so they open with no signal. The list
+  // unmounts on sign-out, which stops them.
+  const preloadIds = trips?.filter((t) => preloads(t, new Date())).map((t) => t.id) ?? [];
+  // A new array each render, so the effect keys on the ids it holds: listeners restart only when that set changes.
+  const preloadKey = JSON.stringify(preloadIds);
+  useEffect(() => {
+    const stops = preloadIds.flatMap((id) =>
+      ["interests", "places", "stays"].map((kind) => onSnapshot(collection(db, "trips", id, kind), () => {}, () => {})),
+    );
+    return () => stops.forEach((stop) => stop());
+  }, [db, preloadKey]);
   // The rules let only those on the allowlist read it, so a successful read is the permission check.
   useEffect(() => {
     getDoc(doc(db, "config/tripCreators")).then(() => setCanCreate(true), () => setCanCreate(false));
@@ -92,7 +105,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   return (
     <>
       {canCreate && !creating && (
-        <button
+        <SignalButton
           className="primary"
           onClick={() => {
             createdId.current = null; // a new form creates a new Trip
@@ -101,7 +114,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
           }}
         >
           New Trip
-        </button>
+        </SignalButton>
       )}
       {creating && (
         <TripForm

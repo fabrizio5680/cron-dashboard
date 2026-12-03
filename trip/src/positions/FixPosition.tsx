@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { errorText } from "../errorText";
 import { useGoogle, type LatLng, type PlaceHit } from "../google/adapter";
 import { FormHead, Icon, ICON } from "../form";
+import { SignalButton, useOnline } from "../online";
 import type { Draft, PositionKind } from "./positions";
 
 // The first step of adding a Place or a Stay: pick a Google search hit, or tap the map (TripView passes the tap on).
@@ -45,16 +46,16 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
           <Icon d={ICON.search} />
           <input type="search" aria-label="Search Places" placeholder={`Search Google for the ${what === "Place" || what === "Stay" ? what : "place"}`} value={query} onChange={(e) => setQuery(e.target.value)} />
         </span>
-        <button type="submit" className="primary">
+        <SignalButton type="submit" className="primary">
           Search
-        </button>
+        </SignalButton>
       </form>
       {hits?.length === 0 && <p className="field-hint">No matches. Try another name, or tap the map instead.</p>}
       {hits && hits.length > 0 && (
         <ul className="hits">
           {hits.map((h) => (
             <li key={h.id}>
-              <button
+              <SignalButton
                 aria-label={h.label}
                 onClick={() =>
                   attempt(async () => {
@@ -67,7 +68,7 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
                 <Icon d={ICON.place} />
                 <span>{h.name}</span>
                 <small>{address(h)}</small>
-              </button>
+              </SignalButton>
             </li>
           ))}
         </ul>
@@ -87,7 +88,7 @@ export function PickPosition({ label, what, near, onDraft, onCancel, initialQuer
 export type FixMode = "change" | "move";
 export const FixButtons = ({ onFix }: { onFix: (mode: FixMode) => void }) => (
   <>
-    <button onClick={() => onFix("change")}>Change place</button> <button onClick={() => onFix("move")}>Move pin</button>
+    <SignalButton onClick={() => onFix("change")}>Change place</SignalButton> <SignalButton onClick={() => onFix("move")}>Move pin</SignalButton>
   </>
 );
 
@@ -102,6 +103,7 @@ export function FixPosition({ fixing, near, onMode, onDraft, onCancel }: {
   onDraft: (d: Draft) => void;
   onCancel: () => void;
 }) {
+  const online = useOnline();
   if (fixing.mode === "change")
     return (
       <PickPosition
@@ -111,12 +113,12 @@ export function FixPosition({ fixing, near, onMode, onDraft, onCancel }: {
         initialQuery={fixing.name}
         onDraft={onDraft}
         onCancel={onCancel}
-        alternative={<button className="link" onClick={() => onMode("hand")}>Not on Google: place by hand</button>}
+        alternative={<SignalButton className="link" onClick={() => onMode("hand")}>Not on Google: place by hand</SignalButton>}
       />
     );
   return (
     <section className="sheet item-form" aria-label={`Place ${fixing.name} by hand`}>
-      <FormHead title={fixing.mode === "move" ? `Move ${fixing.name}` : `Place ${fixing.name} by hand`} source={<><Icon d={ICON.touch} /> Tap the map where {fixing.name} is.</>} />
+      <FormHead title={fixing.mode === "move" ? `Move ${fixing.name}` : `Place ${fixing.name} by hand`} source={online ? <><Icon d={ICON.touch} /> Tap the map where {fixing.name} is.</> : "Placing needs signal"} />
       <div className="form-actions">
         <button type="button" className="text" onClick={onCancel}>
           Cancel
