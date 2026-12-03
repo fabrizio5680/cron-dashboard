@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { signIn, wipe } from "./emulator";
+import { fakeStandalone, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -23,12 +23,7 @@ test("the installed app hides Install app", async ({ page }) => {
   await page.goto("/");
   await signIn(page, "ana@example.com");
   await expect(page.getByText("No Trips yet")).toBeVisible();
-  // Emulate display-mode: standalone (Playwright's emulateMedia has no display-mode).
-  await page.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (q: string) =>
-      /display-mode:\s*standalone/.test(q) ? ({ ...real(q), matches: true, media: q } as MediaQueryList) : real(q);
-  });
+  await fakeStandalone(page);
   await page.reload();
   await expect(page.getByText("No Trips yet")).toBeVisible();
 

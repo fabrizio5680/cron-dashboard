@@ -1,6 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from "react";
 import { deleteField, type Firestore } from "firebase/firestore";
-import { addChild, deleteChild, editChild } from "../children";
+import { addChild, deleteChild, editChild, saveQueued, type SyncErrorHandler } from "../children";
 import { DeleteButton } from "../DeleteButton";
 import { editFooter } from "../editFooter";
 import { errorText } from "../errorText";
@@ -197,7 +197,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
   interests: Interest[];
   onDeleted: () => void;
   onFix: (mode: FixMode) => void;
-  onSyncError: (name: string, e: unknown) => void;
+  onSyncError: SyncErrorHandler;
   children?: ReactNode;
 }) {
   const [editing, setEditing] = useState(false);
@@ -215,11 +215,9 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
         interests={interests}
         initial={{ name: place.name, interestId: known ? place.interestId : "", note: place.note ?? "", ...ratingFields(place.rating) }}
         onCancel={() => setEditing(false)}
-        // Not awaited: offline the write resolves only once signal returns, so the form closes as soon as Firestore has it.
-        onSave={async (fields) => {
-          editChild(db, tripId, "places", place.id, email, { ...fields, rating: fields.rating ?? deleteField() }).catch((e) => onSyncError(place.name, e));
-          setEditing(false);
-        }}
+        onSave={async (fields) =>
+          saveQueued(editChild(db, tripId, "places", place.id, email, { ...fields, rating: fields.rating ?? deleteField() }), place.name, onSyncError, () => setEditing(false))
+        }
       />
     );
 

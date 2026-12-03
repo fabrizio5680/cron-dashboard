@@ -3,7 +3,7 @@ import { useSyncExternalStore, type ComponentProps } from "react";
 // Whether the device has signal: the Offline banner, the disabled actions, the map retry and the position refresh read it.
 // shortcut: navigator.onLine says the network link is up, not that Firestore is reachable; upgrade to Firestore snapshot
 // `fromCache` metadata if captive portals mislead it.
-export const isOnline = () => navigator.onLine;
+const isOnline = () => navigator.onLine;
 
 const subscribe = (changed: () => void) => {
   addEventListener("online", changed);

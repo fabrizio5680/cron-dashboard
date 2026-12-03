@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { seedTrip, signIn, wipe } from "./emulator";
+import { fakeStandalone, seedTrip, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
@@ -22,12 +22,7 @@ test("a Member signs in with Google, sees an empty Trip list, and signs out", as
 
 test("in the installed app, sign-in redirects to Google and back instead of opening a popup", async ({ page }) => {
   await wipe();
-  // Emulate display-mode: standalone (Playwright's emulateMedia has no display-mode).
-  await page.addInitScript(() => {
-    const real = window.matchMedia.bind(window);
-    window.matchMedia = (q: string) =>
-      /display-mode:\s*standalone/.test(q) ? ({ ...real(q), matches: true, media: q } as MediaQueryList) : real(q);
-  });
+  await fakeStandalone(page);
   await page.goto("/");
   let popup = false;
   page.on("popup", () => (popup = true));

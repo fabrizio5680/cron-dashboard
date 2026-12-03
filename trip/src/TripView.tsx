@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
-import { readChild } from "./children";
+import { readChild, type SyncErrorHandler } from "./children";
 import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays, rankStays } from "./comparison/ranking";
@@ -190,7 +190,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
   if (!trip || !places) return null;
 
   // An offline-allowed edit the server turned down once it arrived; Firestore has already rolled the local copy back.
-  const syncFailed = (name: string, e: unknown) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
+  const syncFailed: SyncErrorHandler = (name, e) => setNotice(`Couldn't sync your edit to ${name}: ${errorText(e)}`);
   // Resolves false on failure, after showing it.
   const run = async (what: () => Promise<unknown>, done: string) => {
     try {

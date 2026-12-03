@@ -19,6 +19,16 @@ export const addChild = (db: Firestore, tripId: string, kind: ChildKind, email: 
 export const editChild = (db: Firestore, tripId: string, kind: ChildKind, id: string, email: string, fields: object) =>
   updateDoc(doc(db, "trips", tripId, kind, id), { ...fields, editedBy: email, editedAt: serverTimestamp() });
 
+// Told about an edit the server rejected after its form closed (the item was deleted, or the Member removed).
+export type SyncErrorHandler = (name: string, e: unknown) => void;
+
+// Saves a Member edit without awaiting it: offline the write resolves only once signal returns, so the form closes as
+// soon as Firestore has it, and a later rejection goes to onSyncError under the item's name.
+export function saveQueued(edit: Promise<unknown>, name: string, onSyncError: SyncErrorHandler, close: () => void) {
+  edit.catch((e) => onSyncError(name, e));
+  close();
+}
+
 export const deleteChild = (db: Firestore, tripId: string, kind: ChildKind, id: string) => deleteDoc(doc(db, "trips", tripId, kind, id));
 
 // A listener doc as a plain object with its id; a pending server time reads as an estimate, editedAt and positionFetchedAt as Dates.

@@ -86,14 +86,15 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
   );
   // Listening keeps the lists of current and upcoming Trips in the offline cache, so they open with no signal. The list
   // unmounts on sign-out, which stops them.
-  const preloadIds = trips?.filter((t) => preloads(t, new Date())).map((t) => t.id).join(" ") ?? "";
+  const preloadIds = trips?.filter((t) => preloads(t, new Date())).map((t) => t.id) ?? [];
+  // A new array each render, so the effect keys on the ids it holds: listeners restart only when that set changes.
+  const preloadKey = JSON.stringify(preloadIds);
   useEffect(() => {
-    if (!preloadIds) return;
-    const stops = preloadIds.split(" ").flatMap((id) =>
+    const stops = preloadIds.flatMap((id) =>
       ["interests", "places", "stays"].map((kind) => onSnapshot(collection(db, "trips", id, kind), () => {}, () => {})),
     );
     return () => stops.forEach((stop) => stop());
-  }, [db, preloadIds]);
+  }, [db, preloadKey]);
   // The rules let only those on the allowlist read it, so a successful read is the permission check.
   useEffect(() => {
     getDoc(doc(db, "config/tripCreators")).then(() => setCanCreate(true), () => setCanCreate(false));
