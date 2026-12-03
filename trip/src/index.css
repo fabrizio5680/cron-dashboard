@@ -554,6 +554,15 @@ input[type="checkbox"] {
   box-sizing: border-box;
   background: var(--panel);
 }
+/* The map slot with no map: the map's grey, with a quiet line in the middle. */
+.map-needs-signal {
+  height: 100%;
+  display: grid;
+  place-content: center;
+  background: var(--panel);
+  color: var(--ink-3);
+  font-size: 14px;
+}
 .glyph {
   display: inline-grid;
   place-content: center;
