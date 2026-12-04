@@ -158,9 +158,9 @@ test.describe("mobile", () => {
     await open(page);
     const handle = page.getByRole("button", { name: "Lists" });
     await expect(handle).toHaveAttribute("aria-expanded", "false");
-    // Peek is one line: the selected Stay's score. The chips and Add actions wait in half.
+    // Peek is one line: the selected Stay's score. The Add actions wait in half.
     await expect(page.getByRole("button", { name: /^The Savoy · 2 of 3 within 15 minutes/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Coffeeshop", exact: true })).toBeHidden();
+    await expect(page.getByRole("button", { name: "Add Place" })).toBeHidden();
     await expect(placeList(page)).toBeHidden();
 
     // On a phone a card opens in the sheet, not over the map; Close returns to where the sheet was.
@@ -189,5 +189,60 @@ test.describe("mobile", () => {
     await page.getByRole("button", { name: "Add Place" }).click();
     await expect(handle).toHaveAttribute("aria-expanded", "true");
     await expect(page.getByLabel("Search Places")).toBeVisible();
+  });
+
+  test("the sheet's band carries the Trip's header and peek line, and at half the travel mode", async ({ page }) => {
+    await open(page);
+    const band = page.getByRole("banner");
+    const walk = page.getByRole("button", { name: "Walk", exact: true });
+    // No bar floats over the map: the band tops the sheet, low on the screen.
+    expect((await band.boundingBox())!.y).toBeGreaterThan(400);
+    await expect(band.getByRole("link", { name: "Trips" })).toBeVisible();
+    await expect(band.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
+    await expect(band.getByRole("button", { name: "Trip menu" })).toBeVisible();
+    await expect(band.getByRole("button", { name: /^The Savoy · 2 of 3 within 15 minutes/ })).toBeVisible();
+    await expect(walk).toBeHidden();
+
+    await page.getByRole("button", { name: "Lists" }).click();
+    await expect(band.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
+    await expect(band.getByRole("button", { name: /^The Savoy ·/ })).toBeHidden();
+    // The mode control continues the band, straight under the Trip's name.
+    await expect(walk).toBeVisible();
+    const b = (await band.boundingBox())!;
+    expect((await walk.boundingBox())!.y - (b.y + b.height)).toBeLessThan(24);
+  });
+
+  test("the Interest chips sit in one row across the top of the map and toggle an Interest", async ({ page }) => {
+    await open(page);
+    const coffee = page.locator(".trip-map").getByRole("button", { name: "Coffeeshop", exact: true });
+    await expect(coffee).toBeVisible();
+    const box = (await coffee.boundingBox())!;
+    expect(box.y).toBeLessThan(60);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    // "Minutes from …" sits under the row.
+    const minutes = page.getByRole("status").filter({ hasText: "Minutes from" });
+    expect((await minutes.boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height);
+
+    await coffee.click();
+    await expect(coffee).toHaveAttribute("aria-pressed", "false");
+    await expect(page.getByRole("button", { name: /^Pin: Rookies/ })).toHaveCount(0);
+    await coffee.click();
+    await expect(page.getByRole("button", { name: /^Pin: Rookies/ })).toHaveCount(1);
+  });
+
+  test("the Trip menu opens from the keyboard, whole on screen, at peek and at half", async ({ page }) => {
+    await open(page);
+    const menuButton = page.getByRole("button", { name: "Trip menu" });
+    for (const grow of [false, true]) {
+      if (grow) await page.getByRole("button", { name: "Lists" }).click();
+      await menuButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(menuButton).toHaveAttribute("aria-expanded", "true");
+      for (const item of ["Save this view", "Members", "Sign out", "Delete Trip"])
+        await expect(page.getByRole("button", { name: item })).toBeInViewport({ ratio: 1 });
+      await page.getByRole("button", { name: "Members" }).focus();
+      await page.keyboard.press("Escape");
+      await expect(menuButton).toHaveAttribute("aria-expanded", "false");
+    }
   });
 });

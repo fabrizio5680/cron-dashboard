@@ -1,6 +1,6 @@
 # 29: Phone Trip view: header in the sheet band, Interest chips on the map
 
-Status: ready-for-agent
+Status: resolved
 Blocked by: none
 Design: `.impeccable/surfaces/trip-src-tripview-tsx.md` (FIRST VIEWPORT), `trip/DESIGN.md` (Known gaps), prototype https://claude.ai/artifact/WoQYTnvRCz7dxrjaxcLKji (Main)
 
@@ -21,3 +21,7 @@ Design: `.impeccable/surfaces/trip-src-tripview-tsx.md` (FIRST VIEWPORT), `trip/
 - The existing suites pass, with selectors updated where elements moved.
 - Fresh real-Google captures at peek and half (see the learning on reviewing the trip map's look) match the prototype's Main board.
 - `trip/DESIGN.md` Known gaps no longer lists this.
+
+## Comments
+
+2026-12-04, implemented. On a phone the bar (`.trip-bar`) is now the sheet's band in its own grid row: grip, back link, Trip name, Trip menu, and the peek line at peek. At half the Walk/Cycle/Transit chips, still in `ComparisonPanel`, continue the band by CSS (`.comparison > .chips:first-child`), so the desktop markup is unchanged. The Interest chips render in `.map-interests` over the map on a phone only. The Trip menu is `position: fixed` at the top right on a phone, so it shows whole at either height. e2e: three new phone tests in `trip/e2e/lists.spec.ts`. Real-Google captures at peek and half were checked against the Main board. Google's Route Matrix was busy during the capture, so the rows read "Times unavailable". The prototype's segmented-control look and the dates line under the name were not carried over.

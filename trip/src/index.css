@@ -220,12 +220,12 @@ input[type="checkbox"] {
   z-index: 2;
 }
 /* On the band, buttons sit on a white wash and keep ink text. */
-.trip-bar button:not(.danger, .menu button) {
+.trip-bar button:not(.danger, .menu button, .sheet-handle, .peek-summary) {
   color: var(--on-band);
   border-color: transparent;
   background: rgb(255 255 255 / 0.55);
 }
-.trip-bar button:not(.danger, .menu button):hover {
+.trip-bar button:not(.danger, .menu button, .sheet-handle, .peek-summary):hover {
   background: rgb(255 255 255 / 0.8);
 }
 .trip-bar a {
@@ -296,8 +296,8 @@ input[type="checkbox"] {
   border-bottom: none;
 }
 /* The phone sheet's handle and its peek line; the desktop column has neither. */
-.trip-panel > .sheet-handle,
-.trip-panel > .peek-summary {
+.trip-bar > .sheet-handle,
+.trip-bar > .peek-summary {
   display: none;
 }
 /* The Stay card's shared on/off facts: whole rows to tap, at least 44px, not bare boxes. */
@@ -688,6 +688,7 @@ input[type="checkbox"] {
   gap: 8px;
 }
 .trip-panel .chip,
+.map-interests .chip,
 .picker .chip {
   border: 1px solid var(--outline);
   border-radius: 8px;
@@ -700,10 +701,12 @@ input[type="checkbox"] {
   gap: 6px;
   font-weight: 500;
 }
-.trip-panel .chip:has(.glyph) {
+.trip-panel .chip:has(.glyph),
+.map-interests .chip {
   padding-left: 4px;
 }
 .trip-panel .chip[aria-pressed="true"],
+.map-interests .chip[aria-pressed="true"],
 .picker .chip[aria-pressed="true"] {
   background: var(--tonal);
   border-color: var(--band);
@@ -714,7 +717,8 @@ input[type="checkbox"] {
   opacity: 0.55;
 }
 /* An Interest filtered out reads as struck through, not only greyed. */
-.trip-panel .chip[aria-pressed="false"]:has(.glyph) {
+.trip-panel .chip[aria-pressed="false"]:has(.glyph),
+.map-interests .chip[aria-pressed="false"] {
   opacity: 0.6;
   text-decoration: line-through;
 }
@@ -1265,68 +1269,96 @@ input[type="checkbox"] {
   font-weight: 500;
 }
 
-/* Phone: the map on top and the column's content in a bottom sheet with two heights, topped by the sky band. Peek shows the grip and one line
-   (the selected Stay's score); half shows everything. */
+/* Phone: the map on top, the Interest chips across it, and a bottom sheet with two heights. The bar becomes the sheet's sky band: the grip,
+   the Trip header, then at peek one line (the selected Stay's score) and at half the travel mode, which continues the band. */
 @media (max-width: 640px) {
   .trip {
     grid-template-columns: 1fr;
-    grid-template-rows: 1fr auto;
+    grid-template-rows: 1fr auto auto;
   }
   .trip-map {
     grid-column: 1;
     grid-row: 1;
   }
   .trip-bar {
-    position: absolute;
-    top: 8px;
-    left: 8px;
+    grid-row: 2;
+    flex-wrap: wrap;
+    padding: 0 12px 12px 8px;
+    border-radius: 18px 18px 0 0;
+    /* Lifted upward only, so no shadow falls on the mode row that continues the band. */
+    box-shadow: 0 -8px 16px -8px rgb(16 32 46 / 0.3);
+  }
+  /* Fixed to the top of the screen so the whole menu shows at either sheet height; it scrolls only on a very short screen. */
+  .menu {
+    position: fixed;
+    top: calc(env(safe-area-inset-top) + 8px);
     right: 8px;
-    padding: 4px 4px 4px 2px;
-    border: none;
-    border-radius: 12px;
+    max-height: calc(100dvh - env(safe-area-inset-top) - 16px);
+    overflow-y: auto;
+  }
+  .map-interests {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 8px);
+    left: 0;
+    right: 0;
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .map-interests .chips {
+    flex-wrap: nowrap;
+  }
+  /* The shared chip look, thumb-sized and lifted off the map. */
+  .map-interests .chip {
+    flex: none;
+    min-height: 44px;
+    white-space: nowrap;
     box-shadow: var(--elev);
   }
-  .menu {
-    top: calc(100% + 4px);
-    right: 0;
-  }
+  /* Under the chips row. */
   .map-chip {
-    top: 72px;
+    top: calc(env(safe-area-inset-top) + 60px);
     max-width: calc(100% - 32px);
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .trip-panel {
-    grid-row: 2;
-    max-height: 55vh;
-    border-radius: 18px 18px 0 0;
-    box-shadow: 0 -4px 16px rgb(16 32 46 / 0.18);
+    grid-row: 3;
+    max-height: 45vh;
+    box-shadow: none;
   }
-  .trip-panel > .sheet-handle {
+  .trip-bar > .sheet-handle {
     display: block;
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    width: 100%;
-    height: 36px;
+    flex-basis: 100%;
+    height: 28px;
     min-height: 0;
+    margin: 0 -12px 0 -8px;
     padding: 0;
     border: none;
     border-radius: 0;
-    /* The sheet's top is the same sky band as the bar: one colour says "this is the Trip's panel". */
-    background: linear-gradient(rgb(16 32 46 / 0.5), rgb(16 32 46 / 0.5)) center / 40px 5px no-repeat, var(--band);
+    background: linear-gradient(rgb(16 32 46 / 0.5), rgb(16 32 46 / 0.5)) center / 40px 5px no-repeat;
     touch-action: none;
   }
-  .trip-panel > .peek-summary {
+  .trip-bar > .peek-summary {
     display: block;
-    width: 100%;
-    padding: 0 20px 14px;
+    flex-basis: 100%;
+    padding: 0 0 0 10px;
     border: none;
     border-radius: 0;
     min-height: 0;
     text-align: left;
     font-weight: 400;
     color: var(--on-band);
+    background: none;
+  }
+  /* The travel mode is the band's last row at half, and stays in view while the Stays scroll. With a notice above it,
+     it falls back to a plain row. The margins undo the panel's 12px 16px padding. */
+  .trip-panel > .comparison:first-child > .mode-chips {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    margin: -12px -16px 12px;
+    padding: 0 16px 12px;
     background: var(--band);
   }
   .peek-summary strong {
@@ -1339,14 +1371,14 @@ input[type="checkbox"] {
     letter-spacing: -0.02em;
     color: var(--ink);
   }
-  .trip-panel[data-sheet="peek"] > :not(.sheet-handle, .peek-summary, .notice) {
+  .trip[data-sheet="peek"] .trip-panel > :not(.notice) {
     display: none;
   }
-  .trip-panel[data-sheet="half"] > .peek-summary {
+  .trip[data-sheet="half"] .peek-summary {
     display: none;
   }
   /* An open card takes the sheet on its own; Close (or the grip) returns to the lists. */
-  .trip-panel:has(> .sheet-card) > :not(.sheet-handle, .sheet-card, .notice) {
+  .trip-panel:has(> .sheet-card) > :not(.sheet-card, .notice) {
     display: none;
   }
   .sheet-card {
@@ -1361,7 +1393,7 @@ input[type="checkbox"] {
   /* The name stays under the grip while a long card scrolls, so it's always clear whose card it is. */
   .sheet-card .place-card > h2 {
     position: sticky;
-    top: 36px;
+    top: 0;
     z-index: 1;
     align-self: stretch;
     margin-inline: -16px;

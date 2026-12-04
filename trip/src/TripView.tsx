@@ -298,9 +298,20 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         ),
       };
 
+  const sheetNow = sub || (phone && card) ? "half" : sheet;
+  const interestChips = (
+    <InterestChips
+      interests={interests}
+      hidden={hidden}
+      onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
+    />
+  );
+
   return (
-    <div className="trip">
+    <div className="trip" data-sheet={sheetNow}>
+      {/* On a phone this bar is the sheet's band: grip, Trip header, and at peek the one-line score. */}
       <header className="trip-bar">
+        <SheetHandle open={sheetNow === "half"} onSheet={(s) => (phone && card ? card.onClose() : setSheet(s))} />
         <a href="/" className="back-link">
           <Chevron /> Trips
         </a>
@@ -332,17 +343,6 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             )}
           </nav>
         )}
-      </header>
-      <div className="trip-panel" data-sheet={sub || (phone && card) ? "half" : sheet}>
-        <SheetHandle open={!!sub || !!(phone && card) || sheet === "half"} onSheet={(s) => (phone && card ? card.onClose() : setSheet(s))} />
-        {phone && card && !sub && (
-          <div className="sheet-card">
-            {card.content}
-            <button className="text" onClick={card.onClose}>
-              Close
-            </button>
-          </div>
-        )}
         {!sub && (
           // Phone only: at peek, the one line that answers "how well placed is the Stay I'm measuring from".
           <button className="peek-summary" onClick={() => setSheet("half")}>
@@ -359,6 +359,16 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
               <strong>{pinned.length} Places · {placedStays.length} Stays</strong>
             )}
           </button>
+        )}
+      </header>
+      <div className="trip-panel">
+        {phone && card && !sub && (
+          <div className="sheet-card">
+            {card.content}
+            <button className="text" onClick={card.onClose}>
+              Close
+            </button>
+          </div>
         )}
         {notice && (
           <p role="status" className="notice">
@@ -388,11 +398,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         )}
         {!sub && (
           <div className="places-bar">
-            <InterestChips
-              interests={interests}
-              hidden={hidden}
-              onToggle={(i) => setHidden(hidden.includes(i) ? hidden.filter((h) => h !== i) : [...hidden, i])}
-            />
+            {!phone && interestChips}
             <div className="add-actions">
               <button disabled={!online} onClick={() => setPanel("addPlace")}>Add Place</button>
               <button disabled={!online} onClick={() => setPanel("addStay")}>Add Stay</button>
@@ -577,6 +583,8 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           // Without a quiet Map ID there is no toggle, so nothing (not even the transit layer) is hidden.
           quiet={!googlePlaces && !!import.meta.env.VITE_MAP_ID_QUIET}
         />
+        {/* Phone: the Interest chips ride across the top of the map; the desktop keeps them in the column. */}
+        {phone && !sub && <div className="map-interests">{interestChips}</div>}
         {import.meta.env.VITE_MAP_ID_QUIET && (
           <button
             className="map-toggle"

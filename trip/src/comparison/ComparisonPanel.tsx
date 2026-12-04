@@ -143,7 +143,7 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
   const topNotBooked = groups.notBooked[0];
   return (
     <section className="comparison" aria-label="Compare Stays">
-      <div className="chips" aria-label="Travel mode">
+      <div className="chips mode-chips" aria-label="Travel mode">
         {MODES.map((m) => {
           const transit = m.mode === "TRANSIT" && mode === "TRANSIT";
           return (

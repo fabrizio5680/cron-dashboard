@@ -56,7 +56,5 @@ Reserved, never an Interest's: `bed`, `bed-check` (Stays), `walk`, `bike`, `tram
 
 ## Known gaps
 
-- The phone keeps a floating bar over the map, and the Interest chips stay in the sheet. The contract wants the
-  header and mode control in the sheet's band, with the chips across the top of the map.
 - The sheet has two heights (peek and half), not the contract's three.
 - Place/Stay forms and the Trip list only inherit tokens; they have no dedicated pass.
