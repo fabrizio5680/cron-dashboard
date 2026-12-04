@@ -1,6 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
 import { COMPARE } from "../src/google/e2e-fixtures";
+import { STAY_BLUE, STAY_GREY } from "../src/stays/stays";
 import { readDoc, seedDoc, signIn, wipe } from "./emulator";
+
+// "#0b5fa5" as the browser reports a computed colour: "rgb(11, 95, 165)".
+const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ")})`;
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // Same seed as comparison.spec.ts. Walk order with nothing booked: The Savoy, Canal flat, Aunt's place.
@@ -66,7 +70,7 @@ test("a Member books a Stay from its card, can undo it, and clears it again", as
   await expect(row(page, "Aunt's place")).toContainText("Booked");
   await expect(row(page, "Aunt's place")).toHaveAttribute("aria-pressed", "true");
   await expect(pin(page, "Aunt's place").locator('[data-pictogram="bed-check"]')).toBeVisible();
-  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(95, 99, 104)");
+  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", rgb(STAY_GREY));
   await panel(page).getByText("Not booked (2)").click();
   await expect(order(page)).toHaveText(["Aunt's place", "The Savoy", "Canal flat"]);
   await expect(row(page, "The Savoy")).not.toContainText("Booked");
@@ -81,7 +85,7 @@ test("a Member books a Stay from its card, can undo it, and clears it again", as
   await expect(panel(page).getByText(/Not booked/)).toHaveCount(0);
   await expect(order(page)).toHaveText(["The Savoy", "Canal flat", "Aunt's place"]);
   await expect(pin(page, "Aunt's place").locator('[data-pictogram="bed"]')).toBeVisible();
-  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(11, 95, 165)");
+  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", rgb(STAY_BLUE));
 });
 
 const twoBooked = { canal: { booked: true }, east: { booked: true, checkIn: "2027-05-04", checkOut: "2027-05-06" } };

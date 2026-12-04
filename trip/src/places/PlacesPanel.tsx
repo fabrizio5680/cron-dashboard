@@ -305,7 +305,10 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
       <div className="list-head" aria-hidden>
         <span>Place</span>
         <span>{minutesDisabled ? "" : "Min"}</span>
-        <span>★</span>
+        <span>
+          {/* The Rating column: the must-see star drawn as a Pictogram, not a text glyph. */}
+          <Mark glyph="" pictogram="must-see" />
+        </span>
       </div>
       <ol className="stay-list">
         {shown.map((p) => {

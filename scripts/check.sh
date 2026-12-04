@@ -15,6 +15,11 @@ if grep -rnE 'jq [^|]*--arg[^|]*"\$\((cat|<)' --include='*.sh' . --exclude-dir=n
   echo "found jq --arg with inline file content: >128KB overflows the per-argument limit" >&2; exit 1
 fi
 
+step "no emoji as icons in the trip app (draw a Pictogram: trip/src/interests/pictogram.tsx)"
+if grep -rnP '[\x{1F000}-\x{1FAFF}\x{2600}-\x{27BF}\x{2B50}\x{2B55}]' trip/src --include='*.tsx' --include='*.ts' --exclude='*.test.ts' --exclude='e2e-fixtures.ts'; then
+  echo "emoji found: user text may hold emoji, but the app's own icons are drawn Pictograms" >&2; exit 1
+fi
+
 step "shellcheck"
 shellcheck -S warning cron/*.sh cron/test/*.sh scripts/*.sh .githooks/*
 
