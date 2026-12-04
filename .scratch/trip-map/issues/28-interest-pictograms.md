@@ -1,6 +1,6 @@
 # 28: Interest colour names and Pictograms
 
-Status: ready-for-human
+Status: resolved
 Blocked by: none
 Spec: `.scratch/trip-map/spec.md` (this ticket changes it; decided with the owner on 2026-12-04)
 Decisions: `GLOSSARY.md` (Interest, Pictogram), `docs/adr/0003-interest-colours-stored-as-names.md`
@@ -75,3 +75,5 @@ Left for the owner (ready-for-human), in this order, per `docs/agents/runbook.md
 1. `firebase deploy --only firestore:trip-map` (the rules)
 2. `npm run deploy --prefix trip` (the app)
 3. `yes y | npm run migrate:interest-colours --prefix trip -- --prod` (it prints every change before asking)
+
+Rolled out 2026-12-04: master fast-forwarded to 93a2b2c; `firestore:trip-map` rules released; trip site deployed; the prod migration changed 2 Interests (Coffeeshop green + cup, Smoker-friendly bar violet + glass), and a second run found none left. The real map pin's Pictogram image is not yet checked by eye on the live site.
