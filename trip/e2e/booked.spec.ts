@@ -15,8 +15,8 @@ const seed = async (booked: { canal?: object; east?: object } = {}) => {
     name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-06", timeZone: "Europe/Amsterdam",
     memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
   });
-  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
-  await seedDoc("trips/ams/interests/bar", { name: "Smoker-friendly bar", color: "#8430ce", addedBy: ANA });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "green", addedBy: ANA });
+  await seedDoc("trips/ams/interests/bar", { name: "Smoker-friendly bar", color: "violet", addedBy: ANA });
   await seedDoc("trips/ams/places/rookies", { ...added, name: "Rookies", interestId: "coffee", position: COMPARE.places.rookies });
   await seedDoc("trips/ams/places/dampkring", { ...added, name: "Dampkring", interestId: "coffee", position: COMPARE.places.dampkring });
   await seedDoc("trips/ams/places/siberie", { ...added, name: "Siberië", interestId: "bar", position: COMPARE.places.siberie });

@@ -1,11 +1,13 @@
 import { useState } from "react";
-import type { Firestore } from "firebase/firestore";
+import { deleteField, type FieldValue, type Firestore } from "firebase/firestore";
 import { addChild, deleteChild, editChild, saveQueued, type SyncErrorHandler } from "../children";
 import { editFooter, type Authorship } from "../editFooter";
 import { SignalButton } from "../online";
-import { clashWith, glyphFor, PALETTE, pickColour } from "./colour";
+import { clashWith, glyphFor, hexFor, PALETTE, PICTOGRAMS, pickColour } from "./colour";
+import { Mark } from "./pictogram";
 
-export type Interest = Authorship & { id: string; name: string; color: string };
+// color is a colour name and pictogram a Pictogram name (colour.ts), never how they are drawn.
+export type Interest = Authorship & { id: string; name: string; color: string; pictogram?: string };
 
 // Names are unique per Trip ignoring case; the rules can't check across docs, so the app does.
 const taken = (interests: Interest[], name: string, exceptId?: string) =>
@@ -13,10 +15,10 @@ const taken = (interests: Interest[], name: string, exceptId?: string) =>
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function Glyph({ name, color }: { name: string; color: string }) {
+export function Glyph({ name, color, pictogram }: { name: string; color: string; pictogram?: string }) {
   return (
-    <span className="glyph" style={{ background: color }} aria-hidden>
-      {glyphFor(name)}
+    <span className="glyph" style={{ background: hexFor(color) }} aria-hidden>
+      <Mark glyph={glyphFor(name)} pictogram={pictogram} />
     </span>
   );
 }
@@ -69,7 +71,7 @@ export function InterestsPanel({ db, tripId, email, memberEmails, interests, pla
       <ul className="interests">
         {[...interests].sort((a, b) => a.name.localeCompare(b.name)).map((i) => (
           <li key={i.id}>
-            <Glyph name={i.name} color={i.color} /> <button onClick={() => setEditingId(i.id)}>{i.name}</button>
+            <Glyph {...i} /> <button onClick={() => setEditingId(i.id)}>{i.name}</button>
           </li>
         ))}
       </ul>
@@ -94,21 +96,28 @@ function InterestSheet({ interest, others, footer, usedBy, onSave, onDelete, onC
   others: Interest[];
   footer: string;
   usedBy: number;
-  onSave: (fields: { name: string; color: string }) => Promise<unknown>;
+  onSave: (fields: { name: string; color: string; pictogram: string | FieldValue }) => Promise<unknown>;
   onDelete: () => Promise<unknown>;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(interest.name);
   const [color, setColor] = useState(interest.color);
+  // The colour follows the Pictogram, to avoid a clash, until the Member picks one themselves.
+  const [colourPicked, setColourPicked] = useState(false);
+  const [pictogram, setPictogram] = useState(interest.pictogram ?? "");
   const [error, setError] = useState<string | null>(null);
-  const looksLike = clashWith(others, name.trim(), color);
+  const looksLike = clashWith(others, name.trim(), color, pictogram);
+  const choosePictogram = (p: string) => {
+    setPictogram(p);
+    if (!colourPicked && clashWith(others, name.trim(), color, p)) setColor(pickColour(others, name.trim(), p));
+  };
 
   const attempt = (what: () => Promise<unknown>) => what().catch((e) => setError(`Could not save: ${errorText(e)}`));
   const save = () => {
     const trimmed = name.trim();
     const clash = taken(others, trimmed);
     if (clash) return setError(`There is already an Interest named ${clash.name}`);
-    attempt(() => onSave({ name: trimmed, color }));
+    attempt(() => onSave({ name: trimmed, color, pictogram: pictogram || deleteField() }));
   };
   const remove = () => {
     if (usedBy) return setError(usedBy === 1 ? "1 Place uses this, so move it first" : `${usedBy} Places use this, so move them first`);
@@ -130,13 +139,31 @@ function InterestSheet({ interest, others, footer, usedBy, onSave, onDelete, onC
       <fieldset className="swatches">
         <legend>Colour</legend>
         {PALETTE.map((c) => (
-          <label key={c} className="swatch" style={{ background: c }}>
-            <input type="radio" name="color" aria-label={c} checked={c === color} onChange={() => setColor(c)} />
+          <label key={c} className="swatch" style={{ background: hexFor(c) }}>
+            <input
+              type="radio"
+              name="color"
+              aria-label={c}
+              checked={c === color}
+              onChange={() => {
+                setColor(c);
+                setColourPicked(true);
+              }}
+            />
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="swatches">
+        <legend>Pictogram</legend>
+        {["", ...PICTOGRAMS].map((p) => (
+          <label key={p || "none"} className="swatch glyph" style={{ background: hexFor(color) }}>
+            <Mark glyph={glyphFor(name)} pictogram={p} />
+            <input type="radio" name="pictogram" aria-label={p || "None (initials)"} checked={p === pictogram} onChange={() => choosePictogram(p)} />
           </label>
         ))}
       </fieldset>
       <p>
-        Pin: <Glyph name={name} color={color} />
+        Pin: <Glyph name={name} color={color} pictogram={pictogram} />
       </p>
       {/* A clash is allowed on purpose; it only warns. */}
       {looksLike && <p className="warning">Looks the same as {looksLike.name}</p>}

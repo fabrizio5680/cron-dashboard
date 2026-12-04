@@ -5,6 +5,7 @@ import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 import { pinText } from "./pinText";
 import { useOnline } from "./online";
+import { Mark, pictogramUrl } from "./interests/pictogram";
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
 // label: a Place's minutes from the selected Stay, drawn inside the pin, greyed with a pending mark while `pending`
@@ -13,7 +14,7 @@ import { useOnline } from "./online";
 // caption: a Place's name, written on its pin once the map is zoomed in far enough (see pinText).
 // locked: the pin can't be dragged.
 export type MapPin = {
-  id: string; name: string; position: LatLng; color: string; glyph: string; approximate?: boolean; label?: string; pending?: boolean;
+  id: string; name: string; position: LatLng; color: string; glyph: string; pictogram?: string; approximate?: boolean; label?: string; pending?: boolean;
   near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string; locked?: boolean;
   dot?: boolean; // drawn as the platform's "you are here" dot, not a pin
 };
@@ -69,8 +70,9 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
           const text = pinText(p, zoom);
           return (
           <AdvancedMarker
-            // The form is in the key: swapping a <Pin> for the pill in place leaves the Pin's glyph behind.
-            key={`${p.id}:${resets[p.id] ?? 0}:${p.caption || p.label ? "pill" : "pin"}`}
+            // The form and the Pictogram are in the key: swapping a <Pin> for the pill, or its glyph text for an image,
+            // in place leaves the old glyph behind.
+            key={`${p.id}:${resets[p.id] ?? 0}:${p.caption || p.label ? "pill" : "pin"}:${p.pictogram ?? ""}`}
             position={p.position}
             title={p.label ? `${p.name}, ${p.label}` : p.name}
             zIndex={p.rank}
@@ -87,11 +89,13 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
             ) : p.caption || p.label ? (
               // One marker per Place, glyph, name and minutes together, so a label can never drift from or hide behind its pin.
               <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={{ "--pin": p.color } as CSSProperties}>
-                <b>{p.glyph}</b>
+                <b>
+                  <Mark glyph={p.glyph} pictogram={p.pictogram} />
+                </b>
                 {text && <span>{text}</span>}
               </span>
             ) : (
-              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor={p.hollow ? p.color : "#fff"} glyphText={p.glyph} scale={p.scale} />
+              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor={p.hollow ? p.color : "#fff"} {...(p.pictogram ? { glyphSrc: pictogramUrl(p.pictogram, "#fff") } : { glyphText: p.glyph })} scale={p.scale} />
             )}
           </AdvancedMarker>
           );
@@ -198,7 +202,7 @@ function FakeTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, focu
       <div>
         {pins.map((p) => (
           <button key={p.id} className="glyph" style={{ background: p.color, scale: p.scale }} aria-label={`Pin: ${p.name}`} onClick={() => onPin(p.id)}>
-            {p.glyph}
+            <Mark glyph={p.glyph} pictogram={p.pictogram} />
           </button>
         ))}
         {pins.filter((p) => !p.locked).map((p) => (

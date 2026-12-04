@@ -10,7 +10,8 @@
     "test:e2e:emulators": "VITE_EMULATORS=1 VITE_FAKE_GOOGLE=1 npm run build && cd .. && scripts/emulator-lock.sh firebase emulators:exec --only auth,firestore --project cron-dashboard-fb5680 'npx --prefix trip playwright test -c trip/playwright.config.ts'",
     "test:seed": "cd .. && scripts/emulator-lock.sh firebase emulators:exec --only firestore --project demo-trip-map \"node --test trip/scripts/*.test.mjs\"",
     "seed:amsterdam": "node scripts/seed-amsterdam.mjs",
-    "backfill:ratings": "node scripts/backfill-ratings.mjs"
+    "backfill:ratings": "node scripts/backfill-ratings.mjs",
+    "migrate:interest-colours": "node scripts/migrate-interest-colours.mjs"
   },
   "dependencies": {
     "@vis.gl/react-google-maps": "^1.10.2",

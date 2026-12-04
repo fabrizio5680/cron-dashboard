@@ -16,7 +16,7 @@ test.beforeEach(async () => {
     name: "Amsterdam", startDate: "2027-05-01", endDate: "2027-05-04", timeZone: "Europe/Amsterdam",
     memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
   });
-  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "green", addedBy: ANA });
   await seedDoc("trips/ams/places/p1", {
     name: "Rookies", note: "", interestId: "coffee", position: ROOKIES.location, positionSource: "member", addedBy: ANA,
   });

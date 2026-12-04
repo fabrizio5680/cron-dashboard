@@ -6,6 +6,7 @@ import { editFooter } from "../editFooter";
 import { errorText } from "../errorText";
 import type { LatLng } from "../google/adapter";
 import { Glyph, type Interest } from "../interests/InterestsPanel";
+import { Mark } from "../interests/pictogram";
 import { FixButtons, PickPosition, type FixMode } from "../positions/FixPosition";
 import { positionFields, type Draft } from "../positions/positions";
 import type { PlaceSort } from "./placeOrder";
@@ -34,7 +35,7 @@ export function InterestChips({ interests, hidden, onToggle }: {
     <div className="chips" aria-label="Show Interests">
       {[...interests].sort(byName).map((i) => (
         <button key={i.id} className="chip" aria-pressed={!hidden.includes(i.id)} onClick={() => onToggle(i.id)}>
-          <Glyph name={i.name} color={i.color} /> {i.name}
+          <Glyph {...i} /> {i.name}
         </button>
       ))}
     </div>
@@ -175,7 +176,7 @@ function InterestPicker({ interests, value, error, onChange }: {
       <div className="chips" role="radiogroup" aria-labelledby={`${id}-label`} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined}>
         {[...interests].sort(byName).map((i) => (
           <button key={i.id} type="button" role="radio" aria-checked={i.id === value} className="chip" onClick={() => onChange(i.id)}>
-            <Glyph name={i.name} color={i.color} /> {i.name}
+            <Glyph {...i} /> {i.name}
           </button>
         ))}
       </div>
@@ -227,7 +228,7 @@ export function PlaceCard({ db, tripId, email, memberEmails, place, interests, o
       {place.pending && <p className="unsynced">Not synced</p>}
       <p>
         <span className="glyph" style={{ background: look.color }} aria-hidden>
-          {look.glyph}
+          <Mark {...look} />
         </span>{" "}
         {look.interest}
       </p>
@@ -313,7 +314,7 @@ export function PlaceList({ places, interests, minutes, sort, onSort, minutesDis
             <li key={p.id}>
               <button className="place-row" aria-current={p.id === openId || undefined} onClick={() => onChoose(p)}>
                 <span className="glyph" style={{ background: look.color }} aria-hidden>
-                  {look.glyph}
+                  <Mark {...look} />
                 </span>
                 <strong>
                   {p.name} {p.pending && <span className="unsynced">not synced</span>}

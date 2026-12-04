@@ -63,7 +63,7 @@ test("any Member adds a normalised email and copies the invite link; the invitee
 });
 
 test("the creator removes a Member, is never offered Leave, and the departed Member's work shows (left)", async ({ page }) => {
-  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: MARCO });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "green", addedBy: MARCO });
   await openMembers(page, ANA);
   const sheet = page.getByRole("region", { name: "Members" });
   await expect(sheet.getByRole("button", { name: `Remove ${ANA}` })).toHaveCount(0);

@@ -15,7 +15,7 @@ async function seedTrip(id: string, name: string, endDate: string) {
     name, startDate: "2020-01-01", endDate, timeZone: "Europe/Amsterdam",
     memberEmails: [ANA], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
   });
-  await seedDoc(`trips/${id}/interests/coffee`, { name: "Coffeeshop", color: "#188038", addedBy: ANA });
+  await seedDoc(`trips/${id}/interests/coffee`, { name: "Coffeeshop", color: "green", addedBy: ANA });
   await seedDoc(`trips/${id}/places/p1`, {
     name: `Rookies ${id}`, note: "", interestId: "coffee", position: ROOKIES.location, positionSource: "member", addedBy: ANA,
   });

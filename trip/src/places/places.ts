@@ -1,6 +1,6 @@
 import type { Authorship } from "../editFooter";
 import type { LatLng } from "../google/adapter";
-import { glyphFor } from "../interests/colour";
+import { glyphFor, hexFor } from "../interests/colour";
 
 // A review score snapshot: 0–5, review count, where it came from, and the month taken ('YYYY-MM').
 export type Rating = { score: number; count: number; source: string; takenOn: string };
@@ -32,9 +32,10 @@ export function mapsLink({ googlePlaceId, position }: { googlePlaceId?: string; 
 
 const NO_INTEREST = { color: "#5f6368", glyph: "?", interest: "No Interest" };
 
-export function pinLook(place: { interestId?: string }, interests: { id: string; name: string; color: string }[]) {
+// color comes back as a hex value; pictogram, when the Interest has one, is drawn in place of the glyph.
+export function pinLook(place: { interestId?: string }, interests: { id: string; name: string; color: string; pictogram?: string }[]) {
   const i = interests.find((x) => x.id === place.interestId);
-  return i ? { color: i.color, glyph: glyphFor(i.name), interest: i.name } : NO_INTEREST;
+  return i ? { color: hexFor(i.color), glyph: glyphFor(i.name), pictogram: i.pictogram, interest: i.name } : NO_INTEREST;
 }
 
 // "4.6 · 3,246 reviews · Google via Wanderlog, Nov 2026"

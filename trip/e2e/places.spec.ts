@@ -7,8 +7,8 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 
 const ANA = "ana@example.com";
 const MARCO = "marco@example.com";
-const GREEN = "#188038";
-const PURPLE = "#8430ce";
+const GREEN = "green";
+const VIOLET = "violet";
 const [ROOKIES] = E2E_FIXTURES.places;
 
 test.beforeEach(async () => {
@@ -18,7 +18,7 @@ test.beforeEach(async () => {
     memberEmails: [ANA, MARCO], createdBy: ANA, mapCenter: { lat: 52.37, lng: 4.89 }, mapZoom: 14,
   });
   await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: GREEN, addedBy: ANA });
-  await seedDoc("trips/ams/interests/bar", { name: "Smoker-friendly bar", color: PURPLE, addedBy: ANA });
+  await seedDoc("trips/ams/interests/bar", { name: "Smoker-friendly bar", color: VIOLET, addedBy: ANA });
 });
 
 async function open(page: Page) {

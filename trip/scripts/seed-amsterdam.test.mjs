@@ -38,9 +38,9 @@ test("seeds Amsterdam with its Interests and confirmed Places, merges the allowl
   assert.ok(!("mapCenter" in trip) && !("mapZoom" in trip));
 
   const interests = await docs(`trips/${trip.id}/interests`);
-  assert.deepEqual(interests.map((i) => [i.name, i.color, i.addedBy]).sort(), [
-    ["Coffeeshop", "#188038", OWNER],
-    ["Smoker-friendly bar", "#8430ce", OWNER],
+  assert.deepEqual(interests.map((i) => [i.name, i.color, i.pictogram, i.addedBy]).sort(), [
+    ["Coffeeshop", "green", "cup", OWNER],
+    ["Smoker-friendly bar", "violet", "glass", OWNER],
   ]);
   const interestOf = Object.fromEntries(interests.map((i) => [i.id, i.name]));
 

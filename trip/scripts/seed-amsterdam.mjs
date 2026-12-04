@@ -11,7 +11,6 @@ import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
 import { applicationDefault, initializeApp } from "firebase-admin/app";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
-import { pickColour } from "../src/interests/colour.ts";
 
 export const OWNER = "fabrizio5680@gmail.com";
 export const PROJECT = "cron-dashboard-fb5680";
@@ -22,6 +21,8 @@ const AMSTERDAM = { low: { latitude: 52.278, longitude: 4.728 }, high: { latitud
 
 const COFFEESHOP = "Coffeeshop";
 const BAR = "Smoker-friendly bar";
+// Colour and Pictogram names, as the live Amsterdam Interests have them since the move to names (docs/adr/0003).
+export const INTEREST_LOOKS = { [COFFEESHOP]: { color: "green", pictogram: "cup" }, [BAR]: { color: "violet", pictogram: "glass" } };
 // [typed name, Interest, Text Search query]. The typed name is what gets stored, never Google's.
 // From the owner's venue catalogue of 29 November 2026.
 const PLACES = [
@@ -114,14 +115,11 @@ export async function seed(db, { start, end, search, ask, log = console.log }) {
   const now = FieldValue.serverTimestamp();
   const added = { addedBy: OWNER, addedAt: now };
   batch.create(trip, { name: "Amsterdam", startDate: start, endDate: end, timeZone: "Europe/Amsterdam", memberEmails: [OWNER], createdBy: OWNER, createdAt: now });
-  const interests = [];
   const interestId = {};
-  for (const name of [COFFEESHOP, BAR]) {
-    const color = pickColour(interests, name);
-    interests.push({ name, color });
+  for (const [name, look] of Object.entries(INTEREST_LOOKS)) {
     const ref = trip.collection("interests").doc();
     interestId[name] = ref.id;
-    batch.create(ref, { name, color, ...added });
+    batch.create(ref, { name, ...look, ...added });
   }
   for (const { name, interest, hit } of keep)
     batch.create(trip.collection("places").doc(), {

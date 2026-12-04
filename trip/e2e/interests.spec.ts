@@ -6,9 +6,9 @@ test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
 
 const ANA = "ana@example.com";
 const MARCO = "marco@example.com";
-const GREEN = "#188038";
-const PURPLE = "#8430ce";
-const ORANGE = "#c26401";
+const GREEN = "green";
+const VIOLET = "violet";
+const ORANGE = "orange";
 const trip = (name: string, startDate: string, memberEmails: string[]) => ({
   name, startDate, endDate: startDate, timeZone: "Europe/Amsterdam", memberEmails, createdBy: memberEmails[0],
 });
@@ -35,7 +35,7 @@ test("a Member adds an Interest, which gets a colour that avoids a same-glyph cl
   await page.getByRole("button", { name: "Add" }).click();
   await expect(page.getByRole("button", { name: "Cinema" })).toBeVisible();
   // Coffeeshop is green and also "C", so Cinema skips green.
-  await expect.poll(() => interests("ams")).toMatchObject([{ name: "Cinema", color: PURPLE, addedBy: ANA }, { name: "Coffeeshop" }]);
+  await expect.poll(() => interests("ams")).toMatchObject([{ name: "Cinema", color: ORANGE, addedBy: ANA }, { name: "Coffeeshop" }]);
   const [cinema] = await interests("ams");
   expect(typeof cinema.addedAt).toBe("string");
   expect(cinema).not.toHaveProperty("editedBy");
@@ -47,7 +47,7 @@ test("a Member adds an Interest, which gets a colour that avoids a same-glyph cl
 });
 
 test("a Member renames an Interest and changes its colour, warned about a clash", async ({ page }) => {
-  await seedDoc("trips/ams/interests/cine", { name: "Cinema", color: PURPLE, addedBy: ANA });
+  await seedDoc("trips/ams/interests/cine", { name: "Cinema", color: VIOLET, addedBy: ANA });
   await openInterests(page);
   await page.getByRole("button", { name: "Cinema" }).click();
   await expect(page.getByText("Added by ana")).toBeVisible();
@@ -69,8 +69,44 @@ test("a Member renames an Interest and changes its colour, warned about a clash"
   await expect(page.getByText("Added by ana · edited by ana, just now")).toBeVisible();
 });
 
+test("a Member gives an Interest a Pictogram, warned when colour and Pictogram match another, and can take it off again", async ({ page }) => {
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: GREEN, pictogram: "cup", addedBy: MARCO });
+  await seedDoc("trips/ams/interests/cine", { name: "Cinema", color: VIOLET, addedBy: ANA });
+  await seedDoc("trips/ams/places/rialto", { name: "Rialto", interestId: "cine", position: { lat: 52.35, lng: 4.89 }, positionSource: "member" });
+  await openInterests(page);
+  // The Interest list draws Coffeeshop's Pictogram where the initials would be.
+  await expect(page.getByRole("listitem").filter({ hasText: "Coffeeshop" }).locator(".pictogram")).toBeVisible();
+  await page.getByRole("button", { name: "Cinema" }).click();
+  await expect(page.getByRole("radio", { name: "None (initials)" })).toBeChecked();
+
+  await page.getByRole("radio", { name: "cup" }).check();
+  await expect(page.getByText("Looks the same as")).toHaveCount(0);
+  await page.getByRole("radio", { name: GREEN }).check();
+  await expect(page.getByText("Looks the same as Coffeeshop")).toBeVisible();
+  await page.getByRole("radio", { name: "music" }).check();
+  await expect(page.getByText("Looks the same as")).toHaveCount(0);
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => readDoc("trips/ams/interests/cine")).toMatchObject({ name: "Cinema", color: GREEN, pictogram: "music" });
+  await expect(page.getByRole("button", { name: "Pin: Rialto" }).locator(".pictogram")).toBeVisible();
+
+  await page.getByRole("button", { name: "Cinema" }).click();
+  await page.getByRole("radio", { name: "None (initials)" }).check();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect.poll(() => readDoc("trips/ams/interests/cine")).not.toHaveProperty("pictogram");
+});
+
+test("choosing a Pictogram that clashes moves the suggested colour, until the Member picks a colour", async ({ page }) => {
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: GREEN, pictogram: "cup", addedBy: MARCO });
+  await seedDoc("trips/ams/interests/tea", { name: "Tea", color: GREEN, addedBy: ANA });
+  await openInterests(page);
+  await page.getByRole("button", { name: "Tea" }).click();
+  await page.getByRole("radio", { name: "cup" }).check();
+  await expect(page.getByRole("radio", { name: ORANGE })).toBeChecked();
+  await expect(page.getByText("Looks the same as")).toHaveCount(0);
+});
+
 test("an Interest that Places use can't be deleted; an unused one can", async ({ page }) => {
-  await seedDoc("trips/ams/interests/cine", { name: "Cinema", color: PURPLE, addedBy: ANA });
+  await seedDoc("trips/ams/interests/cine", { name: "Cinema", color: VIOLET, addedBy: ANA });
   for (const p of ["a", "b", "c"]) await seedDoc(`trips/ams/places/${p}`, { name: p, interestId: "coffee" });
   await openInterests(page);
 
@@ -87,8 +123,8 @@ test("an Interest that Places use can't be deleted; an unused one can", async ({
   expect(await readDoc("trips/ams/interests/coffee")).toMatchObject({ name: "Coffeeshop" });
 });
 
-test("creating a Trip copies Interests from an earlier Trip as fresh docs, keeping colours", async ({ page }) => {
-  await seedDoc("trips/ams/interests/smoke", { name: "Smoker-friendly bar", color: ORANGE, addedBy: MARCO });
+test("creating a Trip copies Interests from an earlier Trip as fresh docs, keeping colours and Pictograms", async ({ page }) => {
+  await seedDoc("trips/ams/interests/smoke", { name: "Smoker-friendly bar", color: ORANGE, pictogram: "glass", addedBy: MARCO });
   await page.goto("/");
   await signIn(page, ANA);
   await page.getByRole("button", { name: "New Trip" }).click();
@@ -103,8 +139,9 @@ test("creating a Trip copies Interests from an earlier Trip as fresh docs, keepi
   const copies = await interests(id);
   expect(copies).toMatchObject([
     { name: "Coffeeshop", color: GREEN, addedBy: ANA },
-    { name: "Smoker-friendly bar", color: ORANGE, addedBy: ANA },
+    { name: "Smoker-friendly bar", color: ORANGE, pictogram: "glass", addedBy: ANA },
   ]);
+  expect(copies[0]).not.toHaveProperty("pictogram");
   expect(copies.map((c) => c.id)).not.toContain("coffee");
   expect(copies[0]).not.toHaveProperty("editedBy");
   expect(await interests("ams")).toHaveLength(2);

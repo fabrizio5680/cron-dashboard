@@ -1,7 +1,7 @@
 import { test, before, after, beforeEach } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { PALETTE } from '../../trip/src/interests/colour.ts';
+import { PALETTE, PICTOGRAMS } from '../../trip/src/interests/colour.ts';
 import { doc, collection, getDoc, getDocs, setDoc, updateDoc, deleteDoc, deleteField, query, where, serverTimestamp } from 'firebase/firestore';
 
 // The trip app's rules live in the named database `trip-map`, but rules-unit-testing only addresses (default).
@@ -126,10 +126,19 @@ const INTEREST = `${TRIP}/interests/i1`;
 const interest = (by, extra = {}) => ({ name: 'Coffeeshop', color: PALETTE[0], addedBy: by, addedAt: serverTimestamp(), ...extra });
 const edit = (by, fields) => ({ ...fields, editedBy: by, editedAt: serverTimestamp() });
 
-test('Interest create: every palette colour is accepted and a hex outside it is rejected', async () => {
+test('Interest create: every colour name is accepted; a hex value or an unknown name is rejected', async () => {
   const db = as(ANA);
   for (const [n, color] of PALETTE.entries()) await assertSucceeds(setDoc(doc(db, `${TRIP}/interests/c${n}`), interest('ana@example.com', { color })));
-  for (const color of ['#ff0000', PALETTE[1].toUpperCase(), '#5f6368']) await assertFails(setDoc(doc(db, INTEREST), interest('ana@example.com', { color })));
+  for (const color of ['#188038', 'Green', 'red', '#5f6368']) await assertFails(setDoc(doc(db, INTEREST), interest('ana@example.com', { color })));
+});
+
+test('Interest Pictogram: optional, one of the set; the bed and unknown names are rejected', async () => {
+  const db = as(ANA);
+  for (const [n, pictogram] of PICTOGRAMS.entries()) await assertSucceeds(setDoc(doc(db, `${TRIP}/interests/p${n}`), interest('ana@example.com', { pictogram })));
+  for (const pictogram of ['bed', 'Cup', '', 'rocket']) await assertFails(setDoc(doc(db, INTEREST), interest('ana@example.com', { pictogram })));
+  await seed(TRIP, { name: 'Amsterdam', memberEmails: ['ana@example.com', 'marco@example.com'], createdBy: 'ana@example.com' });
+  await seed(INTEREST, { name: 'Coffeeshop', color: 'green', pictogram: 'cup', addedBy: 'ana@example.com', addedAt: new Date(0) });
+  await assertSucceeds(updateDoc(doc(as(MARCO), INTEREST), edit('marco@example.com', { pictogram: deleteField() })));
 });
 
 test('child create: addedBy is the caller, addedAt server time, no edit fields, no unknown fields', async () => {
@@ -153,7 +162,7 @@ test('Member edit: editedBy is the caller and editedAt server time; addedBy and 
   await assertFails(updateDoc(doc(db, INTEREST), { name: 'No edit fields' }));
   await assertFails(updateDoc(doc(db, INTEREST), { ...edit('marco@example.com', { name: 'Old' }), editedAt: new Date(0) }));
   await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { addedBy: 'marco@example.com' })));
-  await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { color: '#ff0000' })));
+  await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { color: '#188038' })));
   await assertFails(updateDoc(doc(db, INTEREST), edit('marco@example.com', { glyph: 'C' })));
   await assertFails(updateDoc(doc(as(EVE), INTEREST), edit('eve@example.com', { name: 'x' })));
 });

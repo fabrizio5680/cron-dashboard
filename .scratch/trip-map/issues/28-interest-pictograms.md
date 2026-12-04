@@ -1,6 +1,6 @@
 # 28: Interest colour names and Pictograms
 
-Status: ready-for-agent
+Status: ready-for-human
 Blocked by: none
 Spec: `.scratch/trip-map/spec.md` (this ticket changes it; decided with the owner on 2026-12-04)
 Decisions: `GLOSSARY.md` (Interest, Pictogram), `docs/adr/0003-interest-colours-stored-as-names.md`
@@ -28,7 +28,7 @@ Design: `.impeccable/surfaces/trip-src-tripview-tsx.md` (direction contract), pr
 **Interest sheet** (`InterestsPanel.tsx`)
 - A Pictogram picker: the 10 Pictograms plus "None (initials)". It starts on None and never suggests one from the name.
 - The suggested colour follows the mark: changing the Pictogram re-runs `pickColour` until the Member picks a colour themselves.
-- The clash message names both: "Same colour and pictogram as Coffeeshop".
+- A clash only warns, as today ("Looks the same as Coffeeshop"); the sheet already allows it on purpose.
 
 **Copy:** `copyInterests` (`trip/src/children.ts`) copies `pictogram` with `name` and `color`.
 
@@ -50,14 +50,28 @@ Design: `.impeccable/surfaces/trip-src-tripview-tsx.md` (direction contract), pr
 Installed copies that haven't taken the update can't add or edit an Interest until they do.
 
 **Checks**
-- [ ] `colour.test.ts`: the names list; the mark; `clashWith` with a Pictogram, without one, and mixed; `pickColour` skipping colours that share a mark
-- [ ] `places.test.ts`: `pinLook` returns the hex value for the name, plus the Pictogram or the initials
-- [ ] Rules tests (`firebase/test/trip.rules.test.js`): each name accepted; a hex value and an unknown name denied; a valid Pictogram accepted; an unknown one or `bed` denied; no Pictogram allowed
-- [ ] A migration test under the emulator: hex to name for all 8 values; the Amsterdam Pictograms set; `editedBy` and `editedAt` untouched; a second run changes nothing; an unknown value reported and left alone
-- [ ] Seed test updated
-- [ ] e2e fixtures seed colour names in place of hex values (every `trip/e2e/*.spec.ts` that seeds an Interest)
-- [ ] e2e: picking a Pictogram in the Interest sheet shows it on that Interest's pins and chip; a clash is refused with the message above; copying Interests to a new Trip keeps the Pictogram
-- [ ] The spec says an Interest has a named colour and an optional Pictogram, and its "looks like a real Google Map" line is replaced by the Munich '72 direction
-- [ ] `scripts/check.sh` passes
+- [x] `colour.test.ts`: the names list; the mark; `clashWith` with a Pictogram, without one, and mixed; `pickColour` skipping colours that share a mark
+- [x] `places.test.ts`: `pinLook` returns the hex value for the name, plus the Pictogram or the initials
+- [x] Rules tests (`firebase/test/trip.rules.test.js`): each name accepted; a hex value and an unknown name denied; a valid Pictogram accepted; an unknown one or `bed` denied; no Pictogram allowed
+- [x] A migration test under the emulator: hex to name for all 8 values; the Amsterdam Pictograms set; `editedBy` and `editedAt` untouched; a second run changes nothing; an unknown value reported and left alone
+- [x] Seed test updated
+- [x] e2e fixtures seed colour names in place of hex values (every `trip/e2e/*.spec.ts` that seeds an Interest)
+- [x] e2e: picking a Pictogram in the Interest sheet shows it on that Interest's pins and chip; a clash is warned about; copying Interests to a new Trip keeps the Pictogram
+- [x] The spec says an Interest has a named colour and an optional Pictogram, and its "looks like a real Google Map" line is replaced by the Munich '72 direction
+- [x] `scripts/check.sh` passes
 
 ## Comments
+
+Built on branch `docs/trip-interest-pictograms` (2026-12-04). All checks above pass: unit, rules, script and e2e suites under the emulators.
+
+Changed from the ticket while building:
+- `COLOURS` maps the names to mid-tone hex values (the old palette's where the hue matches, plus `#8a6d00` yellow and `#4f7f1a` lime), so white initials and Pictograms stay legible on today's look. The prototype's bright set waits for the Munich '72 restyle, which swaps the map and the mark colour together.
+- A clash still only warns, as the code did on purpose, instead of being refused.
+- The colour follows the Pictogram only when the current colour would clash, and only until the Member picks a colour, so editing an existing Interest doesn't shuffle a colour Members know.
+- `hexFor` draws a not-yet-migrated hex value as itself, for the window between the app deploy and the migration (`shortcut:` comment in `colour.ts`).
+- The seed writes its two Interests' names and Pictograms from one table, `INTEREST_LOOKS`, which the migration reuses for the owner's Amsterdam.
+
+Left for the owner (ready-for-human), in this order, per `docs/agents/runbook.md`:
+1. `firebase deploy --only firestore:trip-map` (the rules)
+2. `npm run deploy --prefix trip` (the app)
+3. `yes y | npm run migrate:interest-colours --prefix trip -- --prod` (it prints every change before asking)

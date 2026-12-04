@@ -99,14 +99,17 @@ service cloud.firestore {
         allow read, delete: if kind in ['places', 'stays', 'interests'] && isMember(tripId);
       }
 
-      // Duplicated from PALETTE in trip/src/interests/colour.ts (rules can't import); the rules test catches drift.
+      // Colour and Pictogram names, duplicated from PALETTE and PICTOGRAMS in trip/src/interests/colour.ts (rules can't
+      // import); the rules test catches drift. Names only: the app decides how they are drawn (docs/adr/0003).
       function validInterest() {
-        return request.resource.data.name is string
-          && request.resource.data.color in ['#188038', '#8430ce', '#1967d2', '#c26401', '#007b83', '#b80672', '#795548', '#3949ab'];
+        let d = request.resource.data;
+        return d.name is string
+          && d.color in ['green', 'orange', 'sky', 'yellow', 'teal', 'lime', 'violet', 'coral']
+          && (!('pictogram' in d) || d.pictogram in ['cup', 'glass', 'food', 'park', 'museum', 'music', 'shop', 'view', 'boat', 'must-see']);
       }
       match /interests/{id} {
-        allow create: if isMember(tripId) && childCreate(['name', 'color']) && validInterest();
-        allow update: if isMember(tripId) && memberEdit(['name', 'color']) && validInterest();
+        allow create: if isMember(tripId) && childCreate(['name', 'color', 'pictogram']) && validInterest();
+        allow update: if isMember(tripId) && memberEdit(['name', 'color', 'pictogram']) && validInterest();
       }
 
       // Google names and addresses are never stored (EEA terms): only the place ID and the position.

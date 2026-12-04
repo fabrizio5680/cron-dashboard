@@ -10,7 +10,7 @@ The owner is planning a trip to Amsterdam with friends. They have a list of Plac
 
 ## Solution
 
-A standalone trip map app on its own Firebase Hosting site in the same Firebase project as the cron dashboard. It shares that project's Auth, but it has its own named Firestore database. It looks like a real Google Map: the real basemap, Google's own place icons and the transit layer. It takes no design from the cron dashboard.
+A standalone trip map app on its own Firebase Hosting site in the same Firebase project as the cron dashboard. It shares that project's Auth, but it has its own named Firestore database. It keeps Google's real basemap, place icons and transit layer untouched, and draws its own pins, sheets and type in the Munich '72 direction (`.impeccable/surfaces/trip-src-tripview-tsx.md`, ticket 28). It takes no design from the cron dashboard.
 
 A signed-in Member opens a Trip and sees:
 
@@ -60,10 +60,11 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 
 25. As a Member, I want to create an Interest (for example Coffeeshop) in a Trip, so that I can group Places.
 26. As a Member, I want a new Interest to get a readable colour automatically, so that I don't have to choose one.
-27. As a Member, I want the automatic colour to avoid one that already looks the same as another Interest (same colour and same initials), so that pins stay distinguishable.
+27. As a Member, I want the automatic colour to avoid one that already looks the same as another Interest (same colour and same mark: the Pictogram, or the initials when there is none), so that pins stay distinguishable.
 28. As a Member, I want to change an Interest's colour to another palette colour, so that I can match my own mental map.
 29. As a Member picking a colour that clashes, I want a warning "Looks the same as <Interest>", but I still want the choice allowed, so that I keep control.
-30. As a Member, I want every Place pin to show the Interest's initials (Coffeeshop → C, Cannabis café → CC, Smoker-friendly bar → SB), so that I can tell Interests apart without relying on colour.
+30. As a Member, I want every Place pin to show the Interest's Pictogram, or its initials when it has none (Coffeeshop → C, Cannabis café → CC, Smoker-friendly bar → SB), so that I can tell Interests apart without relying on colour.
+30a. As a Member, I want to give an Interest one of 10 Pictograms (cup, glass, food, park, museum, music, shop, view, boat, must-see), or none, so that its pins say what it is at a glance. The bed is the Stays' own.
 31. As a Member, I want Interest names to be unique within a Trip, ignoring case, so that two Interests can't be confused.
 32. As a Member, I want the app to refuse to delete an Interest that Places still use ("3 Places use this, so move them first"), so that no Place is orphaned by accident.
 33. As a Member, I want a Place whose Interest is missing to show a grey "?" pin labelled "No Interest", so that I can spot it and fix it.
@@ -178,7 +179,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 - Standalone static single-page app: Vite + React + TypeScript, `@vis.gl/react-google-maps`, the Firebase JS SDK. It lives in a top-level `trip/` folder of this repo and shares the existing `firebase.json` and `.firebaserc` (project `cron-dashboard-fb5680`). It needs no router beyond Trip list, Trip view and no-access screens.
 - Hosting site `trip-map-fb5680`, target `trip`, deployed with `firebase deploy --only hosting:trip`. The `hosting` config becomes an array, so the dashboard site is untouched.
 - Maps key ("API key 3") and Map ID are injected at build time as `VITE_MAPS_KEY` and `VITE_MAP_ID` from `~/.config/trip-map/maps.env`. The key is public in the bundle, so its allowed-website rule protects it. Allowed websites are `http://localhost/*`, `http://127.0.0.1/*` and, before first deploy, `https://trip-map-fb5680.web.app/*`. Never use a port wildcard: it gives a false `ACCESS_DENIED`. Set per-API daily quotas on the key before the first deploy.
-- No design from the cron dashboard (no observatory theme, `DESIGN.md` or `PRODUCT.md`). The map uses a Map ID with vector rendering, tilt and rotation off. It shows Google's POIs and the transit layer, and uses Advanced Markers with `<Pin>` colours.
+- No design from the cron dashboard (no observatory theme, `DESIGN.md` or `PRODUCT.md`). The map uses a Map ID with vector rendering, tilt and rotation off. It shows Google's POIs and the transit layer, and uses Advanced Markers with `<Pin>` colours; an Interest's Pictogram is the Pin's glyph image.
 - The repo check script gains `trip/` typecheck and unit-test steps. The rules test gains `trip.rules` cases. The trip e2e joins the `--full` emulator steps.
 - No admin screen. The Firebase console is the emergency fallback.
 
@@ -198,7 +199,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 - `trips/{tripId}/stays/{id}`: `name` (required); `link?`; `checkIn?`, `checkOut?` (`checkOut > checkIn` when both are set); `guests?` (integer); `totalPriceCents?` (integer euro cents); `precision` (`'exact' | 'approximate'`); `booked?` (bool, absent when not booked); the same position fields and `googlePlaceId` as a Place; `note`; `addedBy`; `addedAt`; `editedBy?`; `editedAt?`.
   - The source (Booking.com, Airbnb, a domain, or none) is derived from `link` when shown and never stored. It sets the default `precision` once, at create: Airbnb is approximate, everything else exact. How the pin was placed never changes `precision`.
   - The per-night price is computed when shown.
-- `trips/{tripId}/interests/{id}`: `name`; `color` (one of the 8 palette hexes); `addedBy`; `addedAt`; `editedBy?`; `editedAt?`. The glyph is derived from `name` and never stored.
+- `trips/{tripId}/interests/{id}`: `name`; `color` (one of the 8 colour names); `pictogram?` (one of the 10 Pictogram names); `addedBy`; `addedAt`; `editedBy?`; `editedAt?`. The initials are derived from `name` and never stored; how a name is drawn is the app's alone (`docs/adr/0003-interest-colours-stored-as-names.md`).
 - `config/tripCreators`: `emails: string[]` (lowercased). Edited in the console only.
 - "Added by" display uses the email prefix, with "(left)" when `addedBy` is not in `memberEmails`. A later `memberNames[email]` map can be added without a migration.
 - Queries: the Trip list is `where('memberEmails', 'array-contains', myEmail)`, sorted by `startDate` in the client. An open Trip uses three listeners (Places, Stays, Interests) with no paging. No composite indexes.
@@ -213,7 +214,7 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
   - Add emails: `memberEmails` keeps every existing entry (`hasAll`), and only the creator may remove one. `createdBy` must stay in the list.
   - Leave: `memberEmails` loses exactly the caller's email, nothing else changes, and the caller is not the creator.
 - **Trip delete**: creator only. The client deletes children in batches first and the Trip doc last, because child rules read the parent.
-- **Child create**: `addedBy == caller`, `addedAt == request.time`, no `editedBy` or `editedAt`, and only allowed fields. Interest `color` must be in the palette. Stay `checkOut > checkIn` when both are set, and `booked` must be a bool.
+- **Child create**: `addedBy == caller`, `addedAt == request.time`, no `editedBy` or `editedAt`, and only allowed fields. Interest `color` must be one of the colour names, and `pictogram`, when set, one of the Pictogram names. Stay `checkOut > checkIn` when both are set, and `booked` must be a bool.
 - **Child update**, one of two paths:
   - Member edit: `editedBy == caller` (lowercased), `editedAt == request.time`, and `addedBy` and `addedAt` unchanged.
   - Refresh: `affectedKeys().hasOnly(['position','positionFetchedAt','googlePlaceId'])` with `positionSource == 'google'` before and after. This covers a refreshed position, its removal, and a new `googlePlaceId` when Place Details returns a different ID. Decided with the owner on 2026-11-29: ticket 13 listed only the two position fields, which would have denied ticket 10's place-ID update.
@@ -224,10 +225,10 @@ Amsterdam is the first Trip. A one-off script seeds it with 15 Places.
 
 Written in erasable TypeScript only (no enums), so Node 24 runs them directly for the seed script.
 
-- **Colour**: `PALETTE` holds, in order: green `#188038`, purple `#8430ce`, blue `#1967d2`, orange `#c26401`, teal `#007b83`, magenta `#b80672`, brown `#795548`, indigo `#3949ab`. There's no red (Stay pins) and no grey (No Interest, `#5f6368`, glyph "?").
+- **Colour**: `PALETTE` holds the names, in order: green, orange, sky, yellow, teal, lime, violet, coral. `COLOURS` in `trip/src/interests/colour.ts` is the only place a name becomes a hex value. There's no red (Stay pins) and no grey (No Interest, `#5f6368`, glyph "?").
   - `glyphFor(name)`: split on whitespace (hyphens stay in a word), take the first letter of each of the first 2 words, uppercased and unaccented. A leading emoji or digit is kept as is.
-  - `pickColour(existingInterests, newName)`: skip colours whose Interest has the same glyph. Of the rest, take an unused colour, or else the least-used one. Ties go to the earlier palette colour.
-  - Copied Interests keep their colour.
+  - `pickColour(existingInterests, newName, pictogram?)`: skip colours whose Interest has the same mark (Pictogram, or initials when none). Of the rest, take an unused colour, or else the least-used one. Ties go to the earlier palette colour.
+  - Copied Interests keep their colour and Pictogram.
 - **Stay link parse**: given a URL, return the source (`booking` / `airbnb` / domain / none), the dates and guests, and the default precision. Booking.com uses `checkin` / `checkout` / `group_adults`. Airbnb uses `check_in` / `check_out` / `adults`. Other links return no dates or guests and are kept as-is. The function never fetches anything.
 - **Ranking**: given Stays, visible Places, a mode and a minutes matrix, return the booked group (sorted by `checkIn`, undated last) and the not-booked group, ranked by the count of Places ≤15′ with ties broken by median. Return the ≤10′/≤20′/≤30′ buckets and median for each Stay. With nothing booked there's one ranked group.
 - **Default selection**: given Stays and today in the Trip's time zone, pick the booked Stay covering today, else the next upcoming booked Stay, else the first booked Stay. With nothing booked, keep the existing behaviour (the top-ranked Stay).
@@ -259,7 +260,7 @@ Written in erasable TypeScript only (no enums), so Node 24 runs them directly fo
 ### Seed script
 
 - `seed-amsterdam` is a one-off Node script and a `trip/` devDependency on `firebase-admin`. It runs as the owner through application-default credentials, never as the Hermes service account. It targets the emulator by default. `--prod` prints the project and database and asks to confirm.
-- It needs `--start` and `--end` (`YYYY-MM-DD`). It creates the Trip `Amsterdam` (`Europe/Amsterdam`, owner as creator and only Member, no saved view), Coffeeshop (green) and Smoker-friendly bar (purple) by importing the colour module, and the 15 inline Places. Only Café Hill Street Blues gets a note ("Reconfirm smoking").
+- It needs `--start` and `--end` (`YYYY-MM-DD`). It creates the Trip `Amsterdam` (`Europe/Amsterdam`, owner as creator and only Member, no saved view), Coffeeshop (green, cup) and Smoker-friendly bar (violet, glass), and the 15 inline Places. Only Café Hill Street Blues gets a note ("Reconfirm smoking").
   - Coffeeshop: Rookies, Original Dampkring, Siberië, Abraxas, Family First, Jolly Joker, Green Place, Grey Area, 1e Hulp, Boerejongens, Prix d'Ami, Barney's Coffeeshop.
   - Smoker-friendly bar: Barney's Uptown, Kashmir Lounge, Café Hill Street Blues.
 - Matching uses Places Text Search (New), restricted to Amsterdam, with a second Places-only server key stored in the same env file. The owner confirms each row y/n. Confirmed rows get Google position fields. Dropped rows are added by hand in the app.
@@ -279,7 +280,7 @@ A good test checks external behaviour through the highest seam that can see it: 
    - child create needs `addedBy == caller` and no edit fields; unknown fields denied
    - the Member-edit path needs `editedBy == caller` and `editedAt == request.time`; a spoofed `editedBy` denied
    - the refresh path allowed for position fields and `googlePlaceId` on Google-sourced items only, and denied if it touches another field or flips `positionSource`
-   - every palette colour accepted and a hex outside it rejected (the test imports `PALETTE`, so drift fails)
+   - every colour name accepted and a hex value or unknown name rejected; every Pictogram accepted and the bed or an unknown name rejected (the test imports `PALETTE` and `PICTOGRAMS`, so drift fails)
    - Stay `checkOut <= checkIn` denied; non-bool `booked` denied
 2. **Pure trip logic**: Vitest unit tests on the colour, Stay link parse, ranking, default selection, transit departure, position freshness, edit footer and email normalise modules. Prior art: the web Vitest suite (the CMS config test). These are table-driven input/output tests with no mocks. Dates use a fixed "now" and the Trip time zone.
 3. **App end to end**: Playwright against the Auth and Firestore emulators. Prior art: the web e2e suite (its emulator-gated specs, seeding helpers and REST wipe). The Google adapter is replaced by a deterministic fake (fixed search results, fixed locations, a minutes matrix from a table). No real Google call is made, and no key is needed.

@@ -40,10 +40,10 @@ export const readChild = <T>(d: DocumentSnapshot) =>
     pending: d.metadata.hasPendingWrites,
   }) as unknown as T & Authorship & { id: string; pending: boolean };
 
-// Fresh Interest docs in `to`, added by the copier, keeping names and colours. One batch: a Trip has far fewer than 500.
+// Fresh Interest docs in `to`, added by the copier, keeping names, colours and Pictograms. One batch: a Trip has far fewer than 500.
 export async function copyInterests(db: Firestore, from: string, to: string, email: string) {
   const source = await getDocs(kindOf(db, from, "interests"));
   const batch = writeBatch(db);
-  source.docs.forEach((d) => batch.set(doc(kindOf(db, to, "interests")), { name: d.get("name"), color: d.get("color"), ...added(email) }));
+  source.docs.forEach((d) => batch.set(doc(kindOf(db, to, "interests")), { name: d.get("name"), color: d.get("color"), ...(d.get("pictogram") && { pictogram: d.get("pictogram") }), ...added(email) }));
   await batch.commit();
 }

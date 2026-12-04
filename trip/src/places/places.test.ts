@@ -10,9 +10,10 @@ test("Open in Google Maps uses the place ID when there is one, and the coordinat
   expect(mapsLink({ position: AT })).toBe("https://www.google.com/maps/search/?api=1&query=52.363%2C4.882");
 });
 
-test("a pin takes its Interest's colour and glyph, or the grey ? when the Interest is missing", () => {
-  const interests = [{ id: "i1", name: "Smoker-friendly bar", color: "#8430ce" }];
-  expect(pinLook({ interestId: "i1" }, interests)).toEqual({ color: "#8430ce", glyph: "SB", interest: "Smoker-friendly bar" });
+test("a pin takes its Interest's colour as a hex value, its glyph and Pictogram, or the grey ? when the Interest is missing", () => {
+  const interests = [{ id: "i1", name: "Smoker-friendly bar", color: "violet" }, { id: "i2", name: "Coffeeshop", color: "green", pictogram: "cup" }];
+  expect(pinLook({ interestId: "i1" }, interests)).toEqual({ color: "#8430ce", glyph: "SB", pictogram: undefined, interest: "Smoker-friendly bar" });
+  expect(pinLook({ interestId: "i2" }, interests)).toEqual({ color: "#188038", glyph: "C", pictogram: "cup", interest: "Coffeeshop" });
   expect(pinLook({ interestId: "gone" }, interests)).toEqual({ color: "#5f6368", glyph: "?", interest: "No Interest" });
 });
 

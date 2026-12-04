@@ -19,7 +19,7 @@ const AMS = {
 test.beforeEach(async () => {
   await wipe();
   await seedDoc("trips/ams", AMS);
-  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "#188038", addedBy: ANA });
+  await seedDoc("trips/ams/interests/coffee", { name: "Coffeeshop", color: "green", addedBy: ANA });
   await seedDoc("trips/ams/places/rookies", { ...added, name: "Rookies", interestId: "coffee", position: COMPARE.places.rookies });
   await seedDoc("trips/ams/stays/east", { ...added, name: "Aunt's place", precision: "exact", position: COMPARE.stays.east });
 });

@@ -1,10 +1,24 @@
 import { expect, test } from "vitest";
-import { clashWith, glyphFor, PALETTE, pickColour } from "./colour";
+import { clashWith, COLOURS, glyphFor, hexFor, markOf, PALETTE, pickColour, PICTOGRAMS } from "./colour";
 
-const [GREEN, PURPLE, BLUE, ORANGE] = ["#188038", "#8430ce", "#1967d2", "#c26401"];
+const [GREEN, ORANGE, SKY, YELLOW] = ["green", "orange", "sky", "yellow"];
 
-test("the palette holds the 8 spec colours in order", () => {
-  expect(PALETTE).toEqual(["#188038", "#8430ce", "#1967d2", "#c26401", "#007b83", "#b80672", "#795548", "#3949ab"]);
+test("the palette holds the 8 colour names in order, each drawn as a hex value", () => {
+  expect(PALETTE).toEqual(["green", "orange", "sky", "yellow", "teal", "lime", "violet", "coral"]);
+  for (const c of PALETTE) expect(COLOURS[c]).toMatch(/^#[0-9a-f]{6}$/);
+  expect(hexFor("violet")).toBe("#8430ce");
+  // Not yet migrated: an old hex value draws as itself.
+  expect(hexFor("#795548")).toBe("#795548");
+});
+
+test("the Pictograms are the 10 named ones, without the Stays' bed", () => {
+  expect(PICTOGRAMS).toEqual(["cup", "glass", "food", "park", "museum", "music", "shop", "view", "boat", "must-see"]);
+});
+
+test("the mark is the Pictogram, or the initials when there is none", () => {
+  expect(markOf({ name: "Coffeeshop", pictogram: "cup" })).toBe("cup");
+  expect(markOf({ name: "Coffeeshop" })).toBe("C");
+  expect(markOf({ name: "Coffeeshop", pictogram: "" })).toBe("C");
 });
 
 test.each([
@@ -21,32 +35,50 @@ test.each([
   expect(glyphFor(name)).toBe(glyph);
 });
 
-const i = (name: string, color: string) => ({ name, color });
+const i = (name: string, color: string, pictogram?: string) => ({ name, color, pictogram });
 
 test("the first Interest gets the first colour", () => {
   expect(pickColour([], "Coffeeshop")).toBe(GREEN);
 });
 
 test("an unused colour comes before a used one, in palette order", () => {
-  expect(pickColour([i("Coffeeshop", GREEN), i("Museum", BLUE)], "Smoker-friendly bar")).toBe(PURPLE);
+  expect(pickColour([i("Coffeeshop", GREEN), i("Museum", SKY)], "Smoker-friendly bar")).toBe(ORANGE);
 });
 
 test("a colour held by an Interest with the same glyph is skipped", () => {
-  expect(pickColour([i("Coffeeshop", GREEN)], "Cinema")).toBe(PURPLE);
+  expect(pickColour([i("Coffeeshop", GREEN)], "Cinema")).toBe(ORANGE);
   // All 8 used once; green ties for least used but its Interest is also C, so it is skipped.
   const all = PALETTE.map((c, n) => i(n === 0 ? "Coffeeshop" : `X${n}`, c));
-  expect(pickColour(all, "Cinema")).toBe(PURPLE);
+  expect(pickColour(all, "Cinema")).toBe(ORANGE);
+});
+
+test("a colour held by an Interest with the same Pictogram is skipped; the same initials with a Pictogram are not", () => {
+  expect(pickColour([i("Coffeeshop", GREEN, "cup")], "Tea house", "cup")).toBe(ORANGE);
+  // All 8 used once: green ties for least used and isn't skipped, because only the mark counts, not the initials.
+  const all = PALETTE.map((c, n) => i(n === 0 ? "Coffeeshop" : `X${n}`, c, n === 0 ? "cup" : undefined));
+  expect(pickColour(all, "Cinema")).toBe(GREEN);
+  expect(pickColour(all, "Cinema", "music")).toBe(GREEN);
+  expect(pickColour(all, "Tea house", "cup")).toBe(ORANGE);
 });
 
 test("when all are used, the least-used wins, ties to the earlier colour", () => {
   const all = PALETTE.map((c, n) => i(`Thing ${n}`, c));
-  expect(pickColour([...all, i("A", GREEN), i("B", PURPLE)], "Zoo")).toBe(BLUE);
-  expect(pickColour([...all, i("A", GREEN), i("B", BLUE)], "Zoo")).toBe(PURPLE);
+  expect(pickColour([...all, i("A", GREEN), i("B", ORANGE)], "Zoo")).toBe(SKY);
+  expect(pickColour([...all, i("A", GREEN), i("B", SKY)], "Zoo")).toBe(ORANGE);
 });
 
 test("a clash is another Interest with the same colour and the same glyph", () => {
   const others = [i("Coffeeshop", GREEN), i("Cannabis café", ORANGE)];
   expect(clashWith(others, "Cinema", GREEN)?.name).toBe("Coffeeshop");
   expect(clashWith(others, "Museum", GREEN)).toBeUndefined();
-  expect(clashWith(others, "Cinema", BLUE)).toBeUndefined();
+  expect(clashWith(others, "Cinema", SKY)).toBeUndefined();
+});
+
+test("a clash with Pictograms is the same colour and the same Pictogram, whatever the names", () => {
+  const others = [i("Coffeeshop", GREEN, "cup"), i("Bar", YELLOW)];
+  expect(clashWith(others, "Tea house", GREEN, "cup")?.name).toBe("Coffeeshop");
+  expect(clashWith(others, "Cinema", GREEN)).toBeUndefined();
+  expect(clashWith(others, "Tea house", GREEN, "glass")).toBeUndefined();
+  expect(clashWith(others, "Brewery", YELLOW)?.name).toBe("Bar");
+  expect(clashWith(others, "Brewery", YELLOW, "glass")).toBeUndefined();
 });

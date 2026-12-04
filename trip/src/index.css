@@ -585,6 +585,14 @@ input[type="checkbox"] {
   font: bold 0.75rem Roboto, Arial, sans-serif;
   vertical-align: middle;
 }
+/* An Interest's Pictogram, drawn in the glyph's text colour (pictogram.tsx Mark). */
+.pictogram {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  background: currentColor;
+  mask: var(--shape) center / contain no-repeat;
+}
 .interests {
   list-style: none;
   margin: 0;
@@ -601,9 +609,27 @@ input[type="checkbox"] {
   display: grid;
   place-content: center;
 }
-.swatch:has(:checked) {
+.swatch {
+  position: relative;
+}
+/* The radio stays for keyboard and screen readers; the ring shows the choice and the focus. */
+.swatch input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch:has(:checked),
+.swatch:has(:focus-visible) {
   outline: 3px solid var(--ink);
   outline-offset: 2px;
+}
+.swatch:has(:focus-visible):not(:has(:checked)) {
+  outline-color: var(--blue);
+}
+.swatches {
+  flex-wrap: wrap;
 }
 .warning {
   color: var(--warning);
