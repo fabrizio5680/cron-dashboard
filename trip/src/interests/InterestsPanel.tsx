@@ -169,8 +169,8 @@ function InterestSheet({ interest, others, footer, usedBy, onSave, onDelete, onC
       {looksLike && <p className="warning">Looks the same as {looksLike.name}</p>}
       {error && <p role="alert">{error}</p>}
       <div>
-        <button type="submit">Save</button>{" "}
-        <SignalButton type="button" onClick={remove}>
+        <button type="submit" className="primary">Save</button>{" "}
+        <SignalButton type="button" className="danger" onClick={remove}>
           Delete
         </SignalButton>{" "}
         <button type="button" onClick={onCancel}>

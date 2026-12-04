@@ -4,17 +4,18 @@
 // (docs/adr/0003-interest-colours-stored-as-names.md). Both name lists are duplicated in firebase/trip.rules
 // (rules can't import); the rules test catches drift.
 
-// The one place a colour name becomes a hex value. Mid-tones that keep a white mark legible; the Munich '72 restyle
-// swaps these for its brighter set. No red (Stay pins), no grey (No Interest).
+// The one place a colour name becomes a hex value: Munich '72's bright fields, each carrying an ink mark at 5.8:1 or more
+// (index.css draws marks in ink). No deep blue (Stay pins), no grey (No Interest). Change these and the mark colour
+// together, or the marks stop reading.
 export const COLOURS: Record<string, string> = {
-  green: "#188038",
-  orange: "#c26401",
-  sky: "#1967d2",
-  yellow: "#8a6d00",
-  teal: "#007b83",
-  lime: "#4f7f1a",
-  violet: "#8430ce",
-  coral: "#b80672",
+  green: "#3dbb6b",
+  orange: "#f7a21b",
+  sky: "#5bb4e5",
+  yellow: "#ffd23f",
+  teal: "#2ec4c4",
+  lime: "#a6d13a",
+  violet: "#9b8fe0",
+  coral: "#f2766b",
 };
 export const PALETTE = Object.keys(COLOURS);
 

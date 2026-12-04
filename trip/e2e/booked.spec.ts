@@ -63,13 +63,13 @@ test("a Member books a Stay from its card, can undo it, and clears it again", as
   // Booked first with its check, the rest ranked inside a collapsed, dimmed "Not booked (2)".
   await page.getByRole("button", { name: "Close" }).click();
   await expect(order(page)).toHaveText(["Aunt's place"]);
-  await expect(row(page, "Aunt's place")).toContainText("✓ Booked");
+  await expect(row(page, "Aunt's place")).toContainText("Booked");
   await expect(row(page, "Aunt's place")).toHaveAttribute("aria-pressed", "true");
-  await expect(pin(page, "Aunt's place")).toHaveText("🛏✓");
+  await expect(pin(page, "Aunt's place").locator('[data-pictogram="bed-check"]')).toBeVisible();
   await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(95, 99, 104)");
   await panel(page).getByText("Not booked (2)").click();
   await expect(order(page)).toHaveText(["Aunt's place", "The Savoy", "Canal flat"]);
-  await expect(row(page, "The Savoy")).not.toContainText("✓ Booked");
+  await expect(row(page, "The Savoy")).not.toContainText("Booked");
 
   // Clearing the last booking removes the field and restores the normal view.
   await pin(page, "Aunt's place").click();
@@ -80,8 +80,8 @@ test("a Member books a Stay from its card, can undo it, and clears it again", as
   await page.getByRole("button", { name: "Close" }).click();
   await expect(panel(page).getByText(/Not booked/)).toHaveCount(0);
   await expect(order(page)).toHaveText(["The Savoy", "Canal flat", "Aunt's place"]);
-  await expect(pin(page, "Aunt's place")).toHaveText("🛏");
-  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(234, 67, 53)");
+  await expect(pin(page, "Aunt's place").locator('[data-pictogram="bed"]')).toBeVisible();
+  await expect(pin(page, "The Savoy")).toHaveCSS("background-color", "rgb(11, 95, 165)");
 });
 
 const twoBooked = { canal: { booked: true }, east: { booked: true, checkIn: "2027-05-04", checkOut: "2027-05-06" } };

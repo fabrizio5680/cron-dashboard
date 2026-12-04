@@ -53,7 +53,7 @@ test("a Member adds a Stay from a Booking.com link, placed by search", async ({ 
   await expect(page.getByText("€450 total · €150 a night")).toBeVisible();
   await expect(approximate(page)).not.toBeChecked();
   await expect(circle(page, "The Savoy")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Pin: The Savoy" })).toHaveText("🛏");
+  await expect(page.getByRole("button", { name: "Pin: The Savoy" }).locator('[data-pictogram="bed"]')).toBeVisible();
   await expect(page.getByText("Added by ana")).toBeVisible();
 
   await expect.poll(stays).toMatchObject([{

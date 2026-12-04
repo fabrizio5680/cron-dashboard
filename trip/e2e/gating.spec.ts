@@ -118,7 +118,7 @@ test("offline, Leave is disabled for a Member who isn't the creator", async ({ p
   await expect(page.getByRole("button", { name: "Leave Trip", exact: true })).toBeEnabled();
 });
 
-const chip = (page: Page) => page.getByRole("region", { name: "Compare Stays" }).getByRole("button", { name: /🚆 Transit/ });
+const chip = (page: Page) => page.getByRole("region", { name: "Compare Stays" }).getByRole("button", { name: /Transit/ });
 const picker = (page: Page) => page.getByRole("dialog", { name: "Transit departure" });
 const label = (page: Page) => page.getByRole("img", { name: "Label on Rookies" });
 async function depart(page: Page, weekday: string, time: string) {

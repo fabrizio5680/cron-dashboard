@@ -13,6 +13,13 @@ const SHAPES: Record<string, string> = {
   view: '<path fill-rule="evenodd" d="M3 7h4l2-3h6l2 3h4v13H3zm9 2.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>',
   boat: '<path d="M2 15h20l-3 5H5zM6 13V8h7v5zm8.5 0V6H17v7z"/>',
   "must-see": '<path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 21l1.6-7L2 9.2l7.1-.6z"/>',
+  // The travel modes' own, never an Interest's (not in PICTOGRAMS).
+  walk: '<circle cx="13.5" cy="3.8" r="2.2"/><path fill="none" stroke="F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M12 8l-2 6.5 3.5 3v4.5M12 8l4.5 3.5M10 14.5L7.5 21.5M11.5 8.5L7 11"/>',
+  bike: '<g fill="none" stroke="F" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><circle cx="5.5" cy="16" r="3.8"/><circle cx="18.5" cy="16" r="3.8"/><path d="M5.5 16L9.5 9h7L18.5 16M9.5 9l3.5 7H5.5M8 6h3"/></g>',
+  tram: '<path fill-rule="evenodd" d="M7 3h10a3 3 0 0 1 3 3v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a3 3 0 0 1 3-3zm0 3v5h10V6zm0 8.5v1.5h2v-1.5zm8 0v1.5h2v-1.5z"/><path fill="none" stroke="F" stroke-width="2.2" stroke-linecap="round" d="M8 19l-2 3M16 19l2 3"/>',
+  // The Stays' own, never an Interest's (not in PICTOGRAMS): a bed, and a booked one with a check above it.
+  bed: '<path d="M2 18V6h2.5v7H21a1 1 0 0 1 1 1v4h-2.5v-2h-15v2z"/><rect x="6" y="8.5" width="5" height="3.2" rx="1"/><path d="M12.5 8.5H19a2 2 0 0 1 2 2v1.2h-8.5z"/>',
+  "bed-check": '<path d="M2 21V11h2.5v5H21a1 1 0 0 1 1 1v4h-2.5v-2h-15v2z"/><rect x="6" y="12" width="5" height="3" rx="1"/><path fill="none" stroke="F" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M13 6l2.5 2.5L21 3"/>',
 };
 
 // A Pictogram as an image URL in one colour: for the map's <Pin glyphSrc>, which can't take markup.
@@ -22,5 +29,5 @@ export const pictogramUrl = (name: string, fill = "#000") =>
 // The mark inside a glyph chip or pin: the Pictogram as a mask in the text colour, or the initials as text.
 export function Mark({ glyph, pictogram }: { glyph: string; pictogram?: string }) {
   if (!pictogram || !SHAPES[pictogram]) return <>{glyph}</>;
-  return <span className="pictogram" style={{ "--shape": `url("${pictogramUrl(pictogram)}")` } as CSSProperties} />;
+  return <span className="pictogram" data-pictogram={pictogram} style={{ "--shape": `url("${pictogramUrl(pictogram)}")` } as CSSProperties} />;
 }

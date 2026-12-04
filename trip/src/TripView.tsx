@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild, type SyncErrorHandler } from "./children";
-import { ComparisonPanel, Min, MinutesTable, MODES, minutesOf, minutesText } from "./comparison/ComparisonPanel";
+import { ComparisonPanel, Min, MinutesTable, ModeName, minutesOf, minutesText } from "./comparison/ComparisonPanel";
 import { defaultDeparture, departureFallsBack, departureText, resolveDeparture, saveDeparture, savedDeparture, type Departure } from "./comparison/departure";
 import { groupStays, rankStays } from "./comparison/ranking";
 import { defaultStay, todayIn } from "./comparison/selection";
@@ -19,7 +19,7 @@ import { AddPlace, InterestChips, PlaceCard, PlaceList } from "./places/PlacesPa
 import { freshness } from "./positions/freshness";
 import { FixPosition, type Fixing } from "./positions/FixPosition";
 import { changePlace, movePin, refreshPosition, pinId, pinRef, type Draft, type PinRef, type PositionKind } from "./positions/positions";
-import { STAY_GREY, STAY_RED, type Stay } from "./stays/stays";
+import { STAY_BLUE, STAY_GREY, type Stay } from "./stays/stays";
 import { AddStay, FindStays, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
@@ -353,7 +353,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                 {pinned.length > 0 && !matrices[mode].pending && selectedScore.missing === pinned.length ? "times unavailable"
                   : selectedScore.median === null && pinned.length > 0 && !matrices[mode].pending ? "no times"
                   : <><b>{selectedScore.near}</b> of {pinned.length} within <Min text="15′" /></>}
-                {" "}· {MODES.find((m) => m.mode === mode)!.label}
+                {" "}· <ModeName mode={mode} />
               </>
             ) : (
               <strong>{pinned.length} Places · {placedStays.length} Stays</strong>
@@ -532,11 +532,16 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
                 pending: matrices[mode].pending, near: m != null && m <= 15, rank: m != null ? 1000 - m : undefined, locked: p.locked || !online,
               };
             }),
-            // Booked Stays get a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
+            // A Stay is a bed, and a booked one a bed with a check; once any is booked, the rest are hollow and smaller but still tappable. Stays sit above
             // Places, and the Stay the minutes are measured from is drawn larger.
             ...placedStays.map((s) => ({
               id: pinId({ kind: "stays", id: s.id }), name: s.name, position: s.position, approximate: s.precision === "approximate", locked: s.locked || !online,
-              ...(s.booked ? { color: STAY_RED, glyph: "🛏✓" } : anyBooked ? { color: STAY_GREY, glyph: "🛏", scale: 0.75, hollow: true } : { color: STAY_RED, glyph: "🛏" }),
+              glyph: "",
+              ...(s.booked
+                ? { color: STAY_BLUE, pictogram: "bed-check", dark: true }
+                : anyBooked
+                  ? { color: STAY_GREY, pictogram: "bed", scale: 0.75, hollow: true }
+                  : { color: STAY_BLUE, pictogram: "bed", dark: true }),
               ...(s.id === selected?.id ? { scale: 1.3, rank: 3000 } : { rank: 2000 }),
             })),
             // You, in Google's blue, above the Stays; it moves with you, never by a drag.
@@ -546,7 +551,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
             })),
             // Where the new Place or Stay will go, on top of everything; another tap or a drag moves it.
             ...(adding && draft
-              ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#1f1f1f", glyph: "+", scale: 1.2, rank: 4000 }]
+              ? [{ id: DRAFT_PIN, name: panel === "addPlace" ? "New Place" : "New Stay", position: draft.position, color: "#10202e", glyph: "+", dark: true, scale: 1.2, rank: 4000 }]
               : []),
           ]}
           onPin={(pin) => {
@@ -597,7 +602,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
           </p>
         ) : selected && !card && (
           <p className="map-chip" role="status">
-            Minutes from <strong>{selected.name}</strong> · {MODES.find((m) => m.mode === mode)!.label}
+            Minutes from <strong>{selected.name}</strong> · <ModeName mode={mode} />
           </p>
         )}
       </div>

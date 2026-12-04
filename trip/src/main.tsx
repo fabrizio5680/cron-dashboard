@@ -9,6 +9,7 @@ import { createLiveGoogle } from "./google/live";
 import { captureInstallPrompt } from "./install";
 import { OfflineBanner } from "./online";
 import { UpdateToast } from "./UpdateToast";
+import "@fontsource-variable/archivo/wght.css";
 import "./index.css";
 
 captureInstallPrompt();

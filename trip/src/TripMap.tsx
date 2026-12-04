@@ -1,11 +1,14 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
-import { AdvancedMarker, APIProvider, CollisionBehavior, Circle, InfoWindow, Map, Pin, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
+import { AdvancedMarker, APIProvider, CollisionBehavior, Circle, InfoWindow, Map, useMap, useMapsLibrary } from "@vis.gl/react-google-maps";
 import { FAKE_DRAG, FAKE_TAP } from "./google/e2e-fixtures";
 import type { LatLng } from "./google/adapter";
 import type { Camera, MapView } from "./trips";
 import { pinText } from "./pinText";
 import { useOnline } from "./online";
-import { Mark, pictogramUrl } from "./interests/pictogram";
+import { Mark } from "./interests/pictogram";
+
+// A pin's colour, the colour of its mark (ink, or white on a dark Stay or draft pin) and its size, for .tile-pin and .minutes-pin.
+const pinStyle = (p: MapPin) => ({ "--pin": p.color, "--mark": p.dark ? "#fff" : undefined, "--scale": p.scale }) as CSSProperties;
 
 // An approximate pin (a Stay whose host gave only an area) gets a ±400 m circle.
 // label: a Place's minutes from the selected Stay, drawn inside the pin, greyed with a pending mark while `pending`
@@ -14,7 +17,7 @@ import { Mark, pictogramUrl } from "./interests/pictogram";
 // caption: a Place's name, written on its pin once the map is zoomed in far enough (see pinText).
 // locked: the pin can't be dragged.
 export type MapPin = {
-  id: string; name: string; position: LatLng; color: string; glyph: string; pictogram?: string; approximate?: boolean; label?: string; pending?: boolean;
+  id: string; name: string; position: LatLng; color: string; glyph: string; pictogram?: string; dark?: boolean; approximate?: boolean; label?: string; pending?: boolean;
   near?: boolean; rank?: number; scale?: number; hollow?: boolean; caption?: string; locked?: boolean;
   dot?: boolean; // drawn as the platform's "you are here" dot, not a pin
 };
@@ -70,8 +73,8 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
           const text = pinText(p, zoom);
           return (
           <AdvancedMarker
-            // The form and the Pictogram are in the key: swapping a <Pin> for the pill, or its glyph text for an image,
-            // in place leaves the old glyph behind.
+            // The form and the Pictogram are in the key: swapping the tile for the pill, or its mark, in place has left
+            // the old one drawn (the Google <Pin> did; kept for the custom marker too).
             key={`${p.id}:${resets[p.id] ?? 0}:${p.caption || p.label ? "pill" : "pin"}:${p.pictogram ?? ""}`}
             position={p.position}
             title={p.label ? `${p.name}, ${p.label}` : p.name}
@@ -88,14 +91,16 @@ function GoogleTripMap({ initial, onCamera, pins, onPin, onDrag, onTap, card, fo
               <span className="here-dot" />
             ) : p.caption || p.label ? (
               // One marker per Place, glyph, name and minutes together, so a label can never drift from or hide behind its pin.
-              <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={{ "--pin": p.color } as CSSProperties}>
+              <span className="minutes-pin" data-near={p.near || undefined} aria-busy={p.pending} style={pinStyle(p)}>
                 <b>
                   <Mark glyph={p.glyph} pictogram={p.pictogram} />
                 </b>
                 {text && <span>{text}</span>}
               </span>
             ) : (
-              <Pin background={p.hollow ? "#fff" : p.color} borderColor={p.hollow ? p.color : "#fff"} glyphColor={p.hollow ? p.color : "#fff"} {...(p.pictogram ? { glyphSrc: pictogramUrl(p.pictogram, "#fff") } : { glyphText: p.glyph })} scale={p.scale} />
+              <span className="tile-pin" data-hollow={p.hollow || undefined} style={pinStyle(p)}>
+                <Mark glyph={p.glyph} pictogram={p.pictogram} />
+              </span>
             )}
           </AdvancedMarker>
           );

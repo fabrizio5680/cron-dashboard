@@ -30,7 +30,7 @@ export function mapsLink({ googlePlaceId, position }: { googlePlaceId?: string; 
   return `https://www.google.com/maps/search/?${q}`;
 }
 
-const NO_INTEREST = { color: "#5f6368", glyph: "?", interest: "No Interest" };
+const NO_INTEREST = { color: "#c3cdd6", glyph: "?", interest: "No Interest" };
 
 // color comes back as a hex value; pictogram, when the Interest has one, is drawn in place of the glyph.
 export function pinLook(place: { interestId?: string }, interests: { id: string; name: string; color: string; pictogram?: string }[]) {

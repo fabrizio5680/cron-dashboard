@@ -7,12 +7,19 @@ import type { MatrixState } from "./useMatrix";
 
 const NEEDS_SIGNAL = "Travel times need signal";
 import { HERE_ID } from "../here";
+import { Mark } from "../interests/pictogram";
 
-export const MODES: { mode: Mode; label: string }[] = [
-  { mode: "WALK", label: "🚶 Walk" },
-  { mode: "BICYCLE", label: "🚲 Cycle" },
-  { mode: "TRANSIT", label: "🚆 Transit" },
+export const MODES: { mode: Mode; label: string; pictogram: string }[] = [
+  { mode: "WALK", label: "Walk", pictogram: "walk" },
+  { mode: "BICYCLE", label: "Cycle", pictogram: "bike" },
+  { mode: "TRANSIT", label: "Transit", pictogram: "tram" },
 ];
+
+// A travel mode as its drawn Pictogram and its name.
+export const ModeName = ({ mode }: { mode: Mode }) => {
+  const m = MODES.find((x) => x.mode === mode)!;
+  return <><Mark glyph="" pictogram={m.pictogram} />{m.label}</>;
+};
 
 // 12′ for minutes, — for no route, nothing while not computed yet.
 export const minutesText = (m: number | null | undefined) => (m === undefined ? "" : m === null ? "—" : `${m}′`);
@@ -99,9 +106,14 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
       {scores.map((s) => { const { stay, near, median, buckets, missing } = s; return (
         <li key={stay.id}>
           <button className={stay.id === HERE_ID ? "stay-row here-row" : "stay-row"} aria-pressed={stay.id === selectedId} aria-current={stay.id === openId || undefined} onClick={() => onSelect(stay.id)}>
+            {stay.id !== HERE_ID && (
+              <span className="stay-tile">
+                <Mark glyph="" pictogram={stay.booked ? "bed-check" : "bed"} />
+              </span>
+            )}
             <span className="stay-name">
               <strong>{stay.name}</strong>
-              {stay.booked && <small className="booked">✓ Booked</small>}
+              {stay.booked && <small className="booked">Booked</small>}
               {stay.pending && <small className="unsynced">not synced</small>}
               {best?.stay.id === stay.id && best.near > 0 && <small className="best">Best placed</small>}
             </span>
@@ -137,7 +149,8 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
           return (
             <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
               onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
-              {m.mode === "TRANSIT" ? `${m.label} · ${when}${transit ? " ▾" : ""}` : m.label}
+              <ModeName mode={m.mode} />
+              {m.mode === "TRANSIT" && ` · ${when}${transit ? " ▾" : ""}`}
             </button>
           );
         })}
@@ -217,8 +230,8 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
           {offline && <span>{NEEDS_SIGNAL}. </span>}
           {failed.map((m) => (
             <span key={m.mode}>
-              {m.label.split(" ")[1]} times unavailable.{" "}
-              <button className="link" aria-label={`Retry ${m.label.split(" ")[1].toLowerCase()} times`} onClick={matrices[m.mode].retry}>
+              {m.label} times unavailable.{" "}
+              <button className="link" aria-label={`Retry ${m.label.toLowerCase()} times`} onClick={matrices[m.mode].retry}>
                 Retry
               </button>{" "}
             </span>
@@ -228,7 +241,7 @@ export function MinutesTable({ placeId, stays, matrices, selectedId, departure }
       <thead>
         <tr>
           <th scope="col">Stay</th>
-          {MODES.map((m) => <th key={m.mode} scope="col">{m.mode === "TRANSIT" ? `${m.label} · ${departure}` : m.label}</th>)}
+          {MODES.map((m) => <th key={m.mode} scope="col"><ModeName mode={m.mode} />{m.mode === "TRANSIT" && ` · ${departure}`}</th>)}
         </tr>
       </thead>
       <tbody>

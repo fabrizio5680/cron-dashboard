@@ -76,7 +76,8 @@ const WHOLE_EUR = new Intl.NumberFormat("en-IE", { style: "currency", currency: 
 // "€600", "€149.50": cents only when there are some.
 export const euros = (cents: number) => (cents % 100 ? EUR : WHOLE_EUR).format(cents / 100);
 
-export const STAY_RED = "#ea4335";
+// Munich deep blue: Stays are the one dark pin, so they never read as an Interest.
+export const STAY_BLUE = "#0b5fa5";
 // The outline of a not-booked Stay's hollow pin once any Stay is booked.
 export const STAY_GREY = "#5f6368";
 

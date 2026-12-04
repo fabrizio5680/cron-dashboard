@@ -6,7 +6,7 @@ const [GREEN, ORANGE, SKY, YELLOW] = ["green", "orange", "sky", "yellow"];
 test("the palette holds the 8 colour names in order, each drawn as a hex value", () => {
   expect(PALETTE).toEqual(["green", "orange", "sky", "yellow", "teal", "lime", "violet", "coral"]);
   for (const c of PALETTE) expect(COLOURS[c]).toMatch(/^#[0-9a-f]{6}$/);
-  expect(hexFor("violet")).toBe("#8430ce");
+  expect(hexFor("violet")).toBe("#9b8fe0");
   // Not yet migrated: an old hex value draws as itself.
   expect(hexFor("#795548")).toBe("#795548");
 });

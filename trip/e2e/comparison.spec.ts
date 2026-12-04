@@ -57,9 +57,9 @@ test("Stays are ranked by Places within 15′ in the chosen mode, and the top on
   await expectLabels(page, ["16′", "6′", "9′"]);
   await expect(panel(page).getByText("Walking and cycling routes are in beta and may be missing sidewalks or bike paths.")).toBeVisible();
 
-  await panel(page).getByRole("button", { name: "🚲 Cycle" }).click();
+  await panel(page).getByRole("button", { name: "Cycle" }).click();
   await expect(order(page)).toHaveText(["Canal flat", "The Savoy", "Aunt's place"]);
-  await panel(page).getByRole("button", { name: "🚆 Transit" }).click();
+  await panel(page).getByRole("button", { name: "Transit" }).click();
   await expect(order(page)).toHaveText(["Aunt's place", "The Savoy", "Canal flat"]);
   await expectLabels(page, ["10′", "11′", "14′"]);
 });
@@ -70,7 +70,7 @@ test("selecting a Stay labels every Place pin with its minutes from that Stay", 
   await expect(row(page, "Canal flat")).toHaveAttribute("aria-pressed", "true");
   await expect(row(page, "The Savoy")).toHaveAttribute("aria-pressed", "false");
   await expectLabels(page, ["5′", "12′", "25′"]);
-  await panel(page).getByRole("button", { name: "🚆 Transit" }).click();
+  await panel(page).getByRole("button", { name: "Transit" }).click();
   await expectLabels(page, ["20′", "18′", "—"]);
 });
 
@@ -86,7 +86,7 @@ test("the Place card lists minutes from every Stay in all three modes, the selec
   await open(page);
   await page.getByRole("button", { name: "Pin: Siberië" }).click();
   const table = page.getByRole("table");
-  await expect(table.getByRole("columnheader")).toHaveText(["Stay", "🚶 Walk", "🚲 Cycle", "🚆 Transit · Sat 20:00"]);
+  await expect(table.getByRole("columnheader")).toHaveText(["Stay", "Walk", "Cycle", "Transit · Sat 20:00"]);
   const cells = (name: string) => table.getByRole("row", { name: new RegExp(`^${name}`) }).getByRole("cell");
   await expect(cells("The Savoy")).toHaveText(["9′", "6′", "20′"]);
   await expect(cells("Canal flat")).toHaveText(["25′", "9′", "—"]);

@@ -34,7 +34,7 @@ const failTransit = (page: Page, on: boolean) =>
   }, on);
 
 const panel = (page: Page) => page.getByRole("region", { name: "Compare Stays" });
-const chip = (page: Page) => panel(page).getByRole("button", { name: /🚆 Transit/ });
+const chip = (page: Page) => panel(page).getByRole("button", { name: /Transit/ });
 const picker = (page: Page) => page.getByRole("dialog", { name: "Transit departure" });
 const label = (page: Page) => page.getByRole("img", { name: "Label on Rookies" });
 
@@ -42,7 +42,7 @@ async function openTransit(page: Page) {
   await page.goto("/trips/ams");
   await signIn(page, ANA);
   await chip(page).click();
-  await expect(chip(page)).toHaveText("🚆 Transit · Sat 20:00 ▾");
+  await expect(chip(page)).toHaveText("Transit · Sat 20:00 ▾");
   await expect(label(page)).toHaveText("10′");
 }
 
@@ -61,19 +61,19 @@ test("a new departure reruns only the transit matrix, once, when the picker clos
   await picker(page).getByLabel("Time").selectOption("08:30");
   expect(await calls(page)).toEqual(before); // nothing runs while the picker is open
   await picker(page).getByRole("button", { name: "Done" }).click();
-  await expect(chip(page)).toHaveText("🚆 Transit · Mon 08:30 ▾");
+  await expect(chip(page)).toHaveText("Transit · Mon 08:30 ▾");
   await expect(label(page)).toHaveText("10′");
   expect(await calls(page)).toEqual({ ...before, TRANSIT: 2 });
 
   // The Place card's transit column names the same departure.
   await page.getByRole("button", { name: "Pin: Rookies" }).click();
-  await expect(page.getByRole("table").getByRole("columnheader", { name: /Transit/ })).toHaveText("🚆 Transit · Mon 08:30");
+  await expect(page.getByRole("table").getByRole("columnheader", { name: /Transit/ })).toHaveText("Transit · Mon 08:30");
   await page.getByRole("button", { name: "Close" }).click();
 
   // Kept on this device across a reload, and never written to the Trip.
   await page.reload();
   await chip(page).click();
-  await expect(chip(page)).toHaveText("🚆 Transit · Mon 08:30 ▾");
+  await expect(chip(page)).toHaveText("Transit · Mon 08:30 ▾");
   expect(Object.keys((await readDoc("trips/ams"))!)).not.toContain("departure");
 
   // A fresh session: the saved Mon 08:30 runs once, Reset to default runs Sat 20:00 once, and going back to
@@ -81,7 +81,7 @@ test("a new departure reruns only the transit matrix, once, when the picker clos
   await chip(page).click();
   await picker(page).getByRole("button", { name: "Reset to default" }).click();
   await picker(page).getByRole("button", { name: "Done" }).click();
-  await expect(chip(page)).toHaveText("🚆 Transit · Sat 20:00 ▾");
+  await expect(chip(page)).toHaveText("Transit · Sat 20:00 ▾");
   await expect.poll(async () => (await calls(page)).TRANSIT).toBe(2);
   await pick(page, "Mon", "08:30");
   await picker(page).getByRole("button", { name: "Done" }).click();
@@ -139,7 +139,7 @@ test("a Stay whose times failed says they are unavailable instead of ranking at 
   await expect(canal).not.toContainText("0 of 1 within 15′");
   // The phone's one-line summary says the same once it is the Stay measured from.
   await canal.getByRole("button").click();
-  await expect(page.locator(".peek-summary")).toHaveText("Canal flat · times unavailable · 🚶 Walk");
+  await expect(page.locator(".peek-summary")).toHaveText("Canal flat · times unavailable · Walk");
 });
 
 test("a start date past Google's 100-day transit window says the times are counted from today", async ({ page }) => {
@@ -151,7 +151,7 @@ test("a start date past Google's 100-day transit window says the times are count
   await signIn(page, ANA);
   await chip(page).click();
   await expect(note).toBeVisible();
-  await panel(page).getByRole("button", { name: "🚶 Walk" }).click();
+  await panel(page).getByRole("button", { name: "Walk" }).click();
   await expect(note).toHaveCount(0); // transit only
 
   await startIn(10);

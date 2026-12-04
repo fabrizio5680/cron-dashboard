@@ -14,6 +14,7 @@
     "migrate:interest-colours": "node scripts/migrate-interest-colours.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "5.3.0",
     "@vis.gl/react-google-maps": "^1.10.2",
     "firebase": "^12.19.0",
     "react": "^19.3.1",

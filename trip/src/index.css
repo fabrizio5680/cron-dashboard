@@ -1,36 +1,43 @@
-/* Google Maps' own look: Roboto, white surfaces, hairlines, blue for action and selection, tonal fills for state. */
+/* Munich '72: Otl Aicher's Olympic system lends the type, palette, density and one signature move (an Interest is a
+   Pictogram plus a colour). White sheets on a sky band, ink text, deep blue for action and Stays, bright Interest
+   fields with ink Pictograms, yellow for the Stay the pins measure from. One error red outside the palette.
+   Direction contract: .impeccable/surfaces/trip-src-tripview-tsx.md. */
 :root {
-  --ink: #1f1f1f;
-  --ink-2: #444746;
-  --ink-3: #5f6368;
-  --line: #e3e3e3;
-  --outline: #c4c7c5;
-  --blue: #0b57d0;
-  --blue-hover: #0842a0;
-  --tonal: #d3e3fd;
-  --on-tonal: #041e49;
-  --selected: #e8f0fe;
-  --hover: #f0f4f9;
-  --danger: #b3261e;
-  --elev: 0 1px 2px rgb(60 64 67 / 0.3), 0 2px 6px 2px rgb(60 64 67 / 0.15);
+  --ink: #10202e;
+  --ink-2: #43515e;
+  --ink-3: #5d6b78;
+  --line: #dde4ea;
+  --outline: #c3cdd6;
+  --blue: #0b5fa5;
+  --blue-hover: #084a82;
+  --band: #5bb4e5;
+  --on-band: #10202e;
+  --tonal: #dceef9;
+  --on-tonal: #10202e;
+  --selected: #ffd23f;
+  --hover: #eef7fc;
+  --danger: #c62828;
+  --elev: 0 1px 2px rgb(16 32 46 / 0.25), 0 3px 8px 1px rgb(16 32 46 / 0.14);
   --surface: #fff;
   --on-fill: #fff;
-  --panel: #e8eaed;
-  --track: #f1f3f4;
-  --outline-strong: #747775;
-  --blue-light: #7cacf8;
-  --blue-halo: rgb(11 87 208 / 0.22);
-  --danger-tonal: #fce8e6;
-  --warning: #b06000;
-  --success: #c4eed0;
-  --on-success: #0d5223;
-  --disabled: rgb(31 31 31 / 0.38);
-  --disabled-line: rgb(31 31 31 / 0.12);
+  --panel: #eef7fc;
+  --track: #e3edf4;
+  --outline-strong: #6b7884;
+  --blue-light: #5bb4e5;
+  --blue-halo: rgb(11 95 165 / 0.22);
+  --danger-tonal: #fdecea;
+  --warning: #9a5b00;
+  --success: #d8f2e1;
+  --on-success: #14532d;
+  --disabled: rgb(16 32 46 / 0.38);
+  --disabled-line: rgb(16 32 46 / 0.12);
+  --font: "Archivo Variable", system-ui, sans-serif;
 }
 body {
   margin: 0;
-  font-family: Roboto, Arial, sans-serif;
+  font-family: var(--font);
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
   color: var(--ink);
   caret-color: var(--blue);
 }
@@ -58,9 +65,9 @@ a:hover {
   color: var(--blue);
   background: var(--surface);
   border: 1px solid var(--outline);
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 0 14px;
-  min-height: 32px;
+  min-height: 36px;
   cursor: pointer;
 }
 :where(.trip-panel, .trip-bar, .center, .place-card, .sheet) button:hover {
@@ -107,7 +114,7 @@ button.back-button {
   font: inherit;
   padding: 8px 10px;
   border: 1px solid var(--outline-strong);
-  border-radius: 4px;
+  border-radius: 6px;
   background: var(--surface);
 }
 input[type="checkbox"] {
@@ -207,14 +214,28 @@ input[type="checkbox"] {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 10px 12px 10px 8px;
-  border-bottom: 1px solid var(--line);
+  padding: 12px 12px 12px 8px;
+  background: var(--band);
+  color: var(--on-band);
   z-index: 2;
+}
+/* On the band, buttons sit on a white wash and keep ink text. */
+.trip-bar button:not(.danger, .menu button) {
+  color: var(--on-band);
+  border-color: transparent;
+  background: rgb(255 255 255 / 0.55);
+}
+.trip-bar button:not(.danger, .menu button):hover {
+  background: rgb(255 255 255 / 0.8);
+}
+.trip-bar a {
+  color: var(--on-band);
 }
 .trip-bar h1 {
   flex: 1;
-  font-size: 20px;
-  font-weight: 400;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
   margin: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -238,7 +259,7 @@ input[type="checkbox"] {
   min-width: 14rem;
   padding: 8px 0;
   background: var(--surface);
-  border-radius: 8px;
+  border-radius: 10px;
   box-shadow: var(--elev);
   display: grid;
 }
@@ -579,10 +600,10 @@ input[type="checkbox"] {
   padding: 0 0.2rem;
   box-sizing: border-box;
   border: 2px solid var(--surface);
-  border-radius: 999px;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2);
-  color: var(--on-fill);
-  font: bold 0.75rem Roboto, Arial, sans-serif;
+  border-radius: 7px;
+  box-shadow: 0 0 0 1px rgb(16 32 46 / 0.2);
+  color: var(--ink);
+  font: 700 0.75rem var(--font);
   vertical-align: middle;
 }
 /* An Interest's Pictogram, drawn in the glyph's text colour (pictogram.tsx Mark). */
@@ -630,6 +651,19 @@ input[type="checkbox"] {
 }
 .swatches {
   flex-wrap: wrap;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.swatches > legend {
+  width: 100%;
+  padding: 12px 0 8px;
+  font-weight: 600;
+}
+/* Pictogram options are tiles, the same shape as the pin they make. */
+.swatch.glyph {
+  border-radius: 8px;
 }
 .warning {
   color: var(--warning);
@@ -646,7 +680,7 @@ input[type="checkbox"] {
   gap: 8px;
 }
 
-/* Filter chips: white when off, tonal blue when on. */
+/* Filter chips: white when off, sky tint with a sky edge when on. */
 .chips {
   display: flex;
   flex-wrap: wrap;
@@ -672,12 +706,33 @@ input[type="checkbox"] {
 .trip-panel .chip[aria-pressed="true"],
 .picker .chip[aria-pressed="true"] {
   background: var(--tonal);
-  border-color: var(--tonal);
+  border-color: var(--band);
   color: var(--on-tonal);
 }
 .chip[aria-pressed="false"] .glyph {
   filter: grayscale(1);
   opacity: 0.55;
+}
+/* An Interest filtered out reads as struck through, not only greyed. */
+.trip-panel .chip[aria-pressed="false"]:has(.glyph) {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+/* The travel mode in force: filled ink, the one strong selection in the panel besides the yellow Stay. */
+.trip-panel .chip.mode[aria-pressed="true"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--on-fill);
+}
+/* A travel mode's drawn Pictogram before its name, wherever the mode is named. */
+.chip.mode .pictogram,
+.map-chip .pictogram,
+.peek-summary .pictogram,
+.minutes thead .pictogram {
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 4px;
+  vertical-align: -0.2em;
 }
 .chips-label {
   color: var(--ink-3);
@@ -822,9 +877,32 @@ input[type="checkbox"] {
   color: var(--ink);
   background: var(--surface);
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 10px 12px;
   cursor: pointer;
+}
+/* Each Stay row leads with the deep-blue bed tile its map pin carries. */
+.stay-row:has(> .stay-tile) {
+  grid-template-columns: 36px 1fr;
+  column-gap: 12px;
+}
+.stay-row:has(> .stay-tile) > * {
+  grid-column: 2;
+}
+.stay-row > .stay-tile {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: grid;
+  place-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--blue);
+  color: var(--on-fill);
+}
+.stay-tile .pictogram {
+  width: 22px;
+  height: 22px;
 }
 .stay-row:hover {
   background: var(--hover);
@@ -843,7 +921,7 @@ input[type="checkbox"] {
 }
 .stay-row[aria-current="true"],
 .place-row[aria-current="true"] {
-  box-shadow: inset 0 0 0 2px var(--blue);
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
 .stay-name {
   display: flex;
@@ -853,7 +931,7 @@ input[type="checkbox"] {
 }
 .stay-name strong {
   font-size: 15px;
-  font-weight: 500;
+  font-weight: 600;
 }
 .stay-name small {
   border-radius: 4px;
@@ -866,17 +944,19 @@ input[type="checkbox"] {
   background: var(--success);
 }
 .stay-row .best {
-  color: var(--blue);
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--blue);
+  color: var(--on-fill);
+  background: var(--blue);
 }
 .score {
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
+/* The signature's partner: how many Places a Stay reaches, set large, everything else small. */
 .score b {
-  font-size: 22px;
-  font-weight: 500;
+  font-size: 30px;
+  line-height: 1;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--ink);
   margin-right: 2px;
 }
@@ -976,7 +1056,7 @@ input[type="checkbox"] {
   color: var(--ink);
   background: var(--surface);
   border: none;
-  border-radius: 12px;
+  border-radius: 10px;
   padding: 6px 12px;
   cursor: pointer;
 }
@@ -984,43 +1064,29 @@ input[type="checkbox"] {
   background: var(--hover);
 }
 .place-row strong {
-  font-weight: 400;
+  font-weight: 500;
 }
 .place-row small {
-  font-size: 13px;
-  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-/* Map overlays: a Place's pin with its minutes inside (Google's price-pin idiom), and the chip naming what they measure. */
+/* Map overlays. Every pin is a rounded tile in its colour with its mark in ink (white on a Stay's deep blue): the
+   signature, an Interest is a Pictogram plus a colour. With minutes, the tile sits in a white pill beside them; within
+   15′ the pill turns ink, so the near ones read from across the map in daylight. */
+.tile-pin,
 .minutes-pin {
-  --pin: #188038;
+  --pin: #3dbb6b;
+  --mark: var(--ink);
   position: relative;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   margin-bottom: 7px;
-  padding: 2px 8px 2px 2px;
-  background: var(--surface);
-  color: var(--ink-2);
-  border-radius: 999px;
-  box-shadow: 0 1px 2px rgb(60 64 67 / 0.4), 0 1px 3px 1px rgb(60 64 67 / 0.2);
-  font: 500 13px/18px Roboto, Arial, sans-serif;
+  box-shadow: 0 1px 2px rgb(16 32 46 / 0.4), 0 1px 4px 1px rgb(16 32 46 / 0.2);
+  font: 700 13px/18px var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.minutes-pin b {
-  display: grid;
-  place-content: center;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 3px;
-  box-sizing: border-box;
-  border-radius: 999px;
-  background: var(--pin);
-  color: var(--on-fill);
-  font-size: 12px;
-  font-weight: 700;
-}
+.tile-pin::after,
 .minutes-pin::after {
   content: "";
   position: absolute;
@@ -1031,18 +1097,64 @@ input[type="checkbox"] {
   border-bottom: 0;
   border-top-color: var(--surface);
 }
-/* Within 15′: filled in the Interest's colour, so the near ones read from across the map. */
-.minutes-pin[data-near] {
+.tile-pin {
+  display: grid;
+  place-content: center;
+  width: 30px;
+  height: 30px;
+  box-sizing: border-box;
+  border: 2px solid var(--surface);
+  border-radius: 8px;
   background: var(--pin);
+  color: var(--mark);
+  scale: var(--scale, 1);
+  font-size: 12px;
+}
+/* A not booked Stay once one is booked: white, outlined in grey, smaller, still tappable. */
+.tile-pin[data-hollow] {
+  background: var(--surface);
+  border-color: var(--pin);
+  color: var(--pin);
+}
+.tile-pin[data-hollow]::after {
+  border-top-color: var(--pin);
+}
+.tile-pin .pictogram,
+.minutes-pin .pictogram {
+  width: 18px;
+  height: 18px;
+}
+.minutes-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 2px;
+  background: var(--surface);
+  color: var(--ink-2);
+  border-radius: 8px;
+  font-weight: 600;
+}
+.minutes-pin b {
+  display: grid;
+  place-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 6px;
+  background: var(--pin);
+  color: var(--mark);
+  font-size: 12px;
+  font-weight: 700;
+}
+/* Ink, not the comp's yellow: yellow is also an Interest colour, so a yellow Interest's near pill would vanish. */
+.minutes-pin[data-near] {
+  background: var(--ink);
   color: var(--on-fill);
   font-weight: 700;
 }
-.minutes-pin[data-near] b {
-  background: var(--surface);
-  color: var(--pin);
-}
 .minutes-pin[data-near]::after {
-  border-top-color: var(--pin);
+  border-top-color: var(--ink);
 }
 .minutes-pin[aria-busy="true"] {
   opacity: 0.6;
@@ -1068,10 +1180,10 @@ input[type="checkbox"] {
   padding: 8px 16px;
   border: 0;
   background: var(--surface);
-  border-radius: 999px;
+  border-radius: 10px;
   box-shadow: var(--elev);
   color: var(--ink-2);
-  font: 500 13px/18px Roboto, Arial, sans-serif;
+  font: 600 13px/18px var(--font);
   cursor: pointer;
 }
 /* My location sits just above Place names; on, it shows the blue dot it puts on the map. */
@@ -1153,7 +1265,7 @@ input[type="checkbox"] {
   font-weight: 500;
 }
 
-/* Phone: the map on top and the column's content in a bottom sheet with two heights. Peek shows the grip and one line
+/* Phone: the map on top and the column's content in a bottom sheet with two heights, topped by the sky band. Peek shows the grip and one line
    (the selected Stay's score); half shows everything. */
 @media (max-width: 640px) {
   .trip {
@@ -1171,7 +1283,7 @@ input[type="checkbox"] {
     right: 8px;
     padding: 4px 4px 4px 2px;
     border: none;
-    border-radius: 28px;
+    border-radius: 12px;
     box-shadow: var(--elev);
   }
   .menu {
@@ -1187,8 +1299,8 @@ input[type="checkbox"] {
   .trip-panel {
     grid-row: 2;
     max-height: 55vh;
-    border-radius: 28px 28px 0 0;
-    box-shadow: 0 -1px 6px rgb(60 64 67 / 0.3);
+    border-radius: 18px 18px 0 0;
+    box-shadow: 0 -4px 16px rgb(16 32 46 / 0.18);
   }
   .trip-panel > .sheet-handle {
     display: block;
@@ -1201,7 +1313,8 @@ input[type="checkbox"] {
     padding: 0;
     border: none;
     border-radius: 0;
-    background: linear-gradient(var(--outline), var(--outline)) center / 32px 4px no-repeat, var(--surface);
+    /* The sheet's top is the same sky band as the bar: one colour says "this is the Trip's panel". */
+    background: linear-gradient(rgb(16 32 46 / 0.5), rgb(16 32 46 / 0.5)) center / 40px 5px no-repeat, var(--band);
     touch-action: none;
   }
   .trip-panel > .peek-summary {
@@ -1213,16 +1326,17 @@ input[type="checkbox"] {
     min-height: 0;
     text-align: left;
     font-weight: 400;
-    color: var(--ink-2);
-    background: var(--surface);
+    color: var(--on-band);
+    background: var(--band);
   }
   .peek-summary strong {
-    font-weight: 500;
+    font-weight: 600;
     color: var(--ink);
   }
   .peek-summary b {
-    font-size: 20px;
-    font-weight: 500;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
     color: var(--ink);
   }
   .trip-panel[data-sheet="peek"] > :not(.sheet-handle, .peek-summary, .notice) {
