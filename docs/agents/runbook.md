@@ -12,6 +12,8 @@ Facts an agent cannot discover from the code. Commands live in each `package.jso
 - Hosting has two targets in `.firebaserc`: `dashboard` (site `cron-dashboard-fb5680`) and `trip` (site `trip-map-fb5680`). Deploy only one with `--only hosting:<target>`; a bare `--only hosting` deploys both.
 - Trip seed (`npm run seed:amsterdam --prefix trip -- --start YYYY-MM-DD --end YYYY-MM-DD [--prod]`) matches Places with `PLACES_SERVER_KEY` from `~/.config/trip-map/maps.env`: a second Maps key restricted to the Places API (New) with no website rule, separate from the browser key `VITE_MAPS_KEY`. It doesn't exist until ticket 26; the script stops when it's missing. Emulator by default; `--prod` uses the owner's `gcloud auth application-default login` and refuses if `GOOGLE_APPLICATION_CREDENTIALS` is set.
 - Deploy web with `npm run deploy --prefix web`. A build made with `NEXT_PUBLIC_EMULATORS=1` points the live site at localhost; it is for e2e only.
+- A new hosting site's `<site>.web.app` and `<site>.firebaseapp.com` must be added to Firebase Auth's authorized domains, or sign-in fails with `auth/unauthorized-domain`.
+- The seed and backfill scripts take piped answers (`yes y | …`), one line per prompt.
 
 ## Hermes crons
 
@@ -26,8 +28,15 @@ Facts an agent cannot discover from the code. Commands live in each `package.jso
 - FireCMS 3.5 cannot edit through a `collectionGroup` collection (the form loses the parent path). Use one collection per `categories/{slug}/posts`.
 - Wrap the app in `<FireCMSi18nProvider>`, else "j.on is not a function".
 - FireCMS deletes and re-creates the default Firebase app; link between `/` and `/admin` with full page loads.
-- Emulator suites take turns through `scripts/emulator-lock.sh` (a `flock` on `/tmp/cron-dashboard-emulators.lock`); every `emulators:exec` npm script uses it. Start a long-running `firebase emulators:start` through it too, or other sessions' suites fail with "port taken".
+
+## Branches, worktrees and checks
+
+- The base branch is `master`. The `gh` token can't create pull requests or change repo settings (default branch, protection), so the owner does both in the browser (pull requests from `/compare/master...<branch>`).
 - No CI: the pre-commit hook runs `scripts/check.sh`, and the pre-push hook runs `scripts/check.sh --full`.
-- A new hosting site's `<site>.web.app` and `<site>.firebaseapp.com` must be added to Firebase Auth's authorized domains, or sign-in fails with `auth/unauthorized-domain`.
-- The base branch is `master`. The `gh` token can't create pull requests, so the owner opens them in the browser from `/compare/master...<branch>`.
-- The seed and backfill scripts take piped answers (`yes y | …`), one line per prompt.
+- Emulator suites take turns through `scripts/emulator-lock.sh` (a `flock` on `/tmp/cron-dashboard-emulators.lock`); every `emulators:exec` npm script uses it. Start a long-running `firebase emulators:start` through it too, or other sessions' suites fail with "port taken".
+- A SessionStart hook (`scripts/session-freshness.sh`) says when the checkout lacks commits from `origin/master`. The main checkout can sit on an old branch for days; scope and branch new work from `origin/master`.
+- Parallel builds (one worktree per ticket under `.claude/worktrees/`):
+  1. `git worktree add .claude/worktrees/<name> -b <branch> <integration-branch>`; a reused worktree first passes `git merge-base --is-ancestor <integration-branch> HEAD`, else reset onto it.
+  2. `npm ci --prefix web` and `npm ci --prefix trip` in the worktree; `scripts/check.sh`, which the pre-commit hook runs, needs both.
+  3. Run emulator suites through their npm scripts; the lock above makes worktrees take turns.
+  4. Before saying a branch contains a commit, or merging one branch into another, check with `git merge-base --is-ancestor`.

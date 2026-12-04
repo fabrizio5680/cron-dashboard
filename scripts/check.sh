@@ -5,6 +5,11 @@ cd "$(dirname "$0")/.."
 
 step() { printf '\n== %s\n' "$*"; }
 
+# A fresh worktree has no node_modules, and npx then fails with misleading advice.
+for d in web trip; do
+  [ -d "$d/node_modules" ] || { echo "$d/node_modules missing: run npm ci --prefix $d" >&2; exit 1; }
+done
+
 step "payload rule: no command output passed as a jq argument (use --rawfile or stdin)"
 if grep -rnE 'jq [^|]*--arg[^|]*"\$\((cat|<)' --include='*.sh' . --exclude-dir=node_modules; then
   echo "found jq --arg with inline file content: >128KB overflows the per-argument limit" >&2; exit 1
