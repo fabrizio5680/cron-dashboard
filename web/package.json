@@ -8,7 +8,7 @@
     "test": "vitest run --dir src",
     "deploy": "npm run build && cd .. && firebase deploy --only hosting:dashboard",
     "test:e2e": "npm run build && playwright test",
-    "test:e2e:emulators": "NEXT_PUBLIC_EMULATORS=1 npm run build && cd .. && firebase emulators:exec --only auth,firestore --project cron-dashboard-fb5680 'npx --prefix web playwright test -c web/playwright.config.ts'"
+    "test:e2e:emulators": "NEXT_PUBLIC_EMULATORS=1 npm run build && cd .. && scripts/emulator-lock.sh firebase emulators:exec --only auth,firestore --project cron-dashboard-fb5680 'npx --prefix web playwright test -c web/playwright.config.ts'"
   },
   "dependencies": {
     "@firecms/core": "^3.5.1",

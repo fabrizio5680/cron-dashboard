@@ -36,13 +36,19 @@ export async function backfill(db, { log = console.log } = {}) {
 
 async function main(argv) {
   const rl = createInterface({ input: process.stdin, output: process.stdout });
+  // Read answers through the line iterator, which buffers piped input that arrives before its question.
+  const lines = rl[Symbol.asyncIterator]();
+  const answer = async (q) => {
+    process.stdout.write(q);
+    return ((await lines.next()).value ?? "").trim().toLowerCase();
+  };
   try {
     let app;
     if (argv.includes("--prod")) {
       if (process.env.GOOGLE_APPLICATION_CREDENTIALS)
         throw new Error("GOOGLE_APPLICATION_CREDENTIALS is set: unset it and use `gcloud auth application-default login` as the owner");
       delete process.env.FIRESTORE_EMULATOR_HOST;
-      const yes = (await rl.question(`Write Ratings to PRODUCTION project ${PROJECT}, database ${DATABASE}? (y/n) `)).trim().toLowerCase() === "y";
+      const yes = (await answer(`Write Ratings to PRODUCTION project ${PROJECT}, database ${DATABASE}? (y/n) `)) === "y";
       if (!yes) throw new Error("cancelled; nothing written");
       app = initializeApp({ credential: applicationDefault(), projectId: PROJECT });
     } else {

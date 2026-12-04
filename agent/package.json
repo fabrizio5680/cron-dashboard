@@ -6,7 +6,7 @@
     "post-to-firestore": "./post-to-firestore.js"
   },
   "scripts": {
-    "test": "cd .. && firebase emulators:exec --only firestore,storage --project demo-cron-dashboard 'node --test agent/test/*.test.js'"
+    "test": "cd .. && scripts/emulator-lock.sh firebase emulators:exec --only firestore,storage --project demo-cron-dashboard 'node --test agent/test/*.test.js'"
   },
   "dependencies": {
     "firebase-admin": "^14.5.0"

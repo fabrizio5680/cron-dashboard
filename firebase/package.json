@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "cd .. && firebase emulators:exec --only firestore,storage --project demo-cron-dashboard 'node --test firebase/test/*.test.js'"
+    "test": "cd .. && scripts/emulator-lock.sh firebase emulators:exec --only firestore,storage --project demo-cron-dashboard 'node --test firebase/test/*.test.js'"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0"

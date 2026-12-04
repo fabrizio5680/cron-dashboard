@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Full checks, emulator suites included (about 5 minutes); there is no CI.
+exec "$(git rev-parse --show-toplevel)/scripts/check.sh" --full

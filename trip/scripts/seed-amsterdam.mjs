@@ -161,7 +161,13 @@ async function main(argv) {
   if (!key) throw new Error(`PLACES_SERVER_KEY is not set: add the Places-only server key to ${envFile} (see docs/agents/runbook.md)`);
 
   const rl = createInterface({ input: process.stdin, output: process.stdout });
-  const ask = async (q) => (await rl.question(q)).trim().toLowerCase() === "y";
+  // Read answers through the line iterator, which buffers piped input that arrives before its question.
+  const lines = rl[Symbol.asyncIterator]();
+  const answer = async (q) => {
+    process.stdout.write(q);
+    return ((await lines.next()).value ?? "").trim().toLowerCase();
+  };
+  const ask = async (q) => (await answer(q)) === "y";
   try {
     let app;
     if (prod) {
