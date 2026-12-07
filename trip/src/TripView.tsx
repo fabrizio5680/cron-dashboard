@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { collection, doc, onSnapshot, type Firestore } from "firebase/firestore";
 import { readChild, type SyncErrorHandler } from "./children";
 import { ComparisonPanel, Min, MinutesTable, ModeName, minutesOf, minutesText } from "./comparison/ComparisonPanel";
@@ -23,7 +23,7 @@ import { STAY_BLUE, STAY_GREY, type Stay } from "./stays/stays";
 import { AddStay, FindStays, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
-import { deleteTrip, initialView, updateTrip, type Camera, type Trip } from "./trips";
+import { deleteTrip, initialView, tripFacts, updateTrip, type Camera, type Trip } from "./trips";
 
 const GOOGLE_PLACES_KEY = "trip-map:google-places";
 // The pin of a Place or Stay being added, before it is saved.
@@ -185,6 +185,16 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     else document.querySelector('.trip-panel [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [openPin]);
 
+  // Phone: the menu opens from the band toward the side with more room, and scrolls within that room on a short screen.
+  const menuRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const m = menuRef.current;
+    if (!m || !phone) return;
+    const bar = m.parentElement!.getBoundingClientRect();
+    const above = bar.top, below = innerHeight - bar.bottom;
+    m.toggleAttribute("data-up", above > below);
+    m.style.maxHeight = `${Math.max(above, below) - 12}px`;
+  });
   if (deleting) return <main className="center">Deleting…</main>;
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
@@ -315,12 +325,15 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         <a href="/" className="back-link">
           <Chevron /> Trips
         </a>
-        <h1>{trip.name}</h1>
+        <div className="trip-title">
+          <h1>{trip.name}</h1>
+          <small>{tripFacts(trip)}</small>
+        </div>
         <button className="menu-button" aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>
           Trip menu
         </button>
         {panel === "menu" && (
-          <nav className="menu" onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
+          <nav className="menu" ref={menuRef} onKeyDown={(e) => e.key === "Escape" && setPanel(null)}>
             <SignalButton
               onClick={() => {
                 setPanel(null);

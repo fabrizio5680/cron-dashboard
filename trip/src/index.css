@@ -231,8 +231,14 @@ input[type="checkbox"] {
 .trip-bar a {
   color: var(--on-band);
 }
-.trip-bar h1 {
+.trip-title {
   flex: 1;
+  min-width: 0;
+}
+.trip-title small {
+  display: none;
+}
+.trip-bar h1 {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -1288,13 +1294,23 @@ input[type="checkbox"] {
     /* Lifted upward only, so no shadow falls on the mode row that continues the band. */
     box-shadow: 0 -8px 16px -8px rgb(16 32 46 / 0.3);
   }
-  /* Fixed to the top of the screen so the whole menu shows at either sheet height; it scrolls only on a very short screen. */
+  /* The menu opens from the band: down over the lists, or up over the map when that has more room (TripView sets data-up
+     and the max height). */
   .menu {
-    position: fixed;
-    top: calc(env(safe-area-inset-top) + 8px);
+    top: calc(100% + 4px);
     right: 8px;
-    max-height: calc(100dvh - env(safe-area-inset-top) - 16px);
+    box-sizing: border-box;
     overflow-y: auto;
+  }
+  .menu[data-up] {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+  /* The Trip's dates and Members under its name; the desktop column leaves them to the Trip list. */
+  .trip-bar .trip-title small {
+    display: block;
+    color: var(--on-band);
+    font-size: 14px;
   }
   .map-interests {
     position: absolute;
@@ -1357,9 +1373,44 @@ input[type="checkbox"] {
     position: sticky;
     top: 0;
     z-index: 1;
-    margin: -12px -16px 12px;
-    padding: 0 16px 12px;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin: -12px 0 24px;
+    padding: 4px;
+    background: none;
+  }
+  /* The band behind the row, then the white wash it sits in; both under the buttons. */
+  .trip-panel > .comparison:first-child > .mode-chips::before,
+  .trip-panel > .comparison:first-child > .mode-chips::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+  }
+  .trip-panel > .comparison:first-child > .mode-chips::before {
+    inset: 0 -16px -12px;
     background: var(--band);
+  }
+  .trip-panel > .comparison:first-child > .mode-chips::after {
+    inset: 0;
+    border-radius: 10px;
+    background: rgb(255 255 255 / 0.6);
+  }
+  /* A segmented control: equal-ish segments, the picked one filled ink. */
+  .mode-chips .chip.mode {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-width: 0;
+    padding: 0 8px;
+    border-color: transparent;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--ink);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  /* The departure shows only while Transit is the mode, so the three fit one row. */
+  .mode-chips .chip.mode:not([aria-pressed="true"]) .when {
+    display: none;
   }
   .peek-summary strong {
     font-weight: 600;

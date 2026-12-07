@@ -1,5 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, getDocs, limit, query, serverTimestamp, updateDoc, writeBatch, type Firestore } from "firebase/firestore";
 import { todayIn } from "./comparison/selection";
+import { dateRange } from "./dates";
 import type { LatLng } from "./google/adapter";
 
 export type TripSettings = { name: string; startDate: string; endDate: string; timeZone: string };
@@ -17,6 +18,10 @@ export function initialView(trip: Partial<Pick<Trip, "mapCenter" | "mapZoom">>, 
   const lngs = points.map((p) => p.lng);
   return { bounds: { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lngs), east: Math.max(...lngs) } };
 }
+
+// "1–4 May 2027 · 3 Members", under a Trip's name in the Trip list and the phone's band.
+export const tripFacts = (t: Pick<Trip, "startDate" | "endDate" | "memberEmails">) =>
+  [dateRange(t.startDate, t.endDate), t.memberEmails.length === 1 ? "just you" : `${t.memberEmails.length} Members`].filter(Boolean).join(" · ");
 
 export const byStartDate = (a: { startDate?: string }, b: { startDate?: string }) =>
   (a.startDate ?? "￿").localeCompare(b.startDate ?? "￿");

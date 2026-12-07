@@ -199,6 +199,7 @@ test.describe("mobile", () => {
     expect((await band.boundingBox())!.y).toBeGreaterThan(400);
     await expect(band.getByRole("link", { name: "Trips" })).toBeVisible();
     await expect(band.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
+    await expect(band.getByText("1–4 May 2027 · just you")).toBeVisible();
     await expect(band.getByRole("button", { name: "Trip menu" })).toBeVisible();
     await expect(band.getByRole("button", { name: /^The Savoy · 2 of 3 within 15 minutes/ })).toBeVisible();
     await expect(walk).toBeHidden();
@@ -210,6 +211,13 @@ test.describe("mobile", () => {
     await expect(walk).toBeVisible();
     const b = (await band.boundingBox())!;
     expect((await walk.boundingBox())!.y - (b.y + b.height)).toBeLessThan(24);
+    // One segmented row: the three modes side by side, each a thumb-sized target.
+    const transit = page.getByRole("button", { name: /^Transit/ });
+    expect((await transit.boundingBox())!.y).toBe((await walk.boundingBox())!.y);
+    expect((await transit.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await transit.click();
+    await expect(transit).toHaveAttribute("aria-pressed", "true");
+    expect((await transit.boundingBox())!.y).toBe((await walk.boundingBox())!.y);
   });
 
   test("the Interest chips sit in one row across the top of the map and toggle an Interest", async ({ page }) => {
@@ -230,16 +238,26 @@ test.describe("mobile", () => {
     await expect(page.getByRole("button", { name: /^Pin: Rookies/ })).toHaveCount(1);
   });
 
-  test("the Trip menu opens from the keyboard, whole on screen, at peek and at half", async ({ page }) => {
+  test("the Trip menu opens from the keyboard next to its button, on screen, at peek and at half", async ({ page }) => {
     await open(page);
     const menuButton = page.getByRole("button", { name: "Trip menu" });
+    const band = page.getByRole("banner");
     for (const grow of [false, true]) {
       if (grow) await page.getByRole("button", { name: "Lists" }).click();
       await menuButton.focus();
       await page.keyboard.press("Enter");
       await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-      for (const item of ["Save this view", "Members", "Sign out", "Delete Trip"])
+      // It opens from the band, above it at peek or below it at half, whichever has the room.
+      const m = (await page.getByRole("navigation").boundingBox())!;
+      const b = (await band.boundingBox())!;
+      expect(Math.min(Math.abs(m.y + m.height - b.y), Math.abs(m.y - (b.y + b.height)))).toBeLessThan(12);
+      expect(m.y).toBeGreaterThanOrEqual(0);
+      expect(m.y + m.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+      // A short screen scrolls the menu rather than cutting it off.
+      for (const item of ["Save this view", "Members", "Sign out", "Delete Trip"]) {
+        await page.getByRole("button", { name: item }).scrollIntoViewIfNeeded();
         await expect(page.getByRole("button", { name: item })).toBeInViewport({ ratio: 1 });
+      }
       await page.getByRole("button", { name: "Members" }).focus();
       await page.keyboard.press("Escape");
       await expect(menuButton).toHaveAttribute("aria-expanded", "false");

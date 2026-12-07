@@ -150,7 +150,7 @@ export function ComparisonPanel({ here, mode, onMode, groups, visibleCount, sele
             <button key={m.mode} className="chip mode" aria-pressed={m.mode === mode} aria-expanded={transit ? picking : undefined}
               onClick={() => (transit ? setPicking(!picking) : onMode(m.mode))}>
               <ModeName mode={m.mode} />
-              {m.mode === "TRANSIT" && ` · ${when}${transit ? " ▾" : ""}`}
+              {m.mode === "TRANSIT" && <span className="when">{` · ${when}${transit ? " ▾" : ""}`}</span>}
             </button>
           );
         })}

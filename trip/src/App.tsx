@@ -8,7 +8,7 @@ import { SignalButton } from "./online";
 import { googleSignIn } from "./signIn";
 import { TripForm } from "./TripForm";
 import { TripView } from "./TripView";
-import { byStartDate, createTrip, preloads, type Trip } from "./trips";
+import { byStartDate, createTrip, preloads, tripFacts, type Trip } from "./trips";
 
 // The only routes: "/" (Trip list) and "/trips/<id>" (Trip view or no-access). Links are full page loads.
 const tripPath = (id: string) => `/trips/${id}`;
@@ -155,7 +155,7 @@ function TripList({ db, email }: { db: Firestore; email: string }) {
             <li key={t.id}>
               <a href={tripPath(t.id)}>{t.name}</a>
               <small>
-                {[dateRange(t.startDate, t.endDate), t.memberEmails.length === 1 ? "just you" : `${t.memberEmails.length} Members`].filter(Boolean).join(" · ")}
+                {tripFacts(t)}
               </small>
             </li>
           ))}
