@@ -1402,7 +1402,7 @@ input[type="checkbox"] {
     min-width: 0;
     padding: 0 8px;
     border-color: transparent;
-    border-radius: 7px;
+    border-radius: 8px;
     background: transparent;
     color: var(--ink);
     font-weight: 600;

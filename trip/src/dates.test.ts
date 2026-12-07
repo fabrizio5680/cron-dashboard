@@ -11,3 +11,10 @@ test.each([
 ])("dateRange(%s, %s) is %s", (start, end, text) => {
   expect(dateRange(start, end)).toBe(text);
 });
+
+test.each([
+  ["2027-05-01", "2027-05-04", "1–4 May"],
+  ["2026-12-28", "2027-01-02", "28 Dec – 2 Jan"],
+])("dateRange(%s, %s) without the year is %s", (start, end, text) => {
+  expect(dateRange(start, end, false)).toBe(text);
+});

@@ -199,7 +199,7 @@ test.describe("mobile", () => {
     expect((await band.boundingBox())!.y).toBeGreaterThan(400);
     await expect(band.getByRole("link", { name: "Trips" })).toBeVisible();
     await expect(band.getByRole("heading", { name: "Amsterdam" })).toBeVisible();
-    await expect(band.getByText("1–4 May 2027 · just you")).toBeVisible();
+    await expect(band.getByText("1–4 May · just you", { exact: true })).toBeVisible();
     await expect(band.getByRole("button", { name: "Trip menu" })).toBeVisible();
     await expect(band.getByRole("button", { name: /^The Savoy · 2 of 3 within 15 minutes/ })).toBeVisible();
     await expect(walk).toBeHidden();
@@ -218,6 +218,10 @@ test.describe("mobile", () => {
     await transit.click();
     await expect(transit).toHaveAttribute("aria-pressed", "true");
     expect((await transit.boundingBox())!.y).toBe((await walk.boundingBox())!.y);
+    // Still one row with nothing cut off on a narrow phone.
+    await page.setViewportSize({ width: 360, height: 800 });
+    expect((await transit.boundingBox())!.y).toBe((await walk.boundingBox())!.y);
+    expect(await transit.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
   });
 
   test("the Interest chips sit in one row across the top of the map and toggle an Interest", async ({ page }) => {
@@ -247,10 +251,11 @@ test.describe("mobile", () => {
       await menuButton.focus();
       await page.keyboard.press("Enter");
       await expect(menuButton).toHaveAttribute("aria-expanded", "true");
-      // It opens from the band, above it at peek or below it at half, whichever has the room.
+      // It opens from the band: upward at peek, downward at half.
       const m = (await page.getByRole("navigation").boundingBox())!;
       const b = (await band.boundingBox())!;
-      expect(Math.min(Math.abs(m.y + m.height - b.y), Math.abs(m.y - (b.y + b.height)))).toBeLessThan(12);
+      if (grow) expect(Math.abs(m.y - (b.y + b.height))).toBeLessThan(12);
+      else expect(Math.abs(m.y + m.height - b.y)).toBeLessThan(12);
       expect(m.y).toBeGreaterThanOrEqual(0);
       expect(m.y + m.height).toBeLessThanOrEqual(page.viewportSize()!.height);
       // A short screen scrolls the menu rather than cutting it off.
@@ -262,5 +267,9 @@ test.describe("mobile", () => {
       await page.keyboard.press("Escape");
       await expect(menuButton).toHaveAttribute("aria-expanded", "false");
     }
+    // A shorter screen (a rotation, a keyboard) re-fits the open menu.
+    await menuButton.click();
+    await page.setViewportSize({ width: 390, height: 600 });
+    await expect.poll(async () => { const m = (await page.getByRole("navigation").boundingBox())!; return m.y + m.height; }).toBeLessThanOrEqual(600);
   });
 });

@@ -19,9 +19,9 @@ export function initialView(trip: Partial<Pick<Trip, "mapCenter" | "mapZoom">>, 
   return { bounds: { south: Math.min(...lats), north: Math.max(...lats), west: Math.min(...lngs), east: Math.max(...lngs) } };
 }
 
-// "1–4 May 2027 · 3 Members", under a Trip's name in the Trip list and the phone's band.
-export const tripFacts = (t: Pick<Trip, "startDate" | "endDate" | "memberEmails">) =>
-  [dateRange(t.startDate, t.endDate), t.memberEmails.length === 1 ? "just you" : `${t.memberEmails.length} Members`].filter(Boolean).join(" · ");
+// "1–4 May 2027 · 3 Members" under a Trip's name in the Trip list; the phone's band leaves out the year.
+export const tripSubtitle = (t: Pick<Trip, "startDate" | "endDate" | "memberEmails">, year = true) =>
+  [dateRange(t.startDate, t.endDate, year), t.memberEmails.length === 1 ? "just you" : `${t.memberEmails.length} Members`].filter(Boolean).join(" · ");
 
 export const byStartDate = (a: { startDate?: string }, b: { startDate?: string }) =>
   (a.startDate ?? "￿").localeCompare(b.startDate ?? "￿");

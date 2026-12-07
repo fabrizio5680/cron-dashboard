@@ -23,7 +23,7 @@ import { STAY_BLUE, STAY_GREY, type Stay } from "./stays/stays";
 import { AddStay, FindStays, StayCard } from "./stays/StaysPanel";
 import { TripForm } from "./TripForm";
 import { TripMap } from "./TripMap";
-import { deleteTrip, initialView, tripFacts, updateTrip, type Camera, type Trip } from "./trips";
+import { deleteTrip, initialView, tripSubtitle, updateTrip, type Camera, type Trip } from "./trips";
 
 const GOOGLE_PLACES_KEY = "trip-map:google-places";
 // The pin of a Place or Stay being added, before it is saved.
@@ -185,16 +185,21 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
     else document.querySelector('.trip-panel [aria-current="true"]')?.scrollIntoView({ block: "nearest" });
   }, [openPin]);
 
-  // Phone: the menu opens from the band toward the side with more room, and scrolls within that room on a short screen.
+  // Phone: the menu opens from the band, upward at peek and downward at half, and scrolls within the room on that side.
   const menuRef = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const m = menuRef.current;
     if (!m || !phone) return;
-    const bar = m.parentElement!.getBoundingClientRect();
-    const above = bar.top, below = innerHeight - bar.bottom;
-    m.toggleAttribute("data-up", above > below);
-    m.style.maxHeight = `${Math.max(above, below) - 12}px`;
-  });
+    const up = m.closest(".trip")!.getAttribute("data-sheet") === "peek";
+    m.toggleAttribute("data-up", up);
+    const fit = () => {
+      const bar = m.parentElement!.getBoundingClientRect();
+      m.style.maxHeight = `${(up ? bar.top : innerHeight - bar.bottom) - 12}px`;
+    };
+    fit();
+    addEventListener("resize", fit);
+    return () => removeEventListener("resize", fit);
+  }, [panel, phone, sheet]);
   if (deleting) return <main className="center">Deleting…</main>;
   if (trip === null) return noAccess;
   if (!trip || !places) return null;
@@ -327,7 +332,7 @@ export function TripView({ db, id, email, onSignOut, noAccess }: {
         </a>
         <div className="trip-title">
           <h1>{trip.name}</h1>
-          <small>{tripFacts(trip)}</small>
+          <small>{tripSubtitle(trip, false)}</small>
         </div>
         <button className="menu-button" aria-expanded={panel === "menu"} onClick={() => setPanel(panel === "menu" ? null : "menu")}>
           Trip menu
