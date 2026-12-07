@@ -1,6 +1,6 @@
 # 09: Deploy and checks on real phones
 
-Status: ready-for-human
+Status: resolved
 Blocked by: 01, 02, 03, 04, 05, 06, 07, 08
 Spec: `.scratch/trip-map-pwa/spec.md`
 
@@ -14,3 +14,7 @@ Spec: `.scratch/trip-map-pwa/spec.md`
 - [ ] Android Chrome: "Install app" installs; the same airplane-mode checks
 - [ ] Desktop Chrome: the popup sign-in still works in a tab
 - [ ] Deploy a trivial change; the open app shows "Update available · Reload"
+
+## Comments
+
+2026-12-07: The owner marked this resolved. `npm run deploy --prefix trip` deployed `a4cb337` to `hosting:trip` only, and the live site serves the new bundle. The phone checks above weren't recorded in this ticket; the owner closed it.
