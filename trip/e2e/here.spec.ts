@@ -4,8 +4,6 @@ import { readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // The device is put at the fixtures' "east" point, so the fake Routes answers with east's minutes: walking 30′/28′/40′.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 const AT = COMPARE.stays.east;

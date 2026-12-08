@@ -4,8 +4,6 @@ import { seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // The fake matrix answers the minutes in COMPARE (src/google/e2e-fixtures.ts).
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 

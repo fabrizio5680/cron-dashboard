@@ -2,8 +2,6 @@ import { expect, test } from "@playwright/test";
 import { fakeStandalone, seedTrip, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 test("a Member signs in with Google, sees an empty Trip list, and signs out", async ({ page }) => {
   await wipe();
   // Someone else's Trip must not leak into this Member's list.

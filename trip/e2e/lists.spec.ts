@@ -4,8 +4,6 @@ import { readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // The fake map prints its camera ("center lat,lng zoom z"), so a focused pin shows as the map's centre.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 const rating = (score: number, count: number) => ({ score, count, source: "Google via Wanderlog", takenOn: "2026-11" });

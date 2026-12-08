@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { fakeStandalone, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 // Chromium may or may not have offered its own install prompt by then, so the test fires one the way the browser would.
 const offerInstall = (page: Page) =>
   page.evaluate(() => dispatchEvent(Object.assign(new Event("beforeinstallprompt"), { prompt: async () => {} })));

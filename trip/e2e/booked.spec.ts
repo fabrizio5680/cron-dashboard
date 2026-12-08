@@ -8,8 +8,6 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((i) => parseInt(hex.slice(i, i
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // Same seed as comparison.spec.ts. Walk order with nothing booked: The Savoy, Canal flat, Aunt's place.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 

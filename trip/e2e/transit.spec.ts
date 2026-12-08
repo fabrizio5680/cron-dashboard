@@ -5,8 +5,6 @@ import { readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
 // The fake Google (window.fakeGoogle, see src/main.tsx) counts matrix calls per mode and fails a mode on demand.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const added = { addedBy: ANA, note: "", positionSource: "member" };
 

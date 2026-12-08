@@ -2,8 +2,6 @@ import { expect, test, type Page } from "@playwright/test";
 import { readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const MARCO = "marco@example.com";
 const BEA = "bea@example.com";

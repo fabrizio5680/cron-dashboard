@@ -3,8 +3,6 @@ import { E2E_FIXTURES } from "../src/google/e2e-fixtures";
 import { readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const [ROOKIES] = E2E_FIXTURES.places;
 const SAVOY = E2E_FIXTURES.places.find((p) => p.id === "g-savoy")!;

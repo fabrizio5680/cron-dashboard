@@ -33,7 +33,8 @@ Facts an agent cannot discover from the code. Commands live in each `package.jso
 ## Branches, worktrees and checks
 
 - The base branch is `master`. The `gh` token can't create pull requests or change repo settings (default branch, protection), so the owner does both in the browser (pull requests from `/compare/master...<branch>`).
-- No CI: the pre-commit hook runs `scripts/check.sh`, and the pre-push hook runs `scripts/check.sh --full`.
+- No CI: the pre-commit hook runs `scripts/check.sh`, and the pre-push hook runs `scripts/check.sh --full` (about 4 min), so run `git push` in the background.
+- One trip e2e file or test: `npm run test:e2e:emulators --prefix trip -- lists.spec.ts -g "<title>"`. A bare `npx playwright test` stops, as it has no emulators.
 - Emulator suites take turns through `scripts/emulator-lock.sh` (a `flock` on `/tmp/cron-dashboard-emulators.lock`); every `emulators:exec` npm script uses it. Start a long-running `firebase emulators:start` through it too, or other sessions' suites fail with "port taken".
 - A SessionStart hook (`scripts/session-freshness.sh`) says when the checkout lacks commits from `origin/master`. The main checkout can sit on an old branch for days; scope and branch new work from `origin/master`.
 - Parallel builds (one worktree per ticket under `.claude/worktrees/`):

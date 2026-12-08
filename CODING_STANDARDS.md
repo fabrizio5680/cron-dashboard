@@ -7,6 +7,9 @@ Read during review. Judgement calls only; mechanical rules live in `scripts/chec
 - **Round-trip every write path in e2e.** A test of an edit or create acts, persists (save/submit), then reads the value back from the data store (Firestore emulator REST or Admin SDK), not only from the UI. Opening a form or inline editor without saving covers nothing.
   _Why:_ the FireCMS "entity does not exist" bug shipped behind an e2e that opened the editor and stopped.
 
+- **Assert the owner's words.** When the owner decided a behaviour or gave an example, the test asserts that exact behaviour or text. A test that accepts several outcomes where the owner named one is a spec gap.
+  _Why:_ the owner asked for the phone menu "upward at peek, downward at half"; it was built to open toward the side with more room, and its e2e accepted either direction, so only review caught it.
+
 ## Shell to process payloads
 
 - **Pass content through a file or stdin.** Cron output, logs, and any user- or LLM-generated text reach a command via `jq --rawfile`, `jq -Rs`, or a pipe. Arguments are for short, bounded values (ids, names, numbers).

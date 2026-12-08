@@ -3,8 +3,6 @@ import { E2E_FIXTURES, FAKE_DRAG, FAKE_TAP } from "../src/google/e2e-fixtures";
 import { memberEdit, readDoc, seedDoc, signIn, wipe } from "./emulator";
 
 // Needs the emulator build + Auth/Firestore emulators: run via `npm run test:e2e:emulators`.
-test.skip(!process.env.FIRESTORE_EMULATOR_HOST, "requires Firebase emulators");
-
 const ANA = "ana@example.com";
 const MARCO = "marco@example.com";
 const [ROOKIES, DAMPKRING, SAVOY] = E2E_FIXTURES.places;
